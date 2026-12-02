@@ -12,9 +12,7 @@ const J_FIELDS = {
     fabricant: 'marque',
     refFab: 'réf. fabricant',
     fournisseur: 'fournisseur',
-    categorie: 'catégorie',
     unite: 'unité',
-    stockMin: 'stock minimum',
     notes: 'notes',
     kks: 'équipements (KKS)'
   },
@@ -176,7 +174,6 @@ function jDescribe(col, id, o, n) {
             {
               fournisseurs: 'fournisseurs',
               fournArch: 'fournisseurs archivés',
-              categories: 'catégories',
               unites: 'unités',
               types: 'types de rapport',
               groupes: 'groupes',
@@ -342,6 +339,8 @@ const JRN = {
     if (error) throw error;
     let rows = (data || [])
       .map(x => x.data)
+      .map(e => (/stock minimum|catégorie/.test(e.txt || '') ? {...e, txt: jNoMin(e.txt)} : e))
+      .filter(e => e.txt)
       .sort((a, b) => (b.at || '').localeCompare(a.at || '') || (a.txt || '').localeCompare(b.txt || ''));
     if (col === 'autre') rows = rows.filter(x => !['interventions', 'taches', 'pieces', 'plan'].includes(x.col));
     if (col === 'pieces') rows = rows.filter(x => x.act !== 'stock');
@@ -352,6 +351,13 @@ const JRN = {
     return rows;
   }
 };
+/* Retire d'une ligne d'historique les mentions du stock minimum et de la catégorie (n'existent plus) ; vide si c'était tout */
+function jNoMin(t) {
+  const m = String(t).match(/^(.*? : )(.*)$/);
+  if (!m) return t;
+  const parts = m[2].split(' · ').filter(x => !/^(stock minimum|catégorie)( :|$)/.test(x));
+  return parts.length ? m[1] + parts.join(' · ') : '';
+}
 const jIcon = a =>
   ({stock: 'move', create: 'plus', delete: 'out', archive: 'archive', restore: 'archive', plan: 'calendar', bulk: 'save'})[a] || 'edit';
 const jLine = (e, withObj = true) =>
@@ -1211,8 +1217,6 @@ const statutLabel = l => {
   return [s ? salleCode(s) : '?', ...pathOf(l)].join(' › ');
 };
 const isOut = p => p.stock.length > 0 && dispo(p) <= 0 && !horsMag(p).length;
-/* Plus de stock minimum (décembre 2026) : une pièce est en stock ou à zéro, rien d'autre */
-const isLow = () => false;
 const stockAt = (p, lieuId) => (p.stock.find(s => s.lieuId === lieuId) || {qte: 0}).qte;
 const lieuSort = (a, b) =>
   coll.compare(salleCode(getSalle(a.salleId) || {etage: '', numero: ''}), salleCode(getSalle(b.salleId) || {etage: '', numero: ''})) ||
@@ -1497,17 +1501,15 @@ function seed() {
   const kTab = kk('1BFA10', 'Tableau basse tension, ligne 1');
   kk('1NDA10 AP001', 'Pompe de circulation réseau CAD');
   const kPT = kk('1LAC10 CP001', 'Mesure de pression refoulement pompe alimentaire');
-  const piece = (ref, designation, categorie, fabricant, refFab, unite, stockMin, kks, stock) => {
+  const piece = (ref, designation, categorie, fabricant, refFab, unite, stockMin_, kks, stock) => {
     const p = {
       id: uid(),
       ref,
       designation,
-      categorie,
       fabricant,
       refFab,
       fournisseur: '',
       unite,
-      stockMin,
       notes: '',
       kks: kks.map(k => k.id),
       stock: stock.map(([l, q]) => ({lieuId: l.id, qte: q}))
@@ -1795,7 +1797,6 @@ const S = {
   sel: {},
   tab: {},
   q: {pieces: '', lieux: '', interventions: '', kks: '', optkks: '', optpers: '', optfour: ''},
-  lowOnly: false,
   zeroOnly: false,
   psort: 'iddesc',
   plimit: 200,

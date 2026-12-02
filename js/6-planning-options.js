@@ -1039,7 +1039,7 @@ document.addEventListener('click', e => {
   locPop(false);
   if (b.dataset.leaf) {
     S.ploc = k;
-    S.lowOnly = S.zeroOnly = false;
+    S.zeroOnly = false;
     S.plimit = 200;
     S.sel.pieces = null;
     go('pieces');
@@ -1085,7 +1085,7 @@ function locDialog(start) {
         q.value = '';
         if (b.dataset.leaf) {
           S.ploc = cur;
-          S.lowOnly = S.zeroOnly = false;
+          S.zeroOnly = false;
           S.plimit = 200;
           S.sel.pieces = null;
           d.close();
@@ -1101,7 +1101,7 @@ function locDialog(start) {
     onSave() {
       if (!cur) return false;
       S.ploc = cur;
-      S.lowOnly = S.zeroOnly = false;
+      S.zeroOnly = false;
       S.plimit = 200;
       S.sel.pieces = null;
       go('pieces');

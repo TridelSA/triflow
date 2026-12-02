@@ -141,7 +141,6 @@ function pieceDialog(p, kksId) {
     refFab: '',
     fournisseur: '',
     unite: 'pce',
-    stockMin: '',
     notes: ''
   };
   dialog({
@@ -241,12 +240,10 @@ function pieceDialog(p, kksId) {
     onSave(f, d) {
       if (!d._kadd()) throw new Error('Un repère KKS saisi n’existe pas dans la liste.');
       const ref = isNew ? nextRef() : p.ref,
-        designation = val(f, 'designation'),
-        min = '';
+        designation = val(f, 'designation');
       if (!ref) throw new Error('Indiquez un code article.');
       if (db.pieces.some(x => x.ref.toUpperCase() === ref && x !== p)) throw new Error(`Le code article ${ref} existe déjà.`);
       if (!designation) throw new Error('Indiquez une désignation.');
-      if (min && !(+min >= 0)) throw new Error('Le stock minimum doit être un nombre positif.');
       const data = {
         ref,
         designation,
@@ -1149,12 +1146,10 @@ function importPiecesDialog() {
           const data = {
             ref,
             designation: x.designation || ref,
-            categorie: x.categorie || '',
             fabricant: x.fabricant || '',
             refFab: x.refFab || '',
             fournisseur: x.fournisseur || x.fabricant || '',
             unite: x.unite || 'pce',
-            stockMin: +x.stockMin || 0,
             notes: x.notes || ''
           };
           for (const nm of [data.fabricant, data.fournisseur])

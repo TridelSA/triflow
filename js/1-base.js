@@ -7,12 +7,12 @@
      lieux(id, salleId, chemin[], note)                 → code « E1.14 / A / 11 / 1 » (arborescence libre)
      personnes(id, prenom, nom, fonction, actif)
      kks(id, code, designation)                         → zone déduite de la lettre de groupe KKS
-     pieces(id, ref, designation, categorie, fabricant, refFab, fournisseur, unite, stockMin, notes,
+     pieces(id, ref, designation, fabricant, refFab, fabs[{m, r}], fournisseur, unite, notes,
             kks[kksId], stock[{lieuId, qte}])           → lien pièce ↔ KKS (n-n)
      interventions(id, num, date, type, statut, kksId, titre, constat, travaux, duree,
             intervenants[personneId], pieces[{pieceId, lieuId, qte}])
      mouvements(id, date, pieceId, lieuId, qte(+/-), motif, ref)
-     listes{categories[], unites[], types[]}, reglages{qrBase, labelFmt}
+     listes{unites[], groupes[], fournisseurs[]}, reglages{qrBase, labelFmt}
    ===================================================================== */
 const KEY = 'gmao-tridel-v1';
 const coll = new Intl.Collator('fr', {numeric: true, sensitivity: 'base'});
@@ -868,7 +868,6 @@ function blank() {
     listes: {
       fournisseurs: [],
       fournArch: [],
-      categories: ['Mécanique', 'Électrique', 'Instrumentation', 'Hydraulique', 'Pneumatique', 'Consommable'],
       unites: ['pce', 'jeu', 'm', 'l', 'kg', 'rouleau', 'boîte'],
       types: ['Corrective', 'Préventive', 'Contrôle', 'Amélioration'],
       pannes: PANNES_DEF.slice(),
@@ -1129,7 +1128,6 @@ function migrate(d) {
   d.meta = {...b.meta, ...d.meta};
   d.listes = {...b.listes, ...d.listes};
   for (const p of d.pieces) {
-    if (p.categorie && !d.listes.categories.includes(p.categorie)) d.listes.categories.push(p.categorie);
     if (p.unite && !d.listes.unites.includes(p.unite)) d.listes.unites.push(p.unite);
   }
   for (const p of d.personnes) {
@@ -1209,6 +1207,15 @@ function migrate(d) {
         k.aic = m[2];
       }
     }
+  /* Décembre 2026 : plus de stock minimum ni de catégorie de pièce, effacés de la base comme s'ils n'avaient jamais existé */
+  if (!d.meta.noMinV) {
+    for (const p of d.pieces || []) {
+      delete p.stockMin;
+      delete p.categorie;
+    }
+    delete d.listes.categories;
+    d.meta.noMinV = 1;
+  }
   /* Décembre 2026 : la page Révision est retirée. Ses travaux (importés de l'Excel) sont archivés, pas supprimés :
      on les retrouve dans les archives des Travaux ; le reste de « pendant l'arrêt » n'existe plus. */
   if (!d.meta.noRevV) {

@@ -251,9 +251,8 @@ function filteredPieces() {
 }
 /* État du stock d'une pièce : en stock / stock bas / épuisé, et petite jauge par rapport au minimum (le minimum est au milieu) */
 /* Un seul état par pièce, avec les mêmes mots partout : à zéro ou en stock (plus de stock minimum) */
-const isZero = p => isOut(p) && !isLow(p);
+const isZero = p => isOut(p);
 const stockSt = p => (isOut(p) ? ['out', 'À zéro'] : ['ok', 'En stock']);
-const stockBar = () => '';
 VIEWS.pieces = {
   shell:
     () => `<header class="page-head"><h1>Pièces</h1><div class="tools">${searchBox('pieces', 'Rechercher une pièce…')}<button class="btn icon-only no-desk" data-act="scan" title="Scanner un QR code" aria-label="Scanner un QR code">${icon('scan')}</button><button class="btn primary" data-act="new-piece">${icon('plus')}Nouvelle pièce</button>
@@ -264,7 +263,7 @@ VIEWS.pieces = {
     if (!db.pieces.length) return empty('Aucune pièce', '<p>Créez la première avec « Nouvelle pièce ».</p>');
     const lv = S.arch.pieces ? [] : db.pieces.filter(live),
       nZero = lv.filter(isZero).length,
-      pf = S.zeroOnly ? 'zero' : S.lowOnly ? 'low' : '';
+      pf = S.zeroOnly ? 'zero' : '';
     const chips = S.arch.pieces
       ? ''
       : `<div class="fchips" role="tablist" aria-label="Quelles pièces">${[
@@ -307,7 +306,7 @@ VIEWS.pieces = {
         return `<button class="prow ${S.sel.pieces === p.id ? 'sel' : ''}" data-act="select" data-id="${p.id}">
         <span class="pthumb">${p.photos?.length ? photoImg(p.photos[0].path, 'ph-row') : icon('box')}</span><span class="pm"><span class="pdes" title="${esc(p.designation)}">${esc(p.designation)}</span>${p.fabricant || p.refFab ? `<span class="pfab">${esc(p.fabricant || '')}${p.fabricant && p.refFab ? ' · ' : ''}${p.refFab ? `<span class="mono">${esc(p.refFab)}</span>` : ''}</span>` : ''}
           <span class="ploc"><span class="pid">${esc(p.ref)}</span>${mp ? plate(mp, false) + (n > 1 ? ` <span class="muted">+${n - 1}</span>` : '') : '<span class="muted">Sans emplacement</span>'}${hm.length ? ` <span class="muted" style="color:var(--stat)">+${num(hm.reduce((a, s) => a + s.qte, 0))} hors magasin</span>` : ''}</span></span>
-        <span class="pq ${st[0]}"><span class="pqn"><b>${num(dispo(p))}</b><small>${esc(p.unite)}</small></span>${st[0] === 'ok' ? '' : `<span class="stp ${st[0]}">${st[1]}</span>`}${stockBar(p)}</span></button>`;
+        <span class="pq ${st[0]}"><span class="pqn"><b>${num(dispo(p))}</b><small>${esc(p.unite)}</small></span>${st[0] === 'ok' ? '' : `<span class="stp ${st[0]}">${st[1]}</span>`}</span></button>`;
       })
       .join(
         ''
@@ -454,7 +453,6 @@ function mergePieces(keep, others) {
       for (const id of o.kks) if (!keep.kks.includes(id)) keep.kks.push(id);
       if (o.fours?.length) keep.fours = [...new Set([...(keep.fours || []), ...o.fours])];
       if (!keep.fournisseur && o.fournisseur) keep.fournisseur = o.fournisseur;
-      keep.stockMin = Math.max(keep.stockMin || 0, o.stockMin || 0);
       for (const m of db.mouvements) if (m.pieceId === o.id && m.motif !== 'Fusion doublon') m.pieceId = keep.id;
       for (const i of db.interventions) for (const x of i.pieces) if (x.pieceId === o.id) x.pieceId = keep.id;
       const ho = db.histo.find(h => h.id === o.id);

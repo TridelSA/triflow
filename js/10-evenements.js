@@ -140,10 +140,6 @@ const ACT = {
   },
   hband(d) {
     S.back = [];
-    if (d.f === 'low') {
-      ACT['show-low']();
-      return;
-    }
     S.tf = d.f;
     S.sel.taches = null;
     go('taches');
@@ -230,7 +226,6 @@ const ACT = {
     fillDetail();
   },
   pf(d) {
-    S.lowOnly = d.f === 'low';
     S.zeroOnly = d.f === 'zero';
     S.plimit = 200;
     S.sel.pieces = null;
@@ -504,23 +499,11 @@ const ACT = {
     S.opt = d.sec;
     go('options');
   },
-  'show-low'() {
-    S.lowOnly = true;
-    S.zeroOnly = false;
-    S.sel.pieces = null;
-    S.back = [];
-    go('pieces');
-  },
   'show-zero'() {
     S.zeroOnly = true;
-    S.lowOnly = false;
     S.sel.pieces = null;
     S.back = [];
     go('pieces');
-  },
-  'toggle-low'() {
-    S.lowOnly = !S.lowOnly;
-    render();
   },
   'quick-move': d => moveDialog(null, d.type),
   'new-piece': () => pieceDialog(),
@@ -649,7 +632,6 @@ const ACT = {
       ls: 0
     });
     S.q.pieces = d.name;
-    S.lowOnly = false;
     S.zeroOnly = false;
     go('pieces');
   },
@@ -933,7 +915,6 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const c = e.target.dataset?.change;
   if (!c) return;
-  if (c === 'lowOnly') S.lowOnly = !!e.target.value;
   if (c === 'statut') S.statut = e.target.value;
   if (c === 'resp') {
     if (!canDel()) {

@@ -107,7 +107,7 @@ async def main():
         await pg.evaluate("""tx(() => {
           db.salles.push({id:'s1', code:'E9.99', nom:'Magasin test'}); db.lieux.push({id:'l1', salleId:'s1', code:'A / 1 / 2'});
           db.kks.push({id:'k1', code:'0ABC10AA001', designation:'Pompe de test'});
-          db.pieces.push({id:'p1', ref:'90001', designation:'Contacteur 24V', fabricant:'Marque', unite:'pce', stockMin:2, notes:'', kks:['k1'], stock:[{lieuId:'l1', qte:5}]});
+          db.pieces.push({id:'p1', ref:'90001', designation:'Contacteur 24V', fabricant:'Marque', unite:'pce', notes:'', kks:['k1'], stock:[{lieuId:'l1', qte:5}]});
           db.taches.push({id:'t1', titre:'Graissage des paliers', kksId:'k1', assign:{type:'groupe', v:'Mécanicien'}, freq:{n:1, unite:'mois'}, prochaine:isoAdd(todayISO(), -3), actif:true, kind:'rec'});
           db.taches.push({id:'t2', titre:'Changer le néon', kksId:'', assign:{type:'groupe', v:'Électricien'}, freq:{n:1, unite:'once'}, prochaine:'', actif:true, kind:'petit', prio:'haute'});
           db.interventions.push({id:'i1', num:nextNum(todayISO()), date:todayISO(), type:'', statut:'terminee', titre:'Remplacement joint', kksId:'k1', constat:'', travaux:'Joint remplacé', duree:'', intervenants:[], pieces:[]});
@@ -194,11 +194,11 @@ async def main():
         # Deux postes modifient la même fiche en même temps : fusion, sans recharger la page ni rien perdre
         await pg.evaluate("""(() => { const k = 'config|main', r = __srv.rows.get(k); const d = JSON.parse(JSON.stringify(r.data)); d.reglages.qrBase = 'https://autre-poste.example/'; __srv.rows.set(k, {...r, data: d, rev: r.rev + 1});
           const p = __srv.rows.get('pieces|p1'); const pd = JSON.parse(JSON.stringify(p.data)); pd.notes = 'note venue d’un autre poste'; __srv.rows.set('pieces|p1', {...p, data: pd, rev: p.rev + 1}); })()""")
-        await pg.evaluate("window.__reloads = 0; const la = CLOUD.loadAll.bind(CLOUD); CLOUD.loadAll = () => (window.__reloads++, la()); setPref('pside', false); tx(() => { getPiece('p1').stockMin = 3; })")
+        await pg.evaluate("window.__reloads = 0; const la = CLOUD.loadAll.bind(CLOUD); CLOUD.loadAll = () => (window.__reloads++, la()); setPref('pside', false); tx(() => { getPiece('p1').refFab = 'R-3'; })")
         await pg.wait_for_timeout(1500)
         ok(await pg.evaluate("""(() => { const c = __srv.rows.get('config|main').data, p = __srv.rows.get('pieces|p1').data;
-          return window.__reloads === 0 && c.reglages.qrBase === 'https://autre-poste.example/' && c.reglages.comptes[meKey()].pside === false && p.notes === 'note venue d’un autre poste' && p.stockMin === 3 && db.reglages.qrBase === 'https://autre-poste.example/'; })()"""), 'conflit entre deux postes : fusion sans rechargement ni perte')
-        await pg.evaluate("setPref('pside', true); tx(() => { db.reglages.qrBase = ''; getPiece('p1').stockMin = 2; getPiece('p1').notes = ''; })"); await pg.wait_for_timeout(800)
+          return window.__reloads === 0 && c.reglages.qrBase === 'https://autre-poste.example/' && c.reglages.comptes[meKey()].pside === false && p.notes === 'note venue d’un autre poste' && p.refFab === 'R-3' && db.reglages.qrBase === 'https://autre-poste.example/'; })()"""), 'conflit entre deux postes : fusion sans rechargement ni perte')
+        await pg.evaluate("setPref('pside', true); tx(() => { db.reglages.qrBase = ''; getPiece('p1').refFab = ''; getPiece('p1').notes = ''; })"); await pg.wait_for_timeout(800)
         # Bande de la date : plus « Aujourd'hui », mais la météo de Lausanne (min / max au survol)
         await pg.evaluate("METEO = {day: todayISO(), at: Date.now(), code: 2, now: 2, isDay: 1, min: 3.4, max: 9.6}; go('accueil')"); await pg.wait_for_timeout(200); await capture('meteo-jour')
         ok(await pg.evaluate("!/Aujourd/.test(document.querySelector('#hband').textContent) && !document.querySelector('#herowx')?.title && !!document.querySelector('#sidefx .cl') && /En retard/.test(document.querySelector('#hband').textContent)"), 'météo dessinée dans l’illustration (sans survol), chiffres aussi sur l’accueil')
@@ -313,6 +313,8 @@ async def main():
         ok(await pg.evaluate("!document.querySelector('.hero-inner .help-btn').offsetWidth"), 'plus de bouton Aide dans la barre')
         ok(await pg.evaluate("!!document.querySelector('#sidefx2.snow i') && document.querySelector('.app > .hero').dataset.tint === 'sombre'"), 'barre latérale : neige le soir')
         await pg.evaluate("METEO = {...METEO, sunset: '17:00', now: 0, code: 0, isDay: 1}; sideTint(); meteoHero()")
+        # Stock minimum et catégorie effacés de la base (migration), et des anciennes lignes d'historique
+        ok(await pg.evaluate("(() => { const d = {meta: {}, listes: {categories: ['X'], unites: [], groupes: [], fournisseurs: [], types: [], pannes: []}, reglages: {}, pieces: [{id: 'm1', ref: '1', designation: 'x', stockMin: 4, categorie: 'Méca', stock: [], kks: []}], salles: [], lieux: [], kks: [], taches: [], interventions: [], mouvements: [], histo: [], personnes: [], plan: []}; try { migrate(d); } catch (e) {} return !('stockMin' in d.pieces[0]) && !('categorie' in d.pieces[0]) && !d.listes.categories && jNoMin('a modifié la pièce 1 : stock minimum : 3 → 2 · notes : x') === 'a modifié la pièce 1 : notes : x' && jNoMin('a modifié la pièce 1 : stock minimum : 3 → 2') === ''; })()"), 'stock minimum et catégorie effacés de la base et de l’historique')
         # Plus de stock minimum ni de « À commander »
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('pieces','p1')"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("!/commander|minimum|Sous le min/i.test(['.page-head', '#list', '.pd-stock', '.pd-dl, dl'].map(q => document.querySelector(q)?.textContent || '').join(' ')) && !document.querySelector('[data-act=to-order]') && (go('accueil'), !/commander/i.test(document.querySelector('#main').textContent + document.querySelector('#hband').textContent))"), 'plus de stock minimum ni de « À commander » (pièces, accueil, bandeau)')
