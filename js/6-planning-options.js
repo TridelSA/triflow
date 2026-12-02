@@ -695,66 +695,6 @@ document.addEventListener('keydown', e => {
     render();
   }
 });
-/* Pièces sous le minimum (stock minimum renseigné), regroupées par fournisseur */
-function orderRows() {
-  return db.pieces
-    .filter(p => live(p) && p.stockMin > 0 && dispo(p) < p.stockMin)
-    .map(p => ({p, four: p.fournisseur || p.fabricant || 'Sans fournisseur', qty: round(p.stockMin - dispo(p))}))
-    .sort((a, b) => coll.compare(a.four, b.four) || coll.compare(a.p.designation, b.p.designation));
-}
-function orderHTML(rows, print) {
-  const g = new Map();
-  for (const r of rows) {
-    if (!g.has(r.four)) g.set(r.four, []);
-    g.get(r.four).push(r);
-  }
-  return [...g]
-    .map(
-      ([f, list]) =>
-        `<${print ? 'tbody' : 'div class="ord-g"'}>${print ? `<tr><th colspan="5" class="g">${esc(f)}</th></tr>` : `<div class="ord-h">${icon('truck')}${esc(f)} <span class="muted">${list.length}</span></div>`}${list.map(({p, qty}) => (print ? `<tr><td class="mono">${esc(p.ref)}</td><td>${esc(p.designation)}${p.refFab ? `<br><small>réf. ${esc(p.refFab)}</small>` : ''}</td><td class="n">${num(dispo(p))}</td><td class="n">${num(p.stockMin)}</td><td class="n"><b>${num(qty)}</b> ${esc(p.unite)}</td></tr>` : `<button class="four-p" data-goto-p="${p.id}"><span class="pid">${esc(p.ref)}</span><span class="t">${esc(p.designation)}</span><span class="muted">${num(dispo(p))} / min ${num(p.stockMin)}</span><span class="q">+${num(qty)} <small>${esc(p.unite)}</small></span></button>`)).join('')}</${print ? 'tbody' : 'div'}>`
-    )
-    .join('');
-}
-function orderDialog() {
-  const rows = orderRows();
-  dialog({
-    title: 'Liste à commander',
-    wide: true,
-    saveLabel: 'Imprimer',
-    body: rows.length
-      ? `<p class="hint">${nbs(rows.length, 'pièce', 'pièces')} sous leur stock minimum, regroupées par fournisseur. La quantité proposée ramène le stock au minimum.</p>${orderHTML(rows, false)}<div class="tools"><button type="button" class="btn small" data-ord-xl>${icon('excel')}Exporter (Excel)</button></div>`
-      : '<p>Aucune pièce sous son stock minimum.</p>',
-    onOpen(f, d) {
-      d.addEventListener('click', e => {
-        const b = e.target.closest('[data-goto-p]');
-        if (b) {
-          d.close();
-          go('pieces', b.dataset.gotoP);
-        }
-        if (e.target.closest('[data-ord-xl]'))
-          downloadXlsx(xlName('a-commander'), 'À commander', [
-            ['Fournisseur', 'Code article', 'Désignation', 'Réf. fabricant', 'En stock', 'Minimum', 'À commander', 'Unité'],
-            ...rows.map(r => [
-              r.four,
-              /^\d+$/.test(r.p.ref) ? +r.p.ref : r.p.ref,
-              r.p.designation,
-              r.p.refFab || '',
-              dispo(r.p),
-              r.p.stockMin,
-              r.qty,
-              r.p.unite || ''
-            ])
-          ]);
-      });
-    },
-    onSave() {
-      if (!rows.length) return;
-      doPrint(
-        `<article class="rpt"><header class="rpt-head"><div><div class="rpt-org">Tridel · Maintenance</div><h1>Pièces à commander</h1></div><div class="rpt-num"><div>${fmtD(todayISO())}</div></div></header><table class="rpt-tbl"><thead><tr><th>ID</th><th>Désignation</th><th class="n">Stock</th><th class="n">Min.</th><th class="n">À commander</th></tr></thead>${orderHTML(rows, true)}</table><footer class="rpt-foot">TriFlow</footer></article>`
-      );
-    }
-  });
-}
 /* Saisie directe dans la case (grand écran) : on tape, Entrée valide, Tab passe au jour suivant */
 const PLAN_TYPE = () => matchMedia('(min-width: 761px)').matches;
 function planInline(pc, who, date, item, pit) {

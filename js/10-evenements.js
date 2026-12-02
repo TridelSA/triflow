@@ -83,7 +83,6 @@ const ACT = {
     s2.hidden = !s2.hidden;
     t.setAttribute('aria-expanded', String(!s2.hidden));
   },
-  'to-order': () => orderDialog(),
   /* Accueil : une équipe → ses travaux (filtre sur le groupe) */
   hmet(d) {
     const g = db.listes.groupes.find(x => metOf(x) === d.k);

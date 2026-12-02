@@ -1211,7 +1211,8 @@ const statutLabel = l => {
   return [s ? salleCode(s) : '?', ...pathOf(l)].join(' › ');
 };
 const isOut = p => p.stock.length > 0 && dispo(p) <= 0 && !horsMag(p).length;
-const isLow = p => +p.stockMin > 0 && dispo(p) <= +p.stockMin;
+/* Plus de stock minimum (décembre 2026) : une pièce est en stock ou à zéro, rien d'autre */
+const isLow = () => false;
 const stockAt = (p, lieuId) => (p.stock.find(s => s.lieuId === lieuId) || {qte: 0}).qte;
 const lieuSort = (a, b) =>
   coll.compare(salleCode(getSalle(a.salleId) || {etage: '', numero: ''}), salleCode(getSalle(b.salleId) || {etage: '', numero: ''})) ||
@@ -1903,7 +1904,7 @@ function fabMenu() {
   m.hidden = true;
   $('#fab .fab-btn')?.setAttribute('aria-expanded', 'false');
 }
-/* En-tête façon Planning Tridel : nom de la page sous « TriFlow » et bandeau du jour (date, en retard, cette semaine, à commander) */
+/* En-tête façon Planning Tridel : nom de la page sous « TriFlow » et bandeau du jour (date, en retard, cette semaine) */
 const PAGE_L = {
   accueil: 'Accueil',
   taches: 'Travaux',
@@ -2253,14 +2254,12 @@ function headBand() {
   const T = db.taches.filter(t => live(t) && t.actif !== false && forWho(t, S.pour)),
     ret = T.filter(t => tKey(t) === 'retard').length,
     sem = T.filter(t => tKey(t) === 'semaine').length;
-  const low = db.pieces.filter(p => live(p) && isLow(p)).length;
   const it = (f, tone, tag, v, l) =>
     `<span class="hb-sep" aria-hidden="true"></span><button class="hb-i ${v ? tone : ''}" data-act="hband" data-f="${f}"><span class="hb-t"><i></i>${tag}</span><b>${v}</b><span class="hb-w">${l}</span></button>`;
   b.innerHTML =
     `<span class="hb-i hb-day">${meteoHTML()}${DAYN[(dt.getDay() + 6) % 7]} ${dt.getDate()} ${MOIS_L[dt.getMonth()]} <span class="muted">· sem. ${isoWeek(today)}</span></span>` +
     it('retard', 'bad', 'En retard', ret, ret > 1 ? 'travaux' : 'travail') +
-    it('semaine', 'warn', 'Cette semaine', sem, sem > 1 ? 'travaux' : 'travail') +
-    it('low', 'warn', 'À commander', low, low > 1 ? 'pièces' : 'pièce');
+    it('semaine', 'warn', 'Cette semaine', sem, sem > 1 ? 'travaux' : 'travail');
 }
 function render() {
   contIdx = null;

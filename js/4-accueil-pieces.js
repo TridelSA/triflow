@@ -46,22 +46,13 @@ VIEWS.accueil = {
       <div class="bt-foot"><button class="btn small" data-act="new-tache">${icon('plus')}Nouveau travail</button><button class="btn small" data-act="new-int">${icon('report')}Nouveau rapport</button></div></section>`;
     /* Pièces */
     const live_p = db.pieces.filter(live),
-      low = live_p.filter(isLow),
       zero = live_p.filter(isZero).length;
     const lm = db.mouvements.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0],
       lp = lm && getPiece(lm.pieceId);
     const pieces = `<section class="btile bt-p">${head('pieces', 'box', 'Pièces', 'p')}
-      <div class="bt-n"><b class="${low.length ? 'warn' : ''}">${low.length}</b><span>${plural(low.length, 'pièce à commander', 'pièces à commander')}${zero ? ` · ${zero} à zéro` : ''}</span></div>
-      ${
-        low.length
-          ? `<div class="bt-chips">${low
-              .slice(0, 3)
-              .map(p => `<button data-act="goto" data-view="pieces" data-id="${p.id}">${esc(p.designation)}</button>`)
-              .join('')}${low.length > 3 ? `<button data-act="to-order">+${low.length - 3}</button>` : ''}</div>`
-          : `<p class="bt-txt">${num(live_p.length)} ${plural(live_p.length, 'pièce', 'pièces')} en stock, rien à commander.</p>`
-      }
+      <div class="bt-n"><b>${num(live_p.length)}</b><span>${plural(live_p.length, 'pièce', 'pièces')}${zero ? ` · ${num(zero)} à zéro` : ''}</span></div>
       ${lp ? `<p class="bt-txt">Dernier mouvement : <strong>${esc(lp.designation)}</strong> (${lm.qte > 0 ? '+' : ''}${num(lm.qte)}), ${fmtDT(lm.date)}</p>` : ''}
-      <div class="bt-foot">${low.length ? `<button class="btn small" data-act="to-order">${icon('list')}Liste à commander</button>` : ''}<button class="btn small" data-act="quick-move" data-type="sortie">${icon('move')}Mouvement</button></div></section>`;
+      <div class="bt-foot"><button class="btn small" data-act="quick-move" data-type="sortie">${icon('move')}Mouvement</button></div></section>`;
     /* Planning */
     const presOk = P && !P.loading && P.byNom.size,
       ap = accPlan(),
@@ -188,8 +179,6 @@ VIEWS.accueil = {
         <p class="mh-lbl">${me ? 'Mes travaux' : 'Travaux urgents'}</p>
         ${rows.length || reps.length ? `<ul class="mh-card mh-list">${rows.slice(0, 6).join('')}${reps.map(rrow).join('')}</ul>${rows.length > 6 ? `<button class="mh-more" data-act="pour-set-go" data-v="${me ? 'p:' + me : ''}">Voir les ${rows.length} travaux ›</button>` : ''}` : `<div class="mh-card mh-ok">${icon('check')}<span>Rien d’urgent${me ? ' pour vous' : ''}.</span></div>`}
         <button class="mh-card mh-signal" data-act="signal">${icon('bell')}<span>Signaler un problème</span></button>
-        <p class="mh-lbl">Stock</p>
-        <button class="mh-card mh-stock" data-act="${low.length ? 'to-order' : 'nav'}" data-view="pieces"><span>${low.length ? `<b class="warn">${low.length}</b> ${plural(low.length, 'pièce à commander', 'pièces à commander')}` : 'Rien à commander'}</span><span class="mh-v">Voir ›</span></button>
       </div>`;
     })();
     return `${db.meta.demo ? `<div class="notice"><p><strong>Données d'exemple.</strong> Elles sont fictives et servent à essayer l'outil.</p><button class="btn" data-act="clear-demo">Effacer les exemples</button></div>` : ''}
@@ -233,7 +222,6 @@ function filteredPieces() {
       const t = pieceText(p);
       return words.every(w => t.includes(w));
     });
-  if (S.lowOnly) rows = rows.filter(isLow);
   if (S.zeroOnly) rows = rows.filter(isZero);
   if (S.ploc) {
     const P = S.ploc;
@@ -262,35 +250,25 @@ function filteredPieces() {
   return rows.sort((a, b) => idn(a) - idn(b) || coll.compare(a.ref, b.ref));
 }
 /* État du stock d'une pièce : en stock / stock bas / épuisé, et petite jauge par rapport au minimum (le minimum est au milieu) */
-/* Un seul état par pièce, avec les mêmes mots partout (filtres, liste, fiche) :
-   sous le minimum (à commander) > à zéro (vide, sans minimum : rien à commander) > en stock */
+/* Un seul état par pièce, avec les mêmes mots partout : à zéro ou en stock (plus de stock minimum) */
 const isZero = p => isOut(p) && !isLow(p);
-const stockSt = p => (isLow(p) ? ['low', 'Sous le minimum'] : isOut(p) ? ['out', 'À zéro'] : ['ok', 'En stock']);
-const stockBar = (p, big = false) => {
-  if (!(p.stockMin > 0)) return '';
-  const pct = Math.max(dispo(p) > 0 ? 4 : 0, Math.min(100, (dispo(p) / (p.stockMin * 2)) * 100));
-  return `<i class="sbar ${big ? 'big' : ''} ${stockSt(p)[0]}" title="${num(dispo(p))} / minimum ${num(p.stockMin)}"><i style="width:${pct.toFixed(0)}%"></i><b aria-hidden="true"></b></i>`;
-};
+const stockSt = p => (isOut(p) ? ['out', 'À zéro'] : ['ok', 'En stock']);
+const stockBar = () => '';
 VIEWS.pieces = {
   shell:
     () => `<header class="page-head"><h1>Pièces</h1><div class="tools">${searchBox('pieces', 'Rechercher une pièce…')}<button class="btn icon-only no-desk" data-act="scan" title="Scanner un QR code" aria-label="Scanner un QR code">${icon('scan')}</button><button class="btn primary" data-act="new-piece">${icon('plus')}Nouvelle pièce</button>
-    ${(() => {
-      const n = db.pieces.filter(p => live(p) && isLow(p)).length;
-      return `<button class="btn" data-act="to-order">${icon('truck')}À commander${n ? ` <span class="badge">${n}</span>` : ''}</button>`;
-    })()}<span class="head-tools">${toolBtn(['xl-pieces', 'Exporter en Excel', 'excel', {}])}${toolBtn(['labels-list', 'Imprimer les étiquettes QR', 'qr', {}])}${canDel() ? toolBtn(['dups', 'Trouver les doublons', 'merge', {}]) : ''}${toolBtn(archItem('pieces'))}</span></div></header>
+<span class="head-tools">${toolBtn(['xl-pieces', 'Exporter en Excel', 'excel', {}])}${toolBtn(['labels-list', 'Imprimer les étiquettes QR', 'qr', {}])}${canDel() ? toolBtn(['dups', 'Trouver les doublons', 'merge', {}]) : ''}${toolBtn(archItem('pieces'))}</span></div></header>
     <div class="split"><section class="pane" id="list"></section><section class="pane detail" id="detail"></section></div>`,
   list() {
     const rows = filteredPieces();
     if (!db.pieces.length) return empty('Aucune pièce', '<p>Créez la première avec « Nouvelle pièce ».</p>');
     const lv = S.arch.pieces ? [] : db.pieces.filter(live),
-      nLow = lv.filter(isLow).length,
       nZero = lv.filter(isZero).length,
       pf = S.zeroOnly ? 'zero' : S.lowOnly ? 'low' : '';
     const chips = S.arch.pieces
       ? ''
       : `<div class="fchips" role="tablist" aria-label="Quelles pièces">${[
           ['', 'Toutes', lv.length, ''],
-          ['low', '<i class="stdot low"></i>Sous le minimum', nLow, ''],
           ['zero', '<i class="stdot out"></i>À zéro', nZero, '']
         ]
           .map(
@@ -360,14 +338,12 @@ VIEWS.pieces = {
         }
         return acc;
       }, []);
-    const low = p.stockMin > 0 && dispo(p) < p.stockMin;
     return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Liste des pièces</button>${archBanner('pieces', p)}<div class="pd-head"><span class="pd-id" title="Code article">${esc(p.ref)}</span><div class="pd-tools"><button class="btn small" data-act="edit-piece" data-id="${p.id}">${icon('edit')}Modifier</button>${toolBtn(['add-place', 'Ajouter un emplacement', 'shelf', {id: p.id}])}${toolBtn(['labels-one', 'Imprimer l’étiquette QR', 'qr', {id: p.id}])}${toolBtn(['print-piece', 'Imprimer la fiche', 'printer', {id: p.id}])}${toolBtn(p.arch ? ['unarch', 'Restaurer la pièce', 'archive', {col: 'pieces', id: p.id}] : ['arch', 'Archiver la pièce', 'archive', {col: 'pieces', id: p.id}])}${toolBtn(hardItem('pieces', p.id), 'danger-ghost')}</div></div>
       <div class="pd-hero">${p.photos?.length ? `<span class="pd-ph">${photoImg(p.photos[0].path)}</span>` : `<span class="pd-ph none">${icon('box')}</span>`}<div class="pd-hl">
         <h2 class="pd-title">${esc(p.designation)}</h2>
         ${p.fabricant || p.refFab ? `<p class="pd-sub">${esc(p.fabricant || '')}${p.refFab ? ` <span class="muted">· réf.</span> <span class="mono">${esc(p.refFab)}</span>` : ''}</p>` : ''}</div></div>
-      <div class="pd-stock st-${stockSt(p)[0]} ${low ? 'low' : ''}">
-        <div class="pd-sq"><div class="pd-qty"><span class="n">${num(dispo(p))}</span><span class="u">${esc(p.unite)}</span><span class="stp ${stockSt(p)[0]}">${stockSt(p)[1]}</span></div>
-          ${p.stockMin ? `<div class="pd-gauge">${stockBar(p, true)}<span class="l">en magasin · minimum ${num(p.stockMin)} ${esc(p.unite)}${low ? ` · <b>${num(round(p.stockMin - dispo(p)))} à commander</b>` : ''}</span></div>` : '<span class="l">en magasin · pas de minimum</span>'}</div>
+      <div class="pd-stock st-${stockSt(p)[0]}">
+        <div class="pd-sq"><div class="pd-qty"><span class="n">${num(dispo(p))}</span><span class="u">${esc(p.unite)}</span><span class="stp ${stockSt(p)[0]}">${stockSt(p)[1]}</span></div><span class="l">en magasin</span></div>
         <button class="btn primary" data-act="move" data-id="${p.id}" data-type="sortie">${icon('move')}Mouvement de stock</button>
       </div>
       <div class="pd-mbar"><button class="btn big-out" data-act="quick-out" data-id="${p.id}">− Sortir</button><button class="btn big-in" data-act="quick-out" data-id="${p.id}">+ Entrer</button></div>
@@ -399,7 +375,6 @@ VIEWS.pieces = {
           .join('')}
         ${p.fournisseur && p.fournisseur !== p.fabricant ? `<dt>Fournisseur</dt><dd>${esc(p.fournisseur)}</dd>` : ''}
         <dt>Unité</dt><dd>${esc(p.unite || '—')}</dd>
-        <dt>Stock minimum</dt><dd>${p.stockMin ? `${num(p.stockMin)} ${esc(p.unite)}` : '—'}</dd>
         ${(p.fours || []).filter(n => n !== p.fournisseur && n !== p.fabricant).length ? `<dt>Aussi cités</dt><dd>${esc(p.fours.filter(n => n !== p.fournisseur && n !== p.fabricant).join(', '))}</dd>` : ''}
         ${noteRows.map(([k, v]) => (k ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : `<dd class="full">${esc(v)}</dd>`)).join('')}</dl></section>`
           : ''

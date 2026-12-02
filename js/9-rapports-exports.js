@@ -569,7 +569,7 @@ function pieceSheetHTML(p) {
         <tr><th>Unité</th><td colspan="3">${esc(p.unite)}</td></tr>
         <tr><th>Marque</th><td>${esc(p.fabricant) || '—'}</td><th>Réf. marque</th><td class="mono">${esc(p.refFab) || '—'}</td></tr>
         <tr><th>Fournisseur</th><td colspan="3">${esc(four) || '—'}</td></tr>
-        <tr><th>Stock total</th><td><strong>${num(total(p))} ${esc(p.unite)}</strong></td><th>Stock mini</th><td>${+p.stockMin ? num(p.stockMin) + ' ' + esc(p.unite) : '—'}</td></tr>
+        <tr><th>Stock total</th><td><strong>${num(total(p))} ${esc(p.unite)}</strong></td><th></th><td></td></tr>
       </table></div>
       <div class="ps-qr">${qrSvg(qrText(p))}<div class="mono">${esc(p.ref)}</div></div></div>
     <h2>Lieux de stockage</h2>${
@@ -954,7 +954,6 @@ function xlPieces() {
         'Autres emplacements',
         'En magasin',
         'Unité',
-        'Stock minimum',
         'Équipements (KKS)',
         'Notes'
       ]
@@ -977,7 +976,6 @@ function xlPieces() {
         .join(', '),
       dispo(p),
       p.unite || '',
-      p.stockMin || '',
       p.kks
         .map(id => getKks(id)?.code)
         .filter(Boolean)
@@ -1079,7 +1077,6 @@ function exportStock() {
       'Quantité',
       'Unité',
       'Stock total',
-      'Stock minimum',
       'Repères KKS'
     ]
   ];
@@ -1102,7 +1099,6 @@ function exportStock() {
         s ? s.qte : '',
         p.unite,
         total(p),
-        p.stockMin || '',
         kk
       ]);
     }

@@ -156,7 +156,6 @@ function pieceDialog(p, kksId) {
         <label class="toggle"><input type="checkbox" name="fsame" ${!v.fournisseur || v.fournisseur === v.fabricant ? 'checked' : ''}> Fournisseur identique à la marque</label>
         <div class="grid2" data-four><label>Fournisseur<input name="fournisseur" list="dl-marques" value="${esc(v.fournisseur && v.fournisseur !== v.fabricant ? v.fournisseur : '')}" autocomplete="off" placeholder="ex. distributeur, grossiste"></label></div>
 </fieldset>
-      <div class="grid3"><label>Stock minimum<input name="stockMin" type="number" min="0" step="any" value="${+v.stockMin ? esc(v.stockMin) : ''}" placeholder="0 = pas de minimum"></label></div>
       ${isNew ? `<fieldset><legend>Rangement et stock initial</legend><div class="grid2"><label>Emplacement<input name="lieu" list="dl-lieux" placeholder="ex. E1.11 C45 A" autocomplete="off"></label><label>Quantité<input name="qte" type="number" min="0" step="any"></label></div></fieldset>` : ''}
       <fieldset><legend>Repères KKS (équipements sur lesquels la pièce est montée)</legend>
         <div class="chips" data-kchips></div>
@@ -243,7 +242,7 @@ function pieceDialog(p, kksId) {
       if (!d._kadd()) throw new Error('Un repère KKS saisi n’existe pas dans la liste.');
       const ref = isNew ? nextRef() : p.ref,
         designation = val(f, 'designation'),
-        min = val(f, 'stockMin');
+        min = '';
       if (!ref) throw new Error('Indiquez un code article.');
       if (db.pieces.some(x => x.ref.toUpperCase() === ref && x !== p)) throw new Error(`Le code article ${ref} existe déjà.`);
       if (!designation) throw new Error('Indiquez une désignation.');
@@ -258,7 +257,6 @@ function pieceDialog(p, kksId) {
         refFab: val(f, 'refFab'),
         fournisseur: f.elements.fsame.checked ? val(f, 'fabricant') : val(f, 'fournisseur'),
         unite: val(f, 'unite'),
-        stockMin: min ? +min : 0,
         notes: val(f, 'notes'),
         kks: [...d._kks]
       };

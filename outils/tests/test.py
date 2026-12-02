@@ -313,6 +313,9 @@ async def main():
         ok(await pg.evaluate("!document.querySelector('.hero-inner .help-btn').offsetWidth"), 'plus de bouton Aide dans la barre')
         ok(await pg.evaluate("!!document.querySelector('#sidefx2.snow i') && document.querySelector('.app > .hero').dataset.tint === 'sombre'"), 'barre latérale : neige le soir')
         await pg.evaluate("METEO = {...METEO, sunset: '17:00', now: 0, code: 0, isDay: 1}; sideTint(); meteoHero()")
+        # Plus de stock minimum ni de « À commander »
+        await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('pieces','p1')"); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("!/commander|minimum|Sous le min/i.test(['.page-head', '#list', '.pd-stock', '.pd-dl, dl'].map(q => document.querySelector(q)?.textContent || '').join(' ')) && !document.querySelector('[data-act=to-order]') && (go('accueil'), !/commander/i.test(document.querySelector('#main').textContent + document.querySelector('#hband').textContent))"), 'plus de stock minimum ni de « À commander » (pièces, accueil, bandeau)')
         # Plusieurs fabricants pour une pièce
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); pieceDialog(getPiece('p1'))"); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("!document.querySelector('dialog[open] [name=categorie]')"), 'pièce : plus de catégorie')
