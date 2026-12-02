@@ -2059,33 +2059,7 @@ function meteoCardSVG() {
   const cloud = (x, y, w, hh, o, fill = '#FFFFFF') =>
     `<g fill="${fill}" opacity="${o}"><rect x="${x}" y="${y + hh * 0.45}" width="${w}" height="${hh * 0.55}" rx="${hh * 0.27}"/><circle cx="${x + w * 0.3}" cy="${y + hh * 0.5}" r="${hh * 0.36}"/><circle cx="${x + w * 0.55}" cy="${y + hh * 0.36}" r="${hh * 0.5}"/><circle cx="${x + w * 0.78}" cy="${y + hh * 0.55}" r="${hh * 0.32}"/></g>`;
   let body = '';
-  if (sky === 'nuit') {
-    const p = moonPhase(),
-      r = 10,
-      k = Math.cos(2 * Math.PI * p),
-      rx = Math.abs(k) * r,
-      waxing = p < 0.5;
-    const lit =
-      p < 0.02 || p > 0.98
-        ? ''
-        : Math.abs(p - 0.5) < 0.02
-          ? `<circle r="${r}" fill="#F3F1E4"/>`
-          : waxing
-            ? `<path d="M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${rx.toFixed(2)} ${r} 0 0 ${k > 0 ? 0 : 1} 0 ${-r}Z" fill="#F3F1E4"/>`
-            : `<path d="M0 ${-r}A${r} ${r} 0 0 0 0 ${r}A${rx.toFixed(2)} ${r} 0 0 ${k > 0 ? 1 : 0} 0 ${-r}Z" fill="#F3F1E4"/>`;
-    body += `<g fill="#FFFFFF">${[
-      [18, 14, 1],
-      [44, 30, 0.7],
-      [76, 10, 0.9],
-      [104, 34, 0.6],
-      [128, 12, 0.8],
-      [186, 40, 0.7]
-    ]
-      .map(([x, y, o]) => `<circle cx="${x}" cy="${y}" r="1.1" opacity="${o}"/>`)
-      .join(
-        ''
-      )}</g><g transform="translate(160 26)"><circle r="16" fill="#F3F1E4" opacity=".08"/><circle r="${r}" fill="#FFFFFF" opacity=".12"/>${lit}</g>`;
-  } else if (sky === 'clair' || c <= 2) body += ''; /* le soleil est dessiné en haut de la barre (halo), un seul soleil */
+  /* lune, étoiles, soleil, nuages, pluie et neige : dans la scène de la barre (sideTint) */
   const night = sky === 'nuit',
     cf = night ? '#C9D3E3' : '#FFFFFF';
   /* nuages, pluie, neige : animés sur toute la barre (sideTint) ; ici seulement la lune et le brouillard */
@@ -2156,6 +2130,31 @@ const SIDE_STARS = (() => {
 const SIDE_CLOUD = `<svg viewBox="0 0 120 40" aria-hidden="true"><g fill="currentColor"><rect x="6" y="20" width="108" height="18" rx="9"/><circle cx="38" cy="22" r="14"/><circle cx="66" cy="16" r="16"/><circle cx="90" cy="24" r="11"/></g></svg>`;
 const SIDE_BIRD = `<svg viewBox="0 0 24 10" aria-hidden="true"><path d="M1 6c3-3 6-3 11 1 5-4 8-4 11-1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 const SIDE_SUN = `<i class="sun-glow"></i><i class="sun-rays"></i><span class="birds">${[0, 1, 2].map(i => `<i class="b b${i}">${SIDE_BIRD}</i>`).join('')}</span>`;
+/* Lune dans sa vraie phase (dessin) */
+function sideMoonSVG() {
+  const p = moonPhase(),
+    r = 14,
+    k = Math.cos(2 * Math.PI * p),
+    rx = Math.abs(k) * r,
+    waxing = p < 0.5;
+  const lit =
+    p < 0.02 || p > 0.98
+      ? ''
+      : Math.abs(p - 0.5) < 0.02
+        ? `<circle r="${r}" fill="#F4F1E2"/>`
+        : waxing
+          ? `<path d="M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${rx.toFixed(2)} ${r} 0 0 ${k > 0 ? 0 : 1} 0 ${-r}Z" fill="#F4F1E2"/>`
+          : `<path d="M0 ${-r}A${r} ${r} 0 0 0 0 ${r}A${rx.toFixed(2)} ${r} 0 0 ${k > 0 ? 1 : 0} 0 ${-r}Z" fill="#F4F1E2"/>`;
+  return `<svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="${r}" fill="#FFFFFF" opacity=".10"/>${lit}<circle cx="-4" cy="-3" r="2.2" fill="#000" opacity=".06"/><circle cx="5" cy="4" r="1.6" fill="#000" opacity=".05"/></svg>`;
+}
+/* Le décor fixe de la scène : les Alpes de l'autre côté du lac (deux plans, sommets enneigés),
+   la lueur de l'horizon, la fumée de la cheminée, la lueur chaude de l'usine la nuit */
+const SIDE_SCENE = `<svg class="mtn" viewBox="0 0 240 120" preserveAspectRatio="none" aria-hidden="true">
+  <path class="m-far" d="M0 78 L18 62 L30 70 L48 44 L60 56 L74 38 L90 58 L104 50 L120 30 L134 48 L150 40 L166 58 L182 36 L198 52 L214 44 L240 64 L240 120 L0 120Z"/>
+  <path class="m-snow" d="M44 48 L48 44 L53 50 L50 49 L47 51Z M70 42 L74 38 L79 45 L75 43 L72 45Z M116 34 L120 30 L126 38 L122 36 L119 38Z M178 40 L182 36 L187 43 L183 41 L180 43Z"/>
+  <path class="m-near" d="M0 96 L22 84 L40 90 L64 74 L84 86 L108 78 L132 92 L156 80 L178 88 L204 76 L240 90 L240 120 L0 120Z"/>
+  <rect class="m-lake" x="0" y="104" width="240" height="16"/>
+</svg><i class="hz"></i><i class="glow-usine"></i><span class="smoke" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
 function sideTint() {
   const hero = $('.app > .hero');
   if (!hero) return;
@@ -2224,6 +2223,8 @@ function sideTint() {
   /* jour de beau temps : soleil doux en haut, rayons qui tournent lentement, oiseaux de temps en temps */
   const sunny = !darkTxt && code <= 2 && now > sr && now < ss;
   const fx = [
+    'scene',
+    night && code < 51 ? 'moon' : '',
     night && code < 45 ? (grey ? 'stars few' : 'stars') : '',
     sunny ? 'sun' : '',
     code >= 1 && code < 45 ? 'clouds' : wet ? 'clouds heavy' : ''
@@ -2235,6 +2236,8 @@ function sideTint() {
     back._k = key;
     back.className = 'sidefx ' + fx;
     back.innerHTML =
+      SIDE_SCENE +
+      (fx.includes('moon') ? `<i class="moon">${sideMoonSVG()}</i>` : '') +
       (fx.includes('stars') ? SIDE_STARS : '') +
       (fx.includes('sun') ? SIDE_SUN : '') +
       (fx.includes('clouds')
@@ -2242,7 +2245,24 @@ function sideTint() {
         : '');
     front.className = 'sidefx front ' + (wet ? (snow ? 'snow' : 'rain') : '') + (code >= 95 ? ' storm' : '');
     front.innerHTML = wet ? '<i class="l1"></i><i class="l2"></i>' : '';
-  }
+  } /* Le soleil se lève à gauche et se couche à droite ; la lune fait de même la nuit */
+  const cl = x => Math.max(0, Math.min(1, x)),
+    dayU = cl((now - sr) / Math.max(1, ss - sr)),
+    nightLen = 1440 - (ss - sr),
+    nU = cl(((now - ss + 1440) % 1440) / Math.max(1, nightLen));
+  back.style.setProperty('--sun-x', dayU.toFixed(3));
+  back.style.setProperty('--sun-h', Math.sin(Math.PI * dayU).toFixed(3));
+  back.style.setProperty('--moon-x', nU.toFixed(3));
+  back.style.setProperty('--moon-h', Math.sin(Math.PI * nU).toFixed(3));
+  /* Lueur orangée à l'horizon au lever et au coucher (pendant environ 1 h 30) */
+  const hz = cl(1 - Math.min(Math.abs(now - sr), Math.abs(now - ss)) / 90);
+  back.style.setProperty('--hz', (hz * (wet ? 0.35 : grey ? 0.6 : 1)).toFixed(2));
+  /* Montagnes : bleutées et brumeuses le jour, violettes au crépuscule, presque noires la nuit */
+  const dusk = '#9C7C9A';
+  back.style.setProperty('--m-far', mixHex(mixHex('#C6D5E3', '#22304F', darkness), dusk, hz * 0.35));
+  back.style.setProperty('--m-near', mixHex(mixHex('#9DB1C5', '#16213A', darkness), dusk, hz * 0.25));
+  back.style.setProperty('--m-lake', mixHex(mixHex('#B7CCDD', '#1B2A47', darkness), '#E8B48A', hz * 0.3));
+  back.dataset.dark = darkness > 0.6 ? '1' : '';
 }
 setInterval(() => sideTint(), 5 * 60e3);
 function headBand() {

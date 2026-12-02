@@ -2288,3 +2288,37 @@ main{padding-block:12px 40px}
 /* Autres fabricants d'une pièce */
 .fab-r{display:flex;gap:6px;align-items:center}
 .fab-r input{flex:1;min-width:0}
+/* =====================================================================
+   SCÈNE DE LA BARRE (ordinateur) : les Alpes derrière l'usine, le soleil qui se lève à gauche et se couche
+   à droite, la lune dans sa vraie phase la nuit, la lueur de l'horizon au lever et au coucher,
+   la fumée de la cheminée, l'usine éclairée la nuit. Couleurs et positions données par sideTint().
+   ===================================================================== */
+@media (min-width:1024px){
+  .sidefx .mtn{position:absolute;left:0;bottom:30px;width:100%;height:128px;transition:opacity 1s}
+  .sidefx .mtn .m-far{fill:var(--m-far,#C6D5E3);transition:fill 1.5s}
+  .sidefx .mtn .m-near{fill:var(--m-near,#9DB1C5);transition:fill 1.5s}
+  .sidefx .mtn .m-lake{fill:var(--m-lake,#B7CCDD);transition:fill 1.5s}
+  .sidefx .mtn .m-snow{fill:#FFFFFF;opacity:.85}
+  .sidefx[data-dark="1"] .mtn .m-snow{opacity:.28}
+  .sidefx .hz{position:absolute;left:-30px;right:-30px;bottom:40px;height:260px;opacity:var(--hz,0);transition:opacity 2s;
+    background:radial-gradient(ellipse 70% 60% at 50% 100%,rgba(255,176,96,.75),rgba(255,140,130,.32) 45%,transparent 75%)}
+  .sidefx .glow-usine{position:absolute;left:0;right:0;bottom:0;height:110px;opacity:0;transition:opacity 2s;
+    background:radial-gradient(ellipse 60% 70% at 55% 100%,rgba(255,196,120,.42),transparent 70%)}
+  .sidefx[data-dark="1"] .glow-usine{opacity:1}
+  /* soleil : un vrai disque avec son halo, à sa place dans le ciel selon l'heure */
+  .sidefx .sun-glow{left:calc(var(--sun-x,.8) * 100% - 150px) !important;right:auto !important;top:calc((1 - var(--sun-h,.6)) * (100% - 360px) - 100px) !important}
+  .sidefx .sun-glow::after{content:'';position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
+    background:radial-gradient(circle at 40% 38%,#FFF6D2,#FFE082 55%,#FFCF4D);box-shadow:0 0 22px 6px rgba(255,214,110,.55)}
+  .sidefx .sun-rays{left:calc(var(--sun-x,.8) * 100% - 320px) !important;right:auto !important;top:calc((1 - var(--sun-h,.6)) * (100% - 360px) - 270px) !important}
+  /* lune */
+  .sidefx .moon{position:absolute;width:46px;height:46px;left:calc(var(--moon-x,.5) * 100% - 23px);top:calc((1 - var(--moon-h,.6)) * (100% - 360px) + 26px);
+    filter:drop-shadow(0 0 12px rgba(255,248,225,.38));animation:sfx-in 2s ease forwards;opacity:0}
+  .sidefx .moon svg{width:100%;height:100%;display:block}
+  /* fumée de la cheminée : de petites bouffées qui montent, grossissent et s'effacent */
+  .sidefx .smoke{position:absolute;left:181px;bottom:60px;width:12px;height:12px}
+  .sidefx .smoke i{position:absolute;left:0;bottom:0;width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.78);opacity:0;filter:blur(1px);animation:sfx-smoke 9s ease-out infinite}
+  .sidefx[data-dark="1"] .smoke i{background:rgba(190,200,220,.38)}
+  .sidefx .smoke i:nth-child(2){animation-delay:2.25s}.sidefx .smoke i:nth-child(3){animation-delay:4.5s}.sidefx .smoke i:nth-child(4){animation-delay:6.75s}
+}
+@keyframes sfx-smoke{0%{opacity:0;transform:translate(0,0) scale(.6)}12%{opacity:.85}100%{opacity:0;transform:translate(34px,-120px) scale(3.4)}}
+@media (prefers-reduced-motion:reduce){ .sidefx .smoke{display:none} }
