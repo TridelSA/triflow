@@ -2242,3 +2242,49 @@ main{padding-block:12px 40px}
 .rev-per{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:var(--t-sm)}
 .rev-per .ico{width:15px;height:15px;color:var(--accent)}
 @media (max-width:760px){ .revg .rl{min-width:118px !important;max-width:118px !important} .revg .rln{max-width:86px} .revg .rt{max-width:94px} .rev-per{margin-left:0;flex-basis:100%} }
+/* =====================================================================
+   RAPPORT : pièces prises au magasin — grande recherche, résultats avec le stock, un toucher pour ajouter,
+   quantité avec − / + bien gros (pensé pour des yeux et des doigts fatigués : 48 px, texte 16 px et plus)
+   ===================================================================== */
+.pl-box{border:1px solid var(--line);border-radius:var(--r-lg);padding:12px 14px 10px;background:var(--surface)}
+.pl-box legend{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1.02rem;padding:0 6px}
+.pl-box legend .ico{width:18px;height:18px;color:var(--accent)}
+.pl-search{position:relative;margin-top:6px}
+.pl-lupe{position:absolute;left:14px;top:14px;color:var(--muted);pointer-events:none}
+.pl-lupe .ico{width:20px;height:20px}
+.pl-find{width:100%;box-sizing:border-box;min-height:52px;padding:10px 14px 10px 44px !important;font-size:1.05rem !important;border-radius:var(--r-md) !important;border:2px solid var(--accent-line) !important}
+.pl-find:focus{border-color:var(--accent) !important}
+.pl-res{margin-top:6px;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--surface)}
+.pl-hit{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 14px;border-bottom:1px solid var(--line)}
+.pl-hit:last-child{border-bottom:0}
+.pl-hit:hover,.pl-hit:focus-visible{background:var(--accent-soft)}
+.pl-hd{flex:1;min-width:0;display:flex;flex-direction:column}
+.pl-hd b{font-size:1rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-hd small{color:var(--muted);font-size:.85rem}
+.pl-hq{font-weight:700;font-size:1.05rem;color:var(--ok);white-space:nowrap}
+.pl-hq.zero{color:var(--muted)}
+.pl-hit > .ico{width:22px;height:22px;color:var(--accent);flex:none}
+.pl-none{margin:0;padding:12px 14px;color:var(--muted)}
+.plines{display:flex;flex-direction:column;gap:8px}
+.pline{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r-md);background:var(--accent-soft)}
+.pl-info{min-width:0;display:flex;flex-direction:column}
+.pl-info b{font-size:1rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-info small{color:var(--muted);font-family:var(--f-mono);font-size:.82rem}
+.pl-where{display:flex;flex-direction:column;gap:2px;margin:0;font-size:.78rem;color:var(--muted)}
+.pl-where select{min-height:44px;font-size:.95rem;max-width:210px}
+.pl-step{display:flex;align-items:center;gap:4px}
+.pl-step button{all:unset;cursor:pointer;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);font-size:1.5rem;font-weight:700;color:var(--ink);transition:transform .1s ease-out}
+.pl-step button:active{transform:scale(.94)}
+.pl-step input{width:58px;min-height:46px;text-align:center;font-size:1.15rem !important;font-weight:700;padding:4px !important}
+.pl-u{font-size:.85rem;color:var(--muted);min-width:24px}
+.pl-x{all:unset;cursor:pointer;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:1.4rem;color:var(--muted)}
+.pl-x:hover{background:var(--surface);color:var(--bad)}
+.pl-box .hint{margin:8px 2px 0;font-size:.85rem}
+@media (max-width:760px){
+  .pline{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"i x" "w w" "s s"}
+  .pl-info{grid-area:i}.pl-x{grid-area:x}.pl-where{grid-area:w}.pl-step{grid-area:s;justify-content:flex-start}
+  .pl-where select{max-width:none;width:100%}
+}
+/* Autres fabricants d'une pièce */
+.fab-r{display:flex;gap:6px;align-items:center}
+.fab-r input{flex:1;min-width:0}

@@ -28,7 +28,7 @@ TriFlow est une GMAO volontairement **simple** (mot d'ordre « facile », voir `
 - **Le Planning Tridel (Excel) fait foi** pour les présences ; TriFlow ne les modifie jamais.
 - Un rapport saisi après coup démarre **Terminé** ; un rapport ouvert depuis l'onglet « En cours » peut rester ouvert.
 - Pas de **durée** dans les rapports (retirée à la demande de l'équipe).
-- Travaux : `kind:'petit'` (une fois, priorité haute / normale / basse) ou récurrent (`freq`). `rapport` : vide = demander, `'oui'`, `'non'`.
+- Travaux : un seul genre à l'écran ; chaque travail fait = un rapport (décembre 2026). Plus de nature : ni catégorie de pièce, ni type, ni cause de panne dans le rapport.
 - Métiers : électricien, automaticien, mécanicien, intendance (`METIERS`, `metOf`, `tMet`).
 - CareOffice : lecture seule (imports réservés aux cadres).
 
@@ -46,7 +46,7 @@ Toujours calculés à partir des données existantes, affichés simplement (un c
 - **Signaler un problème** (`signalDialog`) : petit travail avec `demande:{by, at, ok}` ; « Demande » dans la liste ; Accepter (`dem-ok`) / Refuser (archiver) par un cadre ou le responsable du métier (`canValidate`, `reglages.resp`).
 - **Points à contrôler** : `taches.points` (liste de textes) → cases dans le rapport → `interventions.points:[{t, ok}]`, affichés et imprimés.
 - **Pièces de l'équipement** proposées dans le rapport (pastilles `.pl-sugg`, d'après `pieces.kks`).
-- **Arrêt de l'usine (révision)** : case « À faire pendant l'arrêt » sur un travail (`taches.arret`), dates dans `reglages.arret {du, au}` (`arretDates`, `arretOn`, `arretFait` = fait depuis 3 mois avant le début). Pastille « Arrêt » dans Travaux (bandeau dates + avancement, « Imprimer la liste » = liste par métier `arretSheetHTML`). Hors arrêt : groupe « Pour l'arrêt » (pas en retard) ; pendant l'arrêt : « Cette semaine » et au planning (`pKey`).
+- **Arrêt de l'usine (révision)** : RETIRÉ en décembre 2026 (simplification demandée par Thomas). Ancienne description : case « À faire pendant l'arrêt » sur un travail (`taches.arret`), dates dans `reglages.arret {du, au}` (`arretDates`, `arretOn`, `arretFait` = fait depuis 3 mois avant le début). Pastille « Arrêt » dans Travaux (bandeau dates + avancement, « Imprimer la liste » = liste par métier `arretSheetHTML`). Hors arrêt : groupe « Pour l'arrêt » (pas en retard) ; pendant l'arrêt : « Cette semaine » et au planning (`pKey`).
 
 ## 5. Idées encore possibles (à proposer, pas à imposer)
 - **Compteurs** (heures de marche) pour un préventif déclenché à l'usage : **refusé pour l'instant par Thomas** (ne pas le proposer à nouveau sans raison).

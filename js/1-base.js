@@ -1209,6 +1209,19 @@ function migrate(d) {
         k.aic = m[2];
       }
     }
+  /* Décembre 2026 : la page Révision est retirée. Ses travaux (importés de l'Excel) sont archivés, pas supprimés :
+     on les retrouve dans les archives des Travaux ; le reste de « pendant l'arrêt » n'existe plus. */
+  if (!d.meta.noRevV) {
+    const day = new Date().toISOString().slice(0, 10);
+    for (const t of d.taches || []) {
+      if (t.rev && !t.arch) {
+        t.arch = day;
+        t.archNote = 'Ancienne révision';
+      }
+      delete t.arret;
+    }
+    d.meta.noRevV = 1;
+  }
   if (!d.meta.statutV) {
     for (const x of d.salles) if (x.code && STATUT_RE.test(x.code.trim())) x.statut = true;
     d.meta.statutV = 1;

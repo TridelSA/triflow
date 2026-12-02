@@ -69,64 +69,6 @@ const ACT = {
     render();
   },
   'plan-hide': () => planHideDialog(),
-  'rev-new': () => revDialog(null),
-  'rev-edit': d => revDialog(get('taches', d.id)),
-  'rev-import': () => revImportDialog(),
-  'rev-l'(d) {
-    S.revL = d.v || '';
-    fillList();
-  },
-  'rev-y'(d) {
-    S.revY = d.v;
-    S.revPick = null;
-    fillList();
-  },
-  'rev-pad'() {
-    setPref('revPad', !pref('revPad', true));
-    fillList();
-  },
-  'rev-showhid'() {
-    S.revShowHid = !S.revShowHid;
-    fillList();
-  },
-  /* masquer / réafficher une personne ou un travail (réglage du compte) */
-  'rev-hide'(d) {
-    const k = d.k === 'p' ? 'revHideP' : 'revHideT',
-      l = new Set(pref(k, []));
-    l.has(d.id) ? l.delete(d.id) : l.add(d.id);
-    setPref(k, [...l]);
-    fillList();
-  },
-  'rev-ppl'() {
-    setPref('revPpl', !pref('revPpl', true));
-    fillList();
-  },
-  'rev-cancel'() {
-    S.revPick = null;
-    fillList();
-  },
-  'rev-day'(d) {
-    const t = get('taches', d.id);
-    if (!t) return;
-    if (S.revPick === t.id) {
-      let du = t.rev?.du || d.d,
-        au = d.d;
-      if (au < du) [du, au] = [au, du];
-      tx(() => {
-        t.rev = {...(t.rev || {}), du, au};
-        t.prochaine = du;
-      });
-      S.revPick = null;
-      toast(`${t.titre} : du ${fmtD(du)} au ${fmtD(au)}`, '', true);
-    } else {
-      tx(() => {
-        t.rev = {...(t.rev || {}), du: d.d, au: d.d};
-        t.prochaine = d.d;
-      });
-      S.revPick = t.id;
-    }
-    fillList();
-  },
   'acc-plan': () => accPlanDialog(),
   pvue(d) {
     setPref('planVue', d.v === 'all' ? '' : d.v);
@@ -264,11 +206,6 @@ const ACT = {
     toast(`Prochaine fois : ${fmtD(t.prochaine)}`, '', true);
   },
   wtab(d) {
-    if (d.w === 'revision') {
-      S.revPick = null;
-      go('revision');
-      return;
-    }
     const q = S.q[S.view === 'taches' ? 'taches' : 'interventions'] || '';
     if (['taches', 'interventions'].includes(S.view)) S.q.taches = S.q.interventions = q;
     if (d.w === 'afaire') {
@@ -677,31 +614,6 @@ const ACT = {
     }
   },
   'print-taches': () => doPrint(tachesSheetHTML()),
-  'arret-dates': () => {
-    const y = revY(),
-      a = revPeriod(y) || {};
-    dialog({
-      title: `Dates de la révision ${y}`,
-      body: `<div class="grid2"><label>Du<input name="du" type="date" value="${esc(a.du || '')}"></label><label>Au<input name="au" type="date" value="${esc(a.au || '')}"></label></div>`,
-      onSave(f) {
-        const du = val(f, 'du'),
-          au = val(f, 'au');
-        if (!du !== !au) throw new Error('Indiquez les deux dates, ou aucune.');
-        if (du && au < du) throw new Error('La fin doit être après le début.');
-        const yy = du ? du.slice(0, 4) : y;
-        tx(() => {
-          const A = arretsAll();
-          delete A[y];
-          if (du) A[yy] = {du, au};
-          db.reglages.arrets = A;
-          delete db.reglages.arret;
-        });
-        S.revY = yy;
-        render();
-        toast(du ? `Révision ${yy} : du ${fmtD(du)} au ${fmtD(au)}` : 'Dates de la révision retirées');
-      }
-    });
-  },
   'edit-int': d => interventionDialog(getInt(d.id)),
   'print-int': d => doPrint(reportHTML(getInt(d.id))),
   'print-piece': d => doPrint(pieceSheetHTML(getPiece(d.id))),
@@ -1023,10 +935,6 @@ document.addEventListener('change', e => {
   const c = e.target.dataset?.change;
   if (!c) return;
   if (c === 'lowOnly') S.lowOnly = !!e.target.value;
-  if (c === 'revqui') {
-    S.revQui = e.target.value;
-    return fillList();
-  }
   if (c === 'statut') S.statut = e.target.value;
   if (c === 'resp') {
     if (!canDel()) {

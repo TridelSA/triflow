@@ -1911,7 +1911,6 @@ const PAGE_L = {
   pieces: 'Pièces',
   lieux: 'Emplacements',
   planning: 'Planning',
-  revision: 'Révision',
   options: 'Options',
   kks: 'Installation'
 };
@@ -2295,7 +2294,6 @@ function render() {
       lieux: 'les emplacements',
       interventions: 'le rapport',
       taches: 'le travail',
-      revision: 'la révision',
       options: 'les options'
     };
   const bl = bk

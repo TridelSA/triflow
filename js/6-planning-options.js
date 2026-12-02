@@ -509,19 +509,7 @@ const tMet = t => metOf(t.assign?.type === 'personne' ? getPers(t.assign.v)?.gro
 const mdot = k => (k ? `<i class="mdot m-${k}" aria-hidden="true"></i>` : '');
 /* Quand ? par rapport à la semaine affichée */
 const pKey = (t, start, end) =>
-  t.arret && !arretFait(t)
-    ? arretOn(start, end)
-      ? 'semaine'
-      : 'arret'
-    : !t.prochaine
-      ? 'asap'
-      : daysTo(t.prochaine) < -365
-        ? 'vieux'
-        : t.prochaine < start
-          ? 'retard'
-          : t.prochaine <= end
-            ? 'semaine'
-            : 'plus';
+  !t.prochaine ? 'asap' : daysTo(t.prochaine) < -365 ? 'vieux' : t.prochaine < start ? 'retard' : t.prochaine <= end ? 'semaine' : 'plus';
 const P_URG = ['retard', 'semaine', 'asap'];
 /* Travaux pas encore placés cette semaine, pour les personnes affichées, à glisser dans une case */
 /* Avant d'imprimer : ce qui manque dans la semaine, puis « semaine prête » */
@@ -590,9 +578,9 @@ function planSideHTML(days, ppl) {
   const cnt = m => all.filter(t => (!m || tMet(t) === m) && P_URG.includes(pKey(t, start, end))).length;
   const chip = (k, lbl) =>
     `<button role="tab" class="ychip ps-m" data-act="plan-met" data-m="${k}" aria-selected="${met === k}" title="${esc(lbl)}" aria-label="${esc(lbl)} : ${cnt(k)}">${k ? mdot(k) : 'Tout '}<small>${cnt(k)}</small></button>`;
-  const sec = {retard: [], semaine: [], asap: [], plus: [], arret: [], vieux: []};
+  const sec = {retard: [], semaine: [], asap: [], plus: [], vieux: []};
   for (const t of ts) sec[pKey(t, start, end)].push(t);
-  for (const k of ['retard', 'semaine', 'plus', 'arret', 'vieux'])
+  for (const k of ['retard', 'semaine', 'plus', 'vieux'])
     sec[k].sort((a, b) => (a.prochaine || '').localeCompare(b.prochaine || '') || petitSort(a, b));
   sec.asap.sort(petitSort);
   const when = t => {
@@ -622,7 +610,6 @@ function planSideHTML(days, ppl) {
     block('semaine', 'Cette semaine', 'week') +
     block('asap', 'Dès que possible', 'week') +
     block('plus', 'Plus tard', 'later', false) +
-    block('arret', 'Pour l’arrêt', 'later', false) +
     block('vieux', 'Anciens retards', 'old', false);
   return `<aside class="pside"><div class="ps-h"><div class="ps-top"><b>À planifier</b><button class="icon-btn" data-act="plan-side" aria-label="Fermer la liste" title="Fermer">×</button></div>
       <div class="ps-met" role="tablist" aria-label="Métier">${chip('', 'Tout')}${METIERS.map(m => chip(m[0], m[1])).join('')}</div>
@@ -1405,10 +1392,6 @@ function optCur() {
 const OPT = {};
 /* Tableau des réglages du compte : libellé et valeur lisible de chaque réglage connu */
 const PREFS = {
-  revPpl: ['Révision : « Qui est là » affiché', v => (v === false ? 'Non' : 'Oui')],
-  revPad: ['Révision : une semaine avant et après', v => (v === false ? 'Non' : 'Oui')],
-  revHideP: ['Révision : personnes masquées', v => (Array.isArray(v) ? v.map(id => persName(getPers(id) || {nom: '?'})).join(', ') : '')],
-  revHideT: ['Révision : travaux masqués', v => (Array.isArray(v) ? nbs(v.length, 'travail', 'travaux') : '')],
   accPlan: ['Planning de l’accueil', () => accPlan().label],
   accTeam: ['Mon équipe', v => (Array.isArray(v) ? v.map(id => persName(getPers(id) || {nom: '?'})).join(', ') : '')],
   planVue: ['Personnes visibles au planning', v => (v === 'all' ? 'Tout le monde' : v === 'team' ? 'Mon équipe' : String(v).slice(2))],
@@ -1820,10 +1803,7 @@ OPT.listes = () => {
   ) => `<div><h3 title="${esc(hint)}">${title}</h3><div class="chips">${db.listes[key].map((v, i) => `<span class="c">${esc(v)}<button class="icon-btn" data-act="list-del" data-list="${key}" data-i="${i}" aria-label="Retirer ${esc(v)}">×</button></span>`).join('')}</div>
     <form class="inline-form" data-form="list-add" data-list="${key}"><input name="v" placeholder="Ajouter…" aria-label="Ajouter à ${title}"><button class="btn">Ajouter</button></form></div>`;
   return `<section class="opt-sec"><div class="head"><h2>Listes</h2></div><div class="pad"><div class="lists">
-    ${block('categories', 'Catégories de pièces', 'Proposées dans la fiche pièce.')}
     ${block('unites', 'Unités', 'pce, m, kg…')}
-    ${block('types', 'Types d’intervention', 'Proposés dans les rapports.')}
-    ${block('pannes', 'Causes de panne', 'Proposées dans les rapports ; servent à repérer les pannes qui reviennent.')}
     ${block('groupes', 'Groupes de personnes', 'Les mêmes que sur le Planning Tridel.')}</div></div></section>`;
 };
 OPT.etiquettes = () => `<section class="opt-sec"><div class="head"><h2>Étiquettes & QR codes</h2></div>

@@ -4,15 +4,15 @@
    À faire = les tâches (une seule fois ou qui reviennent) ; En cours = rapports pas terminés ;
    Fait = rapports terminés + travaux cochés sans rapport (t.faits : [{date, who:[ids]}]).
    t.rapport : '' = demander à chaque fois, 'oui' = toujours un rapport, 'non' = jamais. */
-const wTab = () => (S.view === 'revision' ? 'revision' : S.view === 'taches' ? 'afaire' : S.statut === 'actives' ? 'encours' : 'fait');
+const wTab = () => (S.view === 'taches' ? 'afaire' : S.statut === 'actives' ? 'encours' : 'fait');
 function wtabs() {
-  if (S.arch[S.view] && S.view !== 'revision') return '';
+  if (S.arch[S.view]) return '';
   const nT = db.taches.filter(t => live(t) && t.actif !== false && forWho(t, S.pour)).length,
     nE = db.interventions.filter(i => live(i) && i.statut !== 'terminee' && intFor(i, S.pour)).length,
     w = wTab();
   const b = (k, ic, t, n) =>
     `<button role="tab" data-act="wtab" data-w="${k}" aria-selected="${w === k}">${icon(ic)}${t}${n != null ? ` <small>${n}</small>` : ''}</button>`;
-  return `<div class="ttabs wtabs" role="tablist" aria-label="Étape">${b('afaire', 'list', 'À faire', nT)}${b('encours', 'wrench', 'En cours', nE)}${b('fait', 'check', 'Fait')}</div>`;
+  return `<div class="ttabs wtabs" role="tablist" aria-label="Étape">${b('afaire', 'list', 'À faire', nT)}${b('encours', 'wrench', 'En cours', nE)}${b('fait', 'check', 'Fait', num(db.interventions.filter(i => live(i) && i.statut === 'terminee' && intFor(i, S.pour)).length + faitsSans().length))}</div>`;
 }
 function travauxShell() {
   const t = S.view === 'taches';
@@ -30,42 +30,12 @@ const nextAfter = (t, d) => {
   } while (n <= d);
   return n;
 };
-/* « C'est fait » : rapport toujours, jamais, ou on demande */
+/* « C'est fait » : chaque travail fait = un rapport (tout le monde peut le remplir et le terminer) */
 function doTache(t, opts = {}) {
   if (!t) return;
   const run = openRun(t);
   if (run) return interventionDialog(run);
-  if (t.rapport === 'oui') return interventionDialog(null, null, t, opts);
-  if (t.rapport === 'non') return finishTask(t, opts);
-  const nx = nextAfter(t, opts.date || todayISO());
-  const dd = dialog({
-    title: 'C’est fait',
-    saveLabel: 'Annuler',
-    info: true,
-    body: `<p class="task-note">${icon('check')}<span><b>${esc(t.titre)}</b>${nx ? ` · reviendra le ${fmtD(nx)}` : ''}</span></p>
-    <p class="hint" style="margin:0 0 8px">Faut-il un rapport ?</p><div class="kind-pick">
-      <button type="button" class="kind" data-r="non">${icon('check')}<b>Non, juste cocher</b></button>
-      <button type="button" class="kind" data-r="oui">${icon('report')}<b>Oui, faire un rapport</b></button></div>
-    <label class="toggle" style="margin-top:12px"><input type="checkbox" name="keep"> Retenir mon choix pour ce travail</label>`,
-    onOpen(f, d) {
-      $$('[data-r]', d).forEach(
-        b =>
-          (b.onclick = () => {
-            const r = b.dataset.r,
-              keep = f.elements.keep.checked;
-            d.close();
-            if (r === 'non') return finishTask(t, opts, keep ? 'non' : null);
-            if (keep)
-              tx(() => {
-                t.rapport = 'oui';
-              });
-            interventionDialog(null, null, t, opts);
-          })
-      );
-    },
-    onSave() {}
-  });
-  $('footer .primary', dd)?.classList.remove('primary');
+  return interventionDialog(null, null, t, opts);
 }
 function finishTask(t, opts = {}, setRap = null) {
   const date = opts.date || todayISO(),
@@ -105,37 +75,9 @@ function doneHTML(t) {
   ].sort((a, b) => b.d.localeCompare(a.d));
   return `<div class="tbl-wrap"><table class="tbl compact itbl"><tbody>${rows.map(r => r.h).join('')}</tbody></table></div>`;
 }
-/* Arrêt de l'usine (révision) : travaux marqués « arret », dates dans reglages.arret {du, au} */
-/* Une période par année : reglages.arrets {AAAA: {du, au}} (l'ancien reglages.arret compte pour son année) */
-function arretsAll() {
-  const A = {...(db.reglages.arrets || {})},
-    a = db.reglages.arret;
-  if (a?.du && !A[a.du.slice(0, 4)]) A[a.du.slice(0, 4)] = a;
-  return A;
-}
-/* La révision en cours ou la prochaine (sinon la dernière) */
-const arretDates = () => {
-  const t = todayISO(),
-    L = Object.values(arretsAll())
-      .filter(x => x?.du && x?.au)
-      .sort((x, y) => x.du.localeCompare(y.du));
-  return L.find(x => x.au >= t) || L[L.length - 1] || {};
-};
-const arretOn = (from = todayISO(), to = from) => {
-  const a = arretDates();
-  return !!(a.du && a.au && a.du <= to && a.au >= from);
-};
-/* Fait pour cet arrêt : fait depuis 3 mois avant le début (préparation comprise) ; sans dates : petit travail coché */
-const arretFait = t => {
-  const a = arretDates();
-  if (!a.du) return t.actif === false;
-  if (!t.derniere) return t.actif === false;
-  return t.derniere >= isoAdd(a.du, -90) && (!a.au || t.derniere <= a.au);
-};
-/* Quand ? : regroupement des travaux à faire (pendant l'arrêt, ses travaux passent dans « Cette semaine ») */
+/* Quand ? : regroupement des travaux à faire */
 const tKey = t => {
   if (t.actif === false) return 'fait';
-  if (t.arret && !arretFait(t)) return arretOn() ? 'semaine' : 'arret';
   if (!t.prochaine) return 'asap';
   const n = daysTo(t.prochaine);
   return n < -365 ? 'vieux' : n < 0 ? 'retard' : n <= 7 ? 'semaine' : 'plus';
@@ -145,7 +87,6 @@ const T_GRP = [
   ['semaine', 'Cette semaine', 'warn'],
   ['asap', 'Dès que possible', ''],
   ['plus', 'Plus tard', ''],
-  ['arret', 'Pour l’arrêt', ''],
   ['vieux', 'En retard depuis plus d’un an', '']
 ];
 function baseTaches() {
@@ -158,9 +99,7 @@ function baseTaches() {
   return rows;
 }
 function filteredTaches() {
-  const rows = baseTaches().filter(
-    t => S.arch.taches || (S.tf === 'arret' ? t.arret && (t.actif !== false || arretFait(t)) : S.tf ? tKey(t) === S.tf : t.actif !== false)
-  );
+  const rows = baseTaches().filter(t => S.arch.taches || (S.tf ? tKey(t) === S.tf : t.actif !== false));
   return rows.sort(
     (a, b) =>
       (a.actif === false) - (b.actif === false) ||
@@ -184,10 +123,10 @@ function pourOther(on) {
 function tacheRow(t, withSel = true) {
   const k = getKks(t.kksId),
     run = openRun(t),
-    off = t.actif === false || (S.tf === 'arret' && arretFait(t));
+    off = t.actif === false;
   return `<tr data-act="${withSel ? 'select' : 'goto'}" ${withSel ? '' : 'data-view="taches"'} data-id="${t.id}" class="${withSel && S.sel.taches === t.id ? 'sel' : ''}" tabindex="0">
-    <td><span class="des">${t.demande && !t.demande.ok ? '<span class="chip info dem">Demande</span> ' : ''}${esc(t.titre)}</span><span class="sub">${k ? esc(k.code) + ' · ' : ''}${esc(assignLabel(t.assign))}${isPetit(t) ? '' : ` · <span class="rep">${icon('repeat')}${esc(freqLabel(t.freq))}</span>`}${t.arret ? ' · Arrêt' : ''}</span>${!off && !run ? `<span class="mdue">${dueInfo(t).chip}</span>` : ''}</td>
-    <td class="num"><span class="trow-r">${off ? `<span class="chip ok">Fait${t.arret && t.derniere && S.tf === 'arret' ? ' le ' + fmtD(t.derniere) : ''}</span>` : run ? '<span class="chip info">En cours</span>' : dueInfo(t).chip}${!off && !run && !t.arch ? `<button class="tick" data-act="do-tache" data-id="${t.id}" title="C’est fait" aria-label="C’est fait : ${esc(t.titre)}">${icon('check')}</button>` : ''}</span></td></tr>`;
+    <td><span class="des">${t.demande && !t.demande.ok ? '<span class="chip info dem">Demande</span> ' : ''}${esc(t.titre)}</span><span class="sub">${k ? esc(k.code) + ' · ' : ''}${esc(assignLabel(t.assign))}${isPetit(t) ? '' : ` · <span class="rep">${icon('repeat')}${esc(freqLabel(t.freq))}</span>`}</span>${!off && !run ? `<span class="mdue">${dueInfo(t).chip}</span>` : ''}</td>
+    <td class="num"><span class="trow-r">${off ? '<span class="chip ok">Fait</span>' : run ? '<span class="chip info">En cours</span>' : dueInfo(t).chip}${!off && !run && !t.arch ? `<button class="tick" data-act="do-tache" data-id="${t.id}" title="C’est fait" aria-label="C’est fait : ${esc(t.titre)}">${icon('check')}</button>` : ''}</span></td></tr>`;
 }
 VIEWS.taches = {
   shell: travauxShell,
@@ -212,16 +151,11 @@ VIEWS.taches = {
       f && !n && S.tf !== f
         ? ''
         : `<button role="tab" class="ychip ${tone}" data-act="tf" data-f="${f}" aria-selected="${(S.tf || '') === f}">${t} <small>${n || 0}</small></button>`;
-    const arr = base.filter(t => t.arret),
-      arrTodo = arr.filter(t => !arretFait(t)).length,
-      chipArr = arr.length || S.tf === 'arret' ? chip('arret', 'Arrêt', arrTodo || (S.tf === 'arret' ? 0 : '0')) : '';
     const chips = S.arch.taches
       ? ''
-      : `<div class="fchips" role="tablist" aria-label="Quand">${pourSelect()}<span class="ysep" aria-hidden="true"></span>${chip('', 'Tout', base.length)}${T_GRP.filter(
-          g => g[0] !== 'arret'
-        )
-          .map(([k, l, tone]) => chip(k, k === 'vieux' ? 'Anciens retards' : l, cnt[k], tone))
-          .join('')}${chipArr}</div>${S.tf === 'arret' ? arretBar(rows) : ''}`;
+      : `<div class="fchips" role="tablist" aria-label="Quand">${pourSelect()}<span class="ysep" aria-hidden="true"></span>${chip('', 'Tout', base.length)}${T_GRP.map(
+          ([k, l, tone]) => chip(k, k === 'vieux' ? 'Anciens retards' : l, cnt[k], tone)
+        ).join('')}</div>`;
     if (!rows.length)
       return (
         head +
@@ -236,13 +170,13 @@ VIEWS.taches = {
             ))
       );
     const grp = {},
-      gk = t => (S.tf === 'arret' ? (arretFait(t) ? 'fait' : 'arret') : tKey(t));
+      gk = t => tKey(t);
     rows.forEach(t => (grp[gk(t)] ||= []).push(t));
     const sec = (key, title) =>
       grp[key]?.length
         ? `<tbody><tr class="grp ${key === 'vieux' ? 'old' : ''}"><th colspan="2"><span>${title}</span> <span class="muted" style="font-family:var(--f-body);font-size:.8rem">${grp[key].length}</span></th></tr>${grp[key].map(t => tacheRow(t)).join('')}</tbody>`
         : '';
-    return `${head}${chips}<div class="tbl-wrap"><table class="tbl">${T_GRP.map(([k, l]) => sec(k, k === 'arret' && S.tf === 'arret' ? 'À faire pendant l’arrêt' : l)).join('')}${sec('fait', 'Faits')}</table></div>`;
+    return `${head}${chips}<div class="tbl-wrap"><table class="tbl">${T_GRP.map(([k, l]) => sec(k, l)).join('')}${sec('fait', 'Faits')}</table></div>`;
   },
   detail() {
     const t = get('taches', S.sel.taches);
@@ -254,11 +188,11 @@ VIEWS.taches = {
         .pop();
     const off = t.actif === false,
       di = dueInfo(t),
-      RAP = {oui: 'avec rapport', non: 'sans rapport'};
-    return `${archBanner('taches', t)}<div class="pd-head"><span class="pd-id txt">${isPetit(t) ? 'Une seule fois' + (prioOf(t) !== 'normale' ? ' · priorité ' + PRIO[prioOf(t)][0].toLowerCase() : '') : esc(freqLabel(t.freq))}${t.arret ? ' · pendant l’arrêt' : ''}</span><div class="pd-tools"><button class="btn small" data-act="edit-tache" data-id="${t.id}">${icon('edit')}Modifier</button>${toolBtn(t.arch ? ['unarch', 'Restaurer', 'archive', {col: 'taches', id: t.id}] : ['arch', 'Archiver', 'archive', {col: 'taches', id: t.id}])}${toolBtn(hardItem('taches', t.id), 'danger-ghost')}</div></div>
+      _r = 0;
+    return `${archBanner('taches', t)}<div class="pd-head"><span class="pd-id txt">${isPetit(t) ? (prioOf(t) === 'haute' ? 'Urgent' : 'Travail') : `${icon('repeat')}${esc(freqLabel(t.freq))}`}</span><div class="pd-tools"><button class="btn small" data-act="edit-tache" data-id="${t.id}">${icon('edit')}Modifier</button>${toolBtn(t.arch ? ['unarch', 'Restaurer', 'archive', {col: 'taches', id: t.id}] : ['arch', 'Archiver', 'archive', {col: 'taches', id: t.id}])}${toolBtn(hardItem('taches', t.id), 'danger-ghost')}</div></div>
       <h2 class="pd-title">${esc(t.titre)}</h2>
       ${k ? `<div class="equip-hero">${kksTag(k)}<span>${esc(k.designation || '')}</span></div>` : ''}
-      <p class="pd-sub">${t.assign?.v ? `Pour <strong style="font-weight:600">${esc(assignLabel(t.assign))}</strong>` : '<span class="muted">Pour personne en particulier</span>'}${last ? ` · fait la dernière fois le ${fmtD(last)}` : ''}${RAP[t.rapport] ? ` · ${RAP[t.rapport]}` : ''}</p>
+      <p class="pd-sub">${t.assign?.v ? `Pour <strong style="font-weight:600">${esc(assignLabel(t.assign))}</strong>` : '<span class="muted">Pour personne en particulier</span>'}${last ? ` · fait la dernière fois le ${fmtD(last)}` : ''}</p>
       <div class="pd-stock ${!off && (di.k === 'retard' || tKey(t) === 'retard') ? 'late' : ''}">
         <div class="pd-qty">${off ? '<span class="l" style="font-size:1rem">Fait</span>' : isPetit(t) ? `<span class="l">${t.prochaine ? 'Pour le' : 'Quand ?'}</span>${t.prochaine ? `<span class="n" style="font-size:1.5rem">${fmtD(t.prochaine)}</span>` : '<span class="n" style="font-size:1.2rem">Dès que possible</span>'}${prioOf(t) !== 'normale' ? di.chip : ''}` : `<span class="l">Prochaine fois</span><span class="n" style="font-size:1.5rem">${fmtD(t.prochaine)}</span>${di.k === 'plus' ? '' : di.chip}`}</div>
         ${off || t.arch ? '' : run ? `<button class="btn primary" data-act="edit-int" data-id="${run.id}">${icon('report')}Compléter le rapport ${esc(run.num)}</button>` : `<button class="btn primary" data-act="do-tache" data-id="${t.id}">${icon('check')}C’est fait</button>`}
@@ -274,12 +208,6 @@ VIEWS.taches = {
       })()}${byLine(t)}`;
   }
 };
-/* Bandeau de l'onglet Arrêt : dates et avancement */
-function arretBar(rows) {
-  const a = arretDates(),
-    done = rows.filter(arretFait).length;
-  return `<p class="arr-bar">${icon('calendar')}<span>${a.du ? `Arrêt du <b>${fmtD(a.du)}</b> au <b>${fmtD(a.au)}</b>` : 'Dates de l’arrêt pas encore fixées'} · ${rows.length - done} à faire · ${done} ${done > 1 ? 'faits' : 'fait'}</span><button class="btn small" data-act="arret-dates">${a.du ? 'Changer les dates' : 'Fixer les dates'}</button></p>`;
-}
 function newTacheDialog(kksId) {
   tacheDialog(null, kksId);
 }
@@ -300,8 +228,7 @@ function tacheDialog(t, kksId) {
     prochaine: '',
     actif: true,
     prio: 'normale',
-    rapport: 'oui',
-    arret: S.view === 'taches' && S.tf === 'arret'
+    rapport: 'oui'
   };
   const k = getKks(v.kksId);
   const assignItems = () => [
@@ -375,7 +302,6 @@ function tacheDialog(t, kksId) {
         <div class="dsub" data-q="other"><input name="assign" data-id="${esc(whoCur === 'other' ? aId : '')}" data-label="${esc(whoCur === 'other' ? assignLabel(v.assign) : '')}" value="${esc(whoCur === 'other' ? assignLabel(v.assign) : '')}" placeholder="Tapez un nom : personne, équipe ou entreprise" aria-label="Personne, équipe ou entreprise"></div>
       </div>
       <div class="fgrp"><span class="fl">${icon('plant')}Équipement <span class="muted">· facultatif</span></span><input name="kks" data-id="${k ? k.id : ''}" data-label="${k ? esc(kksLabel(k)) : ''}" value="${k ? esc(kksLabel(k)) : ''}" placeholder="Code KKS ou nom de l’équipement" aria-label="Équipement"></div>
-      <div class="tchips">${tchip('arret', `${icon('flame')}Pendant l’arrêt`, v.arret)}${tchip('norap', `${icon('report')}Sans rapport`, v.rapport === 'non')}</div>
       <details class="more" ${!isNew && (v.description || (v.points || []).length) ? 'open' : ''}><summary>${icon('chev')}Consignes et points à contrôler</summary>
       <label>Ce qu’il faut faire<textarea name="description" rows="3" placeholder="Consignes… (facultatif)">${esc(v.description)}</textarea></label>
       <label>Points à contrôler <span class="muted">(un par ligne : ils deviennent des cases à cocher dans le rapport)</span><textarea name="points" rows="3" placeholder="ex. Niveau d’huile&#10;Serrage des bornes&#10;Bruit anormal">${esc((v.points || []).join('\n'))}</textarea></label></details>`,
@@ -429,9 +355,7 @@ function tacheDialog(t, kksId) {
           whoL ? `Pour <b>${esc(whoL)}</b>` : 'Pour <b>n’importe qui</b>',
           `<b>${esc(when)}</b>`,
           !rec && prio === 'haute' ? '<b class="hot">urgent</b>' : '',
-          kk ? `sur <b class="mono">${esc(kk)}</b>` : '',
-          f.elements.arret.checked ? 'pendant l’arrêt' : '',
-          f.elements.norap.checked ? 'sans rapport' : ''
+          kk ? `sur <b class="mono">${esc(kk)}</b>` : ''
         ].filter(Boolean);
         $('[data-sum]', d).innerHTML = bits.join(' · ');
       };
@@ -467,7 +391,6 @@ function tacheDialog(t, kksId) {
         if (!id) throw new Error('Choisissez une personne, une équipe ou une entreprise dans la liste.');
       }
       if (id) assign = {type: {g: 'groupe', p: 'personne', f: 'four'}[id[0]] || 'groupe', v: id.slice(2)};
-      const rapport = f.elements.norap.checked ? 'non' : v.rapport === 'non' ? 'oui' : (v.rapport ?? 'oui');
       const data = {
         titre,
         description: val(f, 'description'),
@@ -479,57 +402,27 @@ function tacheDialog(t, kksId) {
         assign,
         freq: {n, unite},
         prochaine,
-        rapport,
-        arret: f.elements.arret.checked,
+        rapport: 'oui',
         ...(petit ? {kind: 'petit', prio: rv('prio') || 'normale'} : {kind: 'rec'})
       };
       tx(() => {
         if (isNew) {
           const x = {id: uid(), actif: true, ...data};
-          if (!x.arret) delete x.arret;
           db.taches.push(x);
           S.sel.taches = x.id;
         } else {
           Object.assign(t, data, petit && t.actif === false && isPetit(t) ? {} : {actif: true});
-          if (!t.arret) delete t.arret;
+          delete t.arret;
         }
       });
       S.view = 'taches';
-      if (S.tf !== 'arret' || !data.arret) S.tf = '';
+      S.tf = '';
       render();
       toast(isNew ? 'Travail ajouté' : 'Enregistré');
     }
   });
 }
-/* Liste de l'arrêt, par métier, avec une case à cocher */
-function arretSheetHTML() {
-  const a = arretDates(),
-    rows = filteredTaches(),
-    by = {};
-  for (const t of rows) (by[tMet(t) || 'z'] ||= []).push(t);
-  const ml = k => METIERS.find(m => m[0] === k)?.[1] || 'Autres';
-  const order = [...METIERS.map(m => m[0]), 'z'].filter(k => by[k]);
-  return `<article class="rpt"><header class="rpt-head"><div><div class="rpt-org">Tridel · Maintenance</div><h1>Travaux de l’arrêt</h1></div><div class="rpt-num"><div>${a.du ? `${fmtD(a.du)} – ${fmtD(a.au)}` : ''}</div><div>${rows.length} travaux</div></div></header>
-    ${
-      rows.length
-        ? `<table class="rpt-tbl"><thead><tr><th style="width:8mm"></th><th>Travail</th><th>Équipement</th><th>Pour</th><th>Fait le</th></tr></thead>${order
-            .map(
-              k =>
-                `<tbody><tr><th colspan="5" class="g">${esc(ml(k))} · ${by[k].length}</th></tr>${by[k]
-                  .map(t => {
-                    const kk = getKks(t.kksId),
-                      ok = arretFait(t);
-                    return `<tr><td><span class="box">${ok ? '✓' : ''}</span></td><td><strong>${esc(t.titre)}</strong>${t.description ? `<br><span style="font-size:8.5pt">${esc(t.description)}</span>` : ''}</td><td class="mono">${kk ? esc(kk.code) : ''}</td><td>${esc(assignLabel(t.assign))}</td><td>${ok && t.derniere ? fmtD(t.derniere) : ''}</td></tr>`;
-                  })
-                  .join('')}</tbody>`
-            )
-            .join('')}</table>`
-        : '<p>Aucun travail marqué « pendant l’arrêt ».</p>'
-    }
-    <footer class="rpt-foot">Imprimé le ${fmtDT(new Date().toISOString())} · TriFlow</footer></article>`;
-}
 function tachesSheetHTML() {
-  if (S.tf === 'arret') return arretSheetHTML();
   const rows = [
     ...baseTaches()
       .filter(t => t.actif !== false && isPetit(t) && (prioOf(t) === 'haute' || daysTo(t.prochaine) <= 7))
@@ -615,21 +508,29 @@ VIEWS.interventions = {
             ))
       );
     }
-    const yc = new Map();
-    for (const i of all) {
-      const y = (i.date || '').slice(0, 4) || '—';
-      yc.set(y, (yc.get(y) || 0) + 1);
-    }
-    const years = [...yc.keys()].sort().reverse();
+    /* Périodes simples : cette semaine, ce mois, cette année, tout (avec le nombre) ; en cherchant : tout */
+    const t0 = todayISO(),
+      PER = [
+        ['sem', 'Cette semaine', isoAdd(t0, -((new Date(t0 + 'T12:00:00').getDay() + 6) % 7))],
+        ['mois', 'Ce mois', t0.slice(0, 8) + '01'],
+        ['an', 'Cette année', t0.slice(0, 5) + '01-01'],
+        ['all', 'Tout', '']
+      ],
+      inPer = (i, k) => {
+        const from = PER.find(p => p[0] === k)[2];
+        return !from || (i.date || '') >= from;
+      };
     const searching = !!norm(S.q.interventions);
     let y = openOnly
       ? 'all'
-      : S.ryear && (S.ryear === 'all' || yc.has(S.ryear))
+      : PER.some(p => p[0] === S.ryear)
         ? S.ryear
-        : searching || all.length <= 150
+        : searching
           ? 'all'
-          : years[0];
-    const rows = y === 'all' ? all : all.filter(i => (i.date || '').startsWith(y));
+          : all.some(i => inPer(i, 'mois'))
+            ? 'mois'
+            : 'an';
+    const rows = y === 'all' ? all : all.filter(i => inPer(i, y));
     const MO = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
       MS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
     const lim = S.rmore === y + norm(S.q.interventions) ? 1e9 : 400,
@@ -645,10 +546,12 @@ VIEWS.interventions = {
       const k = (i.date || '').slice(0, 7);
       mcount.set(k, (mcount.get(k) || 0) + 1);
     }
-    const yrs =
-      !openOnly && years.length > 1
-        ? `<button role="tab" class="ychip" data-act="ryear" data-y="all" aria-selected="${y === 'all'}">Toutes <small>${all.length}</small></button>${years.map(x => `<button role="tab" class="ychip" data-act="ryear" data-y="${x}" aria-selected="${y === x}">${x} <small>${yc.get(x)}</small></button>`).join('')}`
-        : '';
+    const yrs = openOnly
+      ? ''
+      : PER.map(
+          ([k, l]) =>
+            `<button role="tab" class="ychip" data-act="ryear" data-y="${k}" aria-selected="${y === k}">${l} <small>${num(all.filter(i => inPer(i, k)).length)}</small></button>`
+        ).join('');
     const chips =
       pour || yrs
         ? `<div class="ychips" role="tablist" aria-label="Filtrer">${pour}${pour && yrs ? '<span class="ysep" aria-hidden="true"></span>' : ''}${yrs}</div>`
@@ -675,7 +578,7 @@ VIEWS.interventions = {
             .map(x => x.nom)
             .join(', ') + (i.intervenants.length > 3 ? ` +${i.intervenants.length - 3}` : '');
       return `<button class="rrow ${S.sel.interventions === i.id ? 'sel' : ''}" data-act="select" data-id="${i.id}">${day(d)}
-        <span class="pm"><span class="pdes">${esc(i.titre || '(sans titre)')}</span>${k?.code || k?.designation ? `<span class="requip">${k.code ? `<span class="kks">${esc(k.code)}</span>` : ''}<span class="rq">${esc(k.designation || '')}</span></span>` : ''}<span class="ploc">${i.type ? `<span>${esc(i.type)}</span>` : ''}${who ? `<span class="muted rwho">${esc(who)}</span>` : ''}</span></span>
+        <span class="pm"><span class="pdes">${esc(i.titre || '(sans titre)')}</span>${k?.code || k?.designation ? `<span class="requip">${k.code ? `<span class="kks">${esc(k.code)}</span>` : ''}<span class="rq">${esc(k.designation || '')}</span></span>` : ''}<span class="ploc">${who ? `<span class="muted rwho">${esc(who)}</span>` : ''}</span></span>
         ${i.statut !== 'terminee' ? statutChip(i.statut) : ''}</button>`;
     };
     return `${head}${chips}${yrs ? '' : `<div class="list-bar"><span class="muted">${openOnly ? nbs(rows.length, 'rapport en cours', 'rapports en cours') : nbs(rows.length, 'rapport', 'rapports')}</span></div>`}
@@ -710,7 +613,7 @@ VIEWS.interventions = {
     return `${archBanner('interventions', i)}<div class="pd-head"><span class="pd-id">${esc(i.num)}</span><div class="pd-tools">${i.statut !== 'terminee' ? statutChip(i.statut) : ''}<button class="btn small" data-act="edit-int" data-id="${i.id}">${icon('edit')}${i.statut === 'terminee' ? 'Modifier' : 'Compléter'}</button>${toolBtn(['print-int', 'Imprimer', 'printer', {id: i.id}])}${toolBtn(i.arch ? ['unarch', 'Restaurer le rapport', 'archive', {col: 'interventions', id: i.id}] : ['arch', 'Archiver le rapport', 'archive', {col: 'interventions', id: i.id}])}${toolBtn(hardItem('interventions', i.id), 'danger-ghost')}</div></div>
       <h2 class="pd-title">${esc(i.titre)}</h2>
       ${k ? `<div class="equip-hero">${kTagI(i)}<span>${esc(k.designation || '')}</span></div>` : ''}
-      <p class="pd-sub">${fmtD(i.date)}${i.type ? ` · ${esc(i.type)}` : ''}${i.cause ? ` · cause : ${esc(i.cause)}` : ''}${i.statut === 'terminee' ? ' · <span style="color:var(--ok)">terminé</span>' : ''}</p>
+      <p class="pd-sub">${fmtD(i.date)}${i.statut === 'terminee' ? ' · <span style="color:var(--ok)">terminé</span>' : ''}</p>
       <dl class="pd-info rep">
         ${k ? '' : '<dt>Équipement</dt><dd>—</dd>'}
         ${T ? `<dt>Tâche</dt><dd>${get('taches', i.tacheId) ? `<button class="link" data-act="goto" data-view="taches" data-id="${i.tacheId}">${esc(T.titre)}</button>` : esc(T.titre)} <span class="muted">· ${esc(T.freq)}</span></dd>` : ''}
@@ -919,22 +822,7 @@ VIEWS.kks = {
       <div class="kstats">${stat(ps.length, plural(ps.length, 'pièce de rechange', 'pièces de rechange'), ps.length ? `${inStock} en stock` : '', ps.length && !inStock ? 'bad' : '')}${stat(ints.length, plural(ints.length, 'rapport', 'rapports'), ints[0] ? `dernier le ${fmtD(ints[0].date)}` : '')}${stat(ts.length, plural(ts.length, 'travail', 'travaux'), nxt ? `prochaine le ${fmtD(nxt.prochaine)}` : '', nxt && daysTo(nxt.prochaine) < 0 ? 'bad' : '')}</div>
       <div class="kacts"><button class="btn primary" data-act="new-int" data-kks="${k.id}">${icon('report')}Nouveau rapport</button><button class="btn" data-act="new-tache" data-kks="${k.id}">${icon('check')}Nouveau travail</button></div>
       ${ts.length ? `<section class="pd-sec"><h3>${icon('repeat')}Tâches</h3><div class="tbl-wrap"><table class="tbl compact"><tbody>${ts.map(t => tacheRow(t, false)).join('')}</tbody></table></div></section>` : ''}
-      ${(() => {
-        const y = isoAdd(todayISO(), -365),
-          pn = ints.filter(i => live(i) && i.date >= y && (i.cause || /correct/i.test(i.type || '')));
-        if (!pn.length) return '';
-        const c = new Map();
-        pn.forEach(i => i.cause && c.set(i.cause, (c.get(i.cause) || 0) + 1));
-        return `<p class="pannes ${pn.length >= 3 ? 'warn' : ''}">${icon('bolt')}<span><b>${pn.length} panne${pn.length > 1 ? 's' : ''}</b> en 12 mois${
-          c.size
-            ? ' · ' +
-              [...c]
-                .sort((a, b) => b[1] - a[1])
-                .map(([k, n]) => `${esc(k)}${n > 1 ? ' ×' + n : ''}`)
-                .join(', ')
-            : ''
-        }</span></p>`;
-      })()}
+
       <section class="pd-sec"><h3>${icon('report')}Rapports <span class="muted">${ints.length || ''}</span></h3>${ints.length ? intTable(allI ? ints : ints.slice(0, 6), true) + (ints.length > 6 ? `<button class="link" data-act="k-all" data-id="${k.id}">${allI ? 'Réduire' : `Voir les ${ints.length} rapports`}</button>` : '') : '<p class="empty-line">Aucun rapport sur cet équipement.</p>'}</section>
       <section class="pd-sec"><h3>${icon('box')}Pièces de rechange <span class="muted">${ps.length || ''}</span></h3>
         ${
@@ -1026,397 +914,6 @@ function signalDialog() {
       tx(() => db.taches.push(x));
       render();
       toast('Merci, c’est signalé. Le responsable du métier va le prendre en charge.', '', true);
-    }
-  });
-}
-
-/* =====================================================================
-   RÉVISION (arrêt de l'usine) : planning façon Excel « Planning révision L1 + L2 »
-   — en haut « Qui est là » (présences du Planning Tridel, jour par jour),
-   — en dessous les travaux de la révision (travaux marqués « pendant l'arrêt ») avec une barre par travail,
-     colorée selon la ligne (L1 rouge, L2 cyan, L1 + L2 bleu, commun ambre).
-   Un travail : t.arret = true, t.rev = {du, au, ligne, secteur, qui, mandat, notes{date: texte}}.
-   ===================================================================== */
-const REV_LIGNES = [
-  ['L1', 'Ligne 1', 'l1'],
-  ['L2', 'Ligne 2', 'l2'],
-  ['L12', 'L1 + L2', 'l12'],
-  ['commun', 'Commun', 'com']
-];
-const revLigneOf = v => {
-  const n = norm(v || '').replace(/\s/g, '');
-  return n === 'l1' ? 'L1' : n === 'l2' ? 'L2' : n.includes('l1') && n.includes('l2') ? 'L12' : n === 'l12' ? 'L12' : 'commun';
-};
-const revLcls = l => (REV_LIGNES.find(x => x[0] === l) || REV_LIGNES[3])[2];
-/* Jours fériés vaudois (Pâques par la méthode de Meeus) */
-const FERIES = {};
-function feriesVD(y) {
-  if (FERIES[y]) return FERIES[y];
-  const a = y % 19,
-    b = Math.floor(y / 100),
-    c = y % 100,
-    d = Math.floor(b / 4),
-    e = b % 4,
-    f = Math.floor((b + 8) / 25),
-    g = Math.floor((b - f + 1) / 3),
-    h = (19 * a + b - d - g + 15) % 30,
-    i = Math.floor(c / 4),
-    k = c % 4,
-    l = (32 + 2 * e + 2 * i - h - k) % 7,
-    m = Math.floor((a + 11 * h + 22 * l) / 451),
-    mo = Math.floor((h + l - 7 * m + 114) / 31),
-    da = ((h + l - 7 * m + 114) % 31) + 1;
-  const p = `${y}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
-  const sept1 = new Date(y, 8, 1).getDay(),
-    jeune = 1 + ((7 - sept1) % 7) + 14 + 1; /* lundi après le 3e dimanche de septembre */
-  return (FERIES[y] = new Set([
-    `${y}-01-01`,
-    `${y}-01-02`,
-    isoAdd(p, -2),
-    isoAdd(p, 1),
-    isoAdd(p, 39),
-    isoAdd(p, 50),
-    `${y}-08-01`,
-    `${y}-09-${String(jeune).padStart(2, '0')}`,
-    `${y}-12-25`
-  ]));
-}
-const isFerie = d => feriesVD(+d.slice(0, 4)).has(d);
-const isWE = d => [0, 6].includes(new Date(d + 'T12:00:00').getDay());
-const revJobs = () => db.taches.filter(t => live(t) && t.arret);
-/* Petit bouton « masquer / réafficher » au bout d'une ligne (personne ou travail), gardé avec le compte */
-const revHideBtn = (k, id, hid, name) =>
-  `<button class="rx" data-act="rev-hide" data-k="${k}" data-id="${id}" title="${hid ? 'Réafficher' : 'Masquer'} ${esc(name)}" aria-label="${hid ? 'Réafficher' : 'Masquer'} ${esc(name)}">${icon(hid ? 'plus' : 'eyeoff')}</button>`;
-/* Période affichée : dates de la révision de l'année choisie, une semaine avant et après */
-/* Année d'un travail de révision : sa date, sinon l'année notée à sa création, sinon l'année de l'import */
-const revOldYear = () =>
-  revJobs()
-    .map(t => (t.rev?.du || '').slice(0, 4))
-    .filter(Boolean)
-    .sort()[0] || todayISO().slice(0, 4);
-const revYearOf = t => (t.rev?.du || '').slice(0, 4) || t.rev?.annee || revOldYear();
-const revDatesOf = y =>
-  revJobs()
-    .filter(t => revYearOf(t) === y)
-    .flatMap(t => [t.rev?.du, t.rev?.au])
-    .filter(Boolean)
-    .sort();
-/* Année affichée par défaut : la révision en cours ou à venir ; une fois celle de l'année passée, l'année suivante */
-function revDefaultYear() {
-  const t = todayISO(),
-    A = arretsAll(),
-    up = Object.entries(A)
-      .filter(([, a]) => a?.au >= t)
-      .sort((x, y) => x[1].du.localeCompare(y[1].du))[0];
-  if (up) return up[0];
-  const y = t.slice(0, 4),
-    end = A[y]?.au || revDatesOf(y).pop();
-  return end && end < t ? String(+y + 1) : y;
-}
-const revY = () => (/^\d{4}$/.test(S.revY || '') ? S.revY : revDefaultYear());
-function revYears() {
-  const ys = new Set([...Object.keys(arretsAll()), ...revJobs().map(revYearOf), revDefaultYear(), revY(), String(+todayISO().slice(0, 4) + 1)]);
-  return [...ys].filter(y => /^\d{4}$/.test(y)).sort();
-}
-/* Période d'une année : dates fixées, sinon d'après ses travaux, sinon estimée d'après l'année d'avant (mêmes semaines) */
-function revPeriod(y) {
-  const A = arretsAll();
-  if (A[y]?.du) return {du: A[y].du, au: A[y].au, src: 'fixe'};
-  const ds = revDatesOf(y);
-  if (ds.length) return {du: ds[0], au: ds[ds.length - 1], src: 'travaux'};
-  const py = String(+y - 1),
-    pd = revDatesOf(py),
-    p = A[py]?.du ? A[py] : pd.length ? {du: pd[0], au: pd[pd.length - 1]} : null;
-  return p ? {du: isoAdd(p.du, 364), au: isoAdd(p.au, 364), src: 'estime', from: py} : null;
-}
-/* Jours affichés : la période, avec une semaine avant et après (réglable), en commençant un lundi */
-function revRange(y = revY()) {
-  const p = revPeriod(y),
-    ds = revDatesOf(y);
-  let du = p ? p.du : `${y}-05-03`,
-    au = p ? p.au : isoAdd(du, 55);
-  if (ds[0] && ds[0] < du) du = ds[0];
-  if (ds.length && ds[ds.length - 1] > au) au = ds[ds.length - 1];
-  const pad = pref('revPad', true) ? 7 : 0;
-  du = isoAdd(du, -pad);
-  au = isoAdd(au, pad);
-  du = isoAdd(du, -((new Date(du + 'T12:00:00').getDay() + 6) % 7));
-  const n = Math.min(210, Math.max(7, daysBetween(du, au) + 1));
-  return Array.from({length: n}, (_, i) => isoAdd(du, i));
-}
-const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
-/* Qui fait le travail : texte libre (équipe, entreprise) ; relié à un corps de métier ou une entreprise si on le reconnaît */
-function revAssign(q) {
-  const n = norm(q || '');
-  const met = /electri/.test(n)
-    ? 'elec'
-    : /mecani/.test(n)
-      ? 'meca'
-      : /intendance|entretien/.test(n)
-        ? 'intend'
-        : /automat|informat/.test(n)
-          ? 'auto'
-          : '';
-  if (met) {
-    const g = db.listes.groupes.find(x => metOf(x) === met);
-    if (g) return {type: 'groupe', v: g};
-  }
-  const f = q && !/^equipe/i.test(norm(q)) ? fourMatch(q, db.listes.fournisseurs) : null;
-  return f ? {type: 'four', v: f} : {type: 'groupe', v: ''};
-}
-VIEWS.revision = {
-  shell:
-    () => `<header class="page-head"><h1>Révision</h1><div class="tools">${searchBox('revision', 'Rechercher : travail, secteur, qui…')}<button class="btn primary" data-act="rev-new">${icon('plus')}Travail de révision</button><span class="head-tools">${toolBtn(['arret-dates', 'Dates de la révision', 'calendar', {}])}${canDel() ? toolBtn(['rev-import', 'Importer le planning de révision (fichier préparé)', 'save', {}]) : ''}</span></div></header>
-    <section class="pane rev" id="list"></section>`,
-  list() {
-    const y = revY(),
-      days = revRange(y),
-      today = todayISO(),
-      L = S.revL || '',
-      q = norm(S.q.revision || ''),
-      showP = pref('revPpl', true),
-      hideP = new Set(pref('revHideP', [])),
-      hideT = new Set(pref('revHideT', [])),
-      showHid = !!S.revShowHid,
-      QUI = S.revQui || '';
-    const yJobs = revJobs().filter(t => revYearOf(t) === y),
-      quiOf = t => t.rev?.qui || (t.assign?.v ? assignLabel(t.assign) : '');
-    for (const y of new Set(days.map(d => d.slice(0, 4)))) loadPresence(y);
-    const jobs = yJobs
-      .filter(t => showHid || !hideT.has(t.id))
-      .filter(t => !QUI || quiOf(t) === QUI)
-      .filter(t => !L || (t.rev?.ligne || 'commun') === L)
-      .filter(t => !q || norm([t.titre, t.rev?.secteur, t.rev?.qui, assignLabel(t.assign), t.rev?.mandat].join(' ')).includes(q))
-      .sort((a, b) => (a.rev?.du || '9').localeCompare(b.rev?.du || '9') || coll.compare(a.titre, b.titre));
-    const dcls = d => [isWE(d) ? 'we' : '', isFerie(d) ? 'fer' : '', d === today ? 'auj' : ''].join(' ');
-    /* en-tête : semaines puis jours */
-    const weeks = [];
-    for (const d of days) {
-      const w = isoWeek(d);
-      if (!weeks.length || weeks[weeks.length - 1][0] !== w) weeks.push([w, 0, d]);
-      weeks[weeks.length - 1][1]++;
-    }
-    const MO = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-    const DJ = ['di', 'lu', 'ma', 'me', 'je', 've', 'sa'];
-    const head = `<thead><tr class="rw"><th class="rl" rowspan="2"><span class="rcount">${nbs(jobs.length, 'travail', 'travaux')}</span></th>${weeks.map(([w, n, d]) => `<th colspan="${n}">sem. ${w} <small>${+d.slice(8)} ${MO[+d.slice(5, 7) - 1]}</small></th>`).join('')}</tr>
-      <tr class="rd">${days.map(d => `<th class="${dcls(d)}" title="${esc(fmtD(d))}${isFerie(d) ? ' · férié' : ''}">${DJ[new Date(d + 'T12:00:00').getDay()]}<b>${+d.slice(8)}</b></th>`).join('')}</tr></thead>`;
-    /* Qui est là */
-    let ppl = '';
-    if (showP) {
-      const persons = db.personnes.filter(p => live(p) && p.actif !== false && (showHid || !hideP.has(p.id))),
-        groups = db.listes.groupes.filter(g => persons.some(p => p.groupe === g));
-      const cnt = days.map(d => persons.filter(p => !hideP.has(p.id) && isDispo(presOf(p, d)?.code)).length);
-      ppl = `<tbody class="rp"><tr class="rsec"><th class="rl">${icon('person')}Qui est là <button class="link" data-act="rev-ppl">Masquer</button></th>${cnt.map((n, i) => `<td class="rn ${dcls(days[i])}">${n || ''}</td>`).join('')}</tr>${groups
-        .map(
-          g =>
-            `<tr class="rg"><th class="rl">${mdot(metOf(g))}${esc(g)}</th>${days.map(d => `<td class="${dcls(d)}"></td>`).join('')}</tr>${persons
-              .filter(p => p.groupe === g)
-              .sort(persSort)
-              .map(
-                p =>
-                  `<tr class="rpp ${hideP.has(p.id) ? 'hid' : ''}"><th class="rl"><span class="rln" title="${esc(persName(p))}">${esc(persName(p))}</span>${revHideBtn('p', p.id, hideP.has(p.id), persName(p))}</th>${days
-                    .map(d => {
-                      const c = presOf(p, d)?.code || '';
-                      return !c || c === '0'
-                        ? `<td class="${dcls(d)}"></td>`
-                        : isDispo(c)
-                          ? `<td class="ok ${dcls(d)}" title="${esc(persName(p))} : présent (${esc(c)})"><i></i></td>`
-                          : `<td class="ab ${dcls(d)}" title="${esc(persName(p))} : ${esc((PCODE[c] || [c])[0])}">${esc(c)}</td>`;
-                    })
-                    .join('')}</tr>`
-              )
-              .join('')}`
-        )
-        .join('')}</tbody>`;
-    }
-    /* Travaux */
-    const rows = jobs
-      .map((t, n) => {
-        const r = t.rev || {},
-          lc = revLcls(r.ligne || 'commun'),
-          who = r.qui || assignLabel(t.assign),
-          off = t.actif === false,
-          pick = S.revPick === t.id;
-        return `<tr class="rj ${off ? 'done' : ''} ${pick ? 'pick' : ''} ${hideT.has(t.id) ? 'hid' : ''}"><th class="rl" title="${esc(t.titre)}${who && who !== 'Non attribuée' ? ' · ' + esc(who) : ''}"><button class="rt" data-act="rev-edit" data-id="${t.id}"><span class="rno">${n + 1}</span><span class="rti"><b>${esc(t.titre)}</b><small><span class="rlg ${lc}">${esc((REV_LIGNES.find(x => x[0] === (r.ligne || 'commun')) || REV_LIGNES[3])[1])}</span>${r.secteur ? esc(r.secteur) + ' · ' : ''}${esc(who === 'Non attribuée' ? '' : who)}</small></span>${off ? `<span class="rok">${icon('check')}</span>` : ''}</button>${revHideBtn('t', t.id, hideT.has(t.id), t.titre)}</th>${days
-          .map(d => {
-            const inb = r.du && d >= r.du && d <= r.au,
-              note = r.notes?.[d] || '';
-            return `<td class="rc ${dcls(d)} ${inb ? 'on ' + lc + (d === r.du ? ' s' : '') + (d === r.au ? ' e' : '') : ''}" data-act="rev-day" data-id="${t.id}" data-d="${d}">${note ? `<span>${esc(note)}</span>` : ''}</td>`;
-          })
-          .join('')}</tr>`;
-      })
-      .join('');
-    const quis = [...new Set(yJobs.map(quiOf).filter(x => x && x !== 'Non attribuée'))].sort(coll.compare),
-      nHid = yJobs.filter(t => hideT.has(t.id)).length + db.personnes.filter(p => hideP.has(p.id)).length,
-      per = revPeriod(y),
-      MOL = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
-      dl = d => `${+d.slice(8)} ${MOL[+d.slice(5, 7) - 1]}`;
-    const chips = `<div class="fchips rev-f" role="group" aria-label="Révision">${revYears()
-      .map(v => `<button class="ychip" data-act="rev-y" data-v="${v}" aria-pressed="${v === y}">${v}</button>`)
-      .join(
-        ''
-      )}<span class="rev-per">${per ? `${icon('calendar')}<b>${dl(per.du)} – ${dl(per.au)}</b>${per.src === 'estime' ? ` <span class="muted">estimée d’après ${per.from}</span>` : ''}` : '<span class="muted">Dates à fixer</span>'} <button class="link" data-act="arret-dates">${per?.src === 'fixe' ? 'Changer' : 'Fixer les dates'}</button></span></div>
-      <div class="fchips rev-f2" role="group" aria-label="Filtres">${[['', 'Tout'], ...REV_LIGNES.map(x => [x[0], x[1]])].map(([v, l]) => `<button class="ychip" data-act="rev-l" data-v="${v}" aria-pressed="${L === v}">${v ? `<i class="rlg-d ${revLcls(v)}"></i>` : ''}${l}</button>`).join('')}${
-        quis.length
-          ? `<select class="mini pour ${QUI ? 'on' : ''}" data-change="revqui" aria-label="Entreprise ou équipe"><option value="">Toutes les entreprises</option>${quis.map(x => opt(x, x, QUI)).join('')}</select>`
-          : ''
-      }<span class="ysep" aria-hidden="true"></span><button class="ychip" data-act="rev-pad" aria-pressed="${pref('revPad', true)}" title="Afficher aussi la semaine avant et la semaine après">± 1 semaine</button>${showP ? '' : `<button class="ychip" data-act="rev-ppl">${icon('person')}Qui est là</button>`}${
-        nHid
-          ? `<button class="ychip" data-act="rev-showhid" aria-pressed="${showHid}">${showHid ? 'Cacher les masqués' : `Masqués <small>${nHid}</small>`}</button>`
-          : ''
-      }${S.revPick ? `<span class="rev-hint">${icon('calendar')}Cliquez le dernier jour de « ${esc(get('taches', S.revPick)?.titre || '')} » <button class="link" data-act="rev-cancel">Annuler</button></span>` : ''}</div>`;
-    return `${chips}<div class="rev-scroll"><table class="revg">${head}${ppl}<tbody class="rjs"><tr class="rsec"><th class="rl">${icon('wrench')}Travaux de la révision</th>${days.map(d => `<td class="${dcls(d)}"></td>`).join('')}</tr>${rows || `<tr><th class="rl muted">Aucun travail : « Travail de révision » pour en ajouter.</th>${days.map(d => `<td class="${dcls(d)}"></td>`).join('')}</tr>`}</tbody></table></div>`;
-  },
-  detail: () => ''
-};
-/* Fenêtre d'un travail de révision : simple et concret */
-function revDialog(t) {
-  const isNew = !t,
-    r = t?.rev || {},
-    days = revRange();
-  const secteurs = [
-      ...new Set(
-        revJobs()
-          .map(x => x.rev?.secteur)
-          .filter(Boolean)
-      )
-    ].sort(coll.compare),
-    quis = [
-      ...new Set([
-        ...revJobs()
-          .map(x => x.rev?.qui)
-          .filter(Boolean),
-        ...db.listes.groupes.map(g => 'Équipe ' + g.toLowerCase()),
-        ...db.listes.fournisseurs
-      ])
-    ].sort(coll.compare);
-  dialog({
-    title: isNew ? 'Travail de révision' : 'Modifier le travail',
-    cls: 'tdlg',
-    body: `<input class="t-title" name="titre" value="${esc(t?.titre || '')}" required placeholder="Quel travail ? ex. Vidange chaudière" aria-label="Quel travail ?" autocomplete="off">
-      <div class="fgrp"><span class="fl">${icon('plant')}Ligne</span><div class="pills" role="radiogroup" aria-label="Ligne">${REV_LIGNES.map(([v, l, c]) => sp('ligne', v, `<i class="rlg-d ${c}"></i>${l}`, r.ligne || 'commun')).join('')}</div></div>
-      <div class="grid2"><label>Secteur<input name="secteur" list="dl-rsect" value="${esc(r.secteur || '')}" placeholder="ex. chaudière, laveur…" autocomplete="off"></label><label>Qui ?<input name="qui" list="dl-rqui" value="${esc(r.qui || (t ? assignLabel(t.assign).replace('Non attribuée', '') : ''))}" placeholder="Équipe ou entreprise" autocomplete="off"></label></div>
-      <datalist id="dl-rsect">${secteurs.map(x => `<option value="${esc(x)}">`).join('')}</datalist><datalist id="dl-rqui">${quis.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-      <div class="grid2"><label>Du<input name="du" type="date" value="${esc(r.du || '')}"></label><label>Au<input name="au" type="date" value="${esc(r.au || '')}"></label></div>
-      <details class="more" ${r.mandat || t?.description ? 'open' : ''}><summary>${icon('chev')}Mandat et consignes</summary>
-      <label>Mandat / n° de tâche<input name="mandat" value="${esc(r.mandat || '')}" autocomplete="off"></label>
-      <label>Consignes<textarea name="description" rows="3">${esc(t?.description || '')}</textarea></label></details>`,
-    del: isNew ? null : archDel('taches', t, () => HARD.taches(t)),
-    onOpen(f) {
-      if (isNew) setTimeout(() => f.elements.titre.focus(), 30);
-    },
-    onSave(f) {
-      const titre = val(f, 'titre');
-      if (!titre) throw new Error('Indiquez le travail.');
-      let du = val(f, 'du'),
-        au = val(f, 'au') || du;
-      if (du && au < du) [du, au] = [au, du];
-      const qui = val(f, 'qui'),
-        rev = {
-          ...r,
-          ligne: f.querySelector('input[name=ligne]:checked')?.value || 'commun',
-          secteur: val(f, 'secteur'),
-          qui,
-          mandat: val(f, 'mandat'),
-          du,
-          au,
-          annee: (du || '').slice(0, 4) || r.annee || revY()
-        };
-      tx(() => {
-        if (isNew) {
-          const x = {
-            id: uid(),
-            titre,
-            kind: 'petit',
-            freq: {n: 1, unite: 'once'},
-            prio: 'normale',
-            actif: true,
-            arret: true,
-            rapport: 'oui',
-            assign: revAssign(qui),
-            prochaine: du || '',
-            description: val(f, 'description'),
-            kksId: '',
-            rev
-          };
-          db.taches.push(x);
-        } else
-          Object.assign(t, {
-            titre,
-            description: val(f, 'description'),
-            assign: qui !== r.qui ? revAssign(qui) : t.assign,
-            prochaine: du || t.prochaine,
-            rev
-          });
-      });
-      render();
-      toast(isNew ? 'Travail ajouté à la révision' : 'Enregistré');
-    }
-  });
-}
-/* Import du planning de révision préparé depuis l'Excel (fichier JSON, jamais dans le dépôt) */
-function revImportDialog() {
-  dialog({
-    title: 'Importer le planning de révision',
-    saveLabel: 'Importer',
-    body: `<p>Choisissez le fichier <span class="mono">revision-triflow.json</span> préparé à partir du planning Excel. Les travaux déjà présents (même titre, même ligne, même secteur) ne sont pas ajoutés deux fois.</p><label>Fichier<input type="file" name="file" accept=".json,application/json"></label><p class="hint" data-prev></p>`,
-    onOpen(f, d) {
-      f.elements.file.addEventListener('change', async () => {
-        try {
-          d._j = JSON.parse(await f.elements.file.files[0].text());
-          $('[data-prev]', d).textContent =
-            `${nbs((d._j.travaux || []).length, 'travail', 'travaux')} du ${fmtD(d._j.debut)} au ${fmtD(d._j.fin)}`;
-        } catch (e) {
-          d._j = null;
-          $('[data-prev]', d).textContent = 'Fichier illisible.';
-        }
-      });
-    },
-    onSave(f, d) {
-      const j = d._j;
-      if (!j || !Array.isArray(j.travaux)) throw new Error('Choisissez le fichier revision-triflow.json.');
-      const key = (titre, ligne, secteur) => norm([titre, ligne, secteur].join('|'));
-      const have = new Set(revJobs().map(t => key(t.titre, t.rev?.ligne, t.rev?.secteur)));
-      let n = 0;
-      tx(() => {
-        for (const w of j.travaux) {
-          const ligne = revLigneOf(w.ligne),
-            k = key(w.titre, ligne, w.secteur);
-          if (!w.titre || have.has(k)) continue;
-          have.add(k);
-          db.taches.push({
-            id: uid(),
-            titre: w.titre,
-            kind: 'petit',
-            freq: {n: 1, unite: 'once'},
-            prio: 'normale',
-            actif: true,
-            arret: true,
-            rapport: 'oui',
-            assign: revAssign(w.qui),
-            prochaine: w.du || '',
-            description: '',
-            kksId: '',
-            rev: {
-              ligne,
-              secteur: w.secteur || '',
-              qui: w.qui || '',
-              mandat: [w.mandat, w.tache].filter(Boolean).join(' · '),
-              du: w.du || '',
-              au: w.au || w.du || '',
-              annee: (w.du || j.debut || todayISO()).slice(0, 4),
-              notes: w.notes || {}
-            }
-          });
-          n++;
-        }
-        if (j.debut && j.fin && !arretsAll()[j.debut.slice(0, 4)]) {
-          db.reglages.arrets = {...arretsAll(), [j.debut.slice(0, 4)]: {du: j.debut, au: j.fin}};
-          delete db.reglages.arret;
-        }
-      });
-      render();
-      toast(`${nbs(n, 'travail importé', 'travaux importés')} dans la révision`);
     }
   });
 }

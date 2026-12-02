@@ -211,10 +211,10 @@ function pieceText(p) {
       p.ref,
       p.designation,
       p.fabricant,
+      ...(p.fabs || []).flatMap(x => [x.m, x.r]),
       p.fournisseur,
       ...(p.fours || []),
       p.refFab,
-      p.categorie,
       ...(p.kks || []).map(id => getKks(id)?.code),
       ...(p.stock || []).map(s => lieuCode(getLieu(s.lieuId)))
     ].join(' ')
@@ -390,8 +390,13 @@ VIEWS.pieces = {
         true
           ? `<section class="pd-sec"><h3>${icon('list')}Fiche</h3><dl class="pd-info pd-fiche">
         <dt>Code article</dt><dd class="mono">${esc(p.ref)}</dd>
-        ${p.fabricant ? `<dt>Fabricant</dt><dd>${esc(p.fabricant)}</dd>` : ''}
-        ${p.refFab ? `<dt>Réf. fabricant</dt><dd class="mono">${esc(p.refFab)}</dd>` : ''}
+        ${[{m: p.fabricant, r: p.refFab}, ...(p.fabs || [])]
+          .filter(x => x.m || x.r)
+          .map(
+            (x, i) =>
+              `<dt>${i ? 'Autre fabricant' : 'Fabricant'}</dt><dd>${esc(x.m || '—')}${x.r ? ` · <span class="mono">${esc(x.r)}</span>` : ''}</dd>`
+          )
+          .join('')}
         ${p.fournisseur && p.fournisseur !== p.fabricant ? `<dt>Fournisseur</dt><dd>${esc(p.fournisseur)}</dd>` : ''}
         <dt>Unité</dt><dd>${esc(p.unite || '—')}</dd>
         <dt>Stock minimum</dt><dd>${p.stockMin ? `${num(p.stockMin)} ${esc(p.unite)}` : '—'}</dd>

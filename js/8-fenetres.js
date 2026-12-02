@@ -120,12 +120,23 @@ function confirmDialog(title, text, label, run) {
 }
 
 /* ---------- Pièce ---------- */
+/* Un autre fabricant de la même pièce : nom + sa référence */
+const fabRowHTML = (x = {}) =>
+  `<div class="grid2 fab-row"><label>Autre fabricant<input name="fabM" list="dl-marques" value="${esc(x.m || '')}" autocomplete="off" placeholder="ex. FAG"></label><label>Sa référence<span class="fab-r"><input name="fabR" value="${esc(x.r || '')}" placeholder="ex. 6205-2Z"><button type="button" class="icon-btn" data-fabdel aria-label="Retirer ce fabricant" title="Retirer">×</button></span></label></div>`;
+/* Repères KKS pour les listes de choix (combo) */
+const kksItems = () =>
+  db.kks.filter(live).map(x => ({
+    id: x.id,
+    key: x.code,
+    label: kksLabel(x),
+    search: x.code + ' ' + (x.designation || '') + ' ' + (x.aic || ''),
+    html: `<span class="kks">${esc(x.code)}</span> ${esc(x.designation || '')}`
+  }));
 function pieceDialog(p, kksId) {
   const isNew = !p;
   const v = p || {
     ref: nextRef(),
     designation: '',
-    categorie: '',
     fabricant: '',
     refFab: '',
     fournisseur: '',
@@ -136,10 +147,12 @@ function pieceDialog(p, kksId) {
   dialog({
     title: isNew ? 'Nouvelle pièce' : 'Modifier la pièce',
     wide: true,
-    body: `<div class="grid3"><label>Code article<input name="ref" value="${esc(v.ref)}" readonly tabindex="-1" class="ro" title="Attribué automatiquement"></label><label>Catégorie<select name="categorie">${optList(db.listes.categories, v.categorie, '—')}</select></label><label>Unité<select name="unite">${optList(db.listes.unites, v.unite)}</select></label></div>
+    body: `<div class="grid2"><label>Code article<input name="ref" value="${esc(v.ref)}" readonly tabindex="-1" class="ro" title="Attribué automatiquement"></label><label>Unité<select name="unite">${optList(db.listes.unites, v.unite)}</select></label></div>
       <label>Désignation<input name="designation" value="${esc(v.designation)}" required placeholder="ex. Roulement à billes 6205-2RS"></label>
-      <fieldset><legend>Marque et fournisseur</legend>
-        <div class="grid2"><label>Marque<input name="fabricant" list="dl-marques" value="${esc(v.fabricant)}" autocomplete="off" placeholder="ex. SKF"></label><label>Réf. de la marque<input name="refFab" value="${esc(v.refFab)}" placeholder="ex. 6205-2RSH"></label></div>
+      <fieldset><legend>Fabricants</legend>
+        <div class="grid2"><label>Fabricant<input name="fabricant" list="dl-marques" value="${esc(v.fabricant)}" autocomplete="off" placeholder="ex. SKF"></label><label>Sa référence<input name="refFab" value="${esc(v.refFab)}" placeholder="ex. 6205-2RSH"></label></div>
+        <div data-fabs>${(v.fabs || []).map(x => fabRowHTML(x)).join('')}</div>
+        <button type="button" class="btn ghost small" data-fabadd>${icon('plus')}Autre fabricant</button>
         <label class="toggle"><input type="checkbox" name="fsame" ${!v.fournisseur || v.fournisseur === v.fabricant ? 'checked' : ''}> Fournisseur identique à la marque</label>
         <div class="grid2" data-four><label>Fournisseur<input name="fournisseur" list="dl-marques" value="${esc(v.fournisseur && v.fournisseur !== v.fabricant ? v.fournisseur : '')}" autocomplete="off" placeholder="ex. distributeur, grossiste"></label></div>
 </fieldset>
@@ -147,10 +160,29 @@ function pieceDialog(p, kksId) {
       ${isNew ? `<fieldset><legend>Rangement et stock initial</legend><div class="grid2"><label>Emplacement<input name="lieu" list="dl-lieux" placeholder="ex. E1.11 C45 A" autocomplete="off"></label><label>Quantité<input name="qte" type="number" min="0" step="any"></label></div></fieldset>` : ''}
       <fieldset><legend>Repères KKS (équipements sur lesquels la pièce est montée)</legend>
         <div class="chips" data-kchips></div>
-        <div class="inline-form"><input data-kin list="dl-kks" placeholder="Code ou désignation KKS" aria-label="Repère KKS à ajouter" autocomplete="off"><button type="button" class="btn" data-kadd>${icon('plus')}Ajouter</button></div>
+        <div class="inline-form"><input data-kin placeholder="Code ou désignation KKS" aria-label="Repère KKS à ajouter" autocomplete="off"><button type="button" class="btn" data-kadd>${icon('plus')}Ajouter</button></div>
         <p class="hint" data-kmsg>Ajoutez autant de repères que nécessaire.</p></fieldset>
       <label>Notes<textarea name="notes" rows="3">${esc(v.notes)}</textarea></label>`,
     onOpen(f, d) {
+      combo($('[data-kin]', d), {
+        items: kksItems,
+        keep: false,
+        onPick: it => {
+          $('[data-kin]', d).value = it.label;
+          d._kadd();
+        }
+      });
+      d.addEventListener('click', e => {
+        if (e.target.closest('[data-fabadd]')) {
+          $('[data-fabs]', d).insertAdjacentHTML('beforeend', fabRowHTML());
+          $('[data-fabs] .fab-row:last-child input', d).focus();
+        }
+        const x = e.target.closest('[data-fabdel]');
+        if (x) {
+          const r = x.closest('.fab-row');
+          r.parentNode.removeChild(r);
+        }
+      });
       const four = () => {
         $('[data-four]', d).hidden = f.elements.fsame.checked;
       };
@@ -219,8 +251,10 @@ function pieceDialog(p, kksId) {
       const data = {
         ref,
         designation,
-        categorie: val(f, 'categorie'),
         fabricant: val(f, 'fabricant'),
+        fabs: $$('.fab-row', d)
+          .map(r => ({m: $('[name=fabM]', r).value.trim(), r: $('[name=fabR]', r).value.trim()}))
+          .filter(x => x.m),
         refFab: val(f, 'refFab'),
         fournisseur: f.elements.fsame.checked ? val(f, 'fabricant') : val(f, 'fournisseur'),
         unite: val(f, 'unite'),
@@ -1411,6 +1445,19 @@ function combo(input, {items, onPick, keep = true, max = 60}) {
     act = 0,
     picked = input.dataset.label || input.value,
     pickedId = input.dataset.id || '';
+  /* Liste préparée une seule fois (texte de recherche déjà sans accents), refaite seulement si les données changent :
+     taper dans une liste de milliers de pièces ou de repères KKS reste immédiat */
+  let cache = null,
+    cacheK = '',
+    drawT = 0;
+  const all = () => {
+    const k = REV + '|' + (CLOUD.ver || 0);
+    if (!cache || cacheK !== k) {
+      cache = items().map(it => ({...it, _n: norm(it.search)}));
+      cacheK = k;
+    }
+    return cache;
+  };
   const place = () => {
     const r = input.getBoundingClientRect(),
       below = innerHeight - r.bottom - 12,
@@ -1424,9 +1471,13 @@ function combo(input, {items, onPick, keep = true, max = 60}) {
     const toks = norm(input.value === picked ? '' : input.value)
       .split(/\s+/)
       .filter(Boolean);
-    hits = items()
-      .filter(it => toks.every(t => norm(it.search).includes(t)))
-      .slice(0, max);
+    clearTimeout(drawT);
+    drawT = 0;
+    hits = [];
+    for (const it of all()) {
+      if (toks.every(t => it._n.includes(t))) hits.push(it);
+      if (hits.length >= max) break;
+    }
     act = Math.min(act, Math.max(0, hits.length - 1));
     list.innerHTML = hits.length
       ? hits
@@ -1471,7 +1522,8 @@ function combo(input, {items, onPick, keep = true, max = 60}) {
   input.addEventListener('input', () => {
     act = 0;
     if (keep) input.dataset.id = '';
-    draw();
+    clearTimeout(drawT);
+    drawT = setTimeout(draw, 70);
   });
   input.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -1481,6 +1533,7 @@ function combo(input, {items, onPick, keep = true, max = 60}) {
       draw();
     } else if (e.key === 'Enter') {
       e.preventDefault();
+      if (drawT) draw();
       if (!list.hidden) pick(hits[act]);
     } else if (e.key === 'Escape' && !list.hidden) {
       e.preventDefault();
@@ -1492,7 +1545,7 @@ function combo(input, {items, onPick, keep = true, max = 60}) {
     setTimeout(() => {
       close();
       if (keep && !input.dataset.id && input.value.trim()) {
-        const ex = items().find(
+        const ex = all().find(
           it => norm(it.label) === norm(input.value) || norm(it.id) === norm(input.value) || norm(it.key || '') === norm(input.value)
         );
         if (ex) pick(ex);

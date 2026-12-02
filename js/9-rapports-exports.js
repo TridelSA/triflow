@@ -134,7 +134,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
     wide: true,
     body: `${T ? `<p class="task-note">${icon('repeat')}<span>Tâche « ${esc(T.titre)} » · ${esc(freqLabel(T.freq))}${T.actif !== false ? ` · prévue le ${fmtD(T.prochaine)}` : ''}. ${it?.tacheFait ? '' : 'Elle passera à l’échéance suivante quand ce rapport sera « Terminé ».'}</span></p>` : ''}
       <input class="t-title" name="titre" value="${esc(v.titre)}" required placeholder="Quoi ? ex. Fuite garniture pompe alimentaire" aria-label="Quoi ?" autocomplete="off">
-      <label>Sur quel équipement ?<input name="kks" list="dl-kks" value="${k ? esc(kksLabel(k)) : ''}" placeholder="Code ou désignation" autocomplete="off"></label>
+      <label>Sur quel équipement ?<input name="kks" data-id="${k ? k.id : ''}" data-label="${k ? esc(kksLabel(k)) : ''}" value="${k ? esc(kksLabel(k)) : ''}" placeholder="Code ou désignation" autocomplete="off"></label>
       <label>Ce qui a été fait<span class="dict-wrap"><textarea name="travaux" rows="4" placeholder="Décrivez l’intervention…">${esc(v.travaux)}</textarea>${HAS_DICT ? `<button type="button" class="dict" data-dict="travaux" title="Dicter" aria-label="Dicter le texte">${icon('mic')}</button>` : ''}</span></label>
       <div class="grid2 rq">      <div class="fgrp"><span class="fl">${icon('calendar')}Quand ?</span><div class="qrow"><div class="qd">${[
         ['0', 'Aujourd’hui'],
@@ -144,11 +144,6 @@ function interventionDialog(it, kksId, tache, opts = {}) {
         .map(([k2, l]) => `<button type="button" class="qd-b" data-rd="${k2}">${l}</button>`)
         .join('')}</div><input name="date" type="date" value="${esc(v.date)}" required aria-label="Date"></div></div>
       <div class="fgrp"><span class="fl">${icon('check')}Où en est-on ?</span><div class="pills" role="radiogroup" aria-label="État">${sp('statut', 'terminee', `${icon('check')}C’est terminé`, v.statut)}${sp('statut', 'encours', 'En cours', v.statut)}${sp('statut', 'ouverte', 'Pas commencé', v.statut)}</div></div></div>
-      ${
-        db.listes.types.length >= 2 && db.listes.types.length <= 10
-          ? `<div class="fgrp"><span class="fl">${icon('tag')}Type</span><div class="pills" role="radiogroup" aria-label="Type">${db.listes.types.map(x => sp('type', x, esc(x), v.type || db.listes.types[0])).join('')}</div></div>`
-          : ''
-      }
       <fieldset><legend>Intervenants</legend>${
         people.length
           ? `<div class="chips" data-psel></div>
@@ -161,18 +156,16 @@ function interventionDialog(it, kksId, tache, opts = {}) {
           ? `<fieldset class="pts-f"><legend>Points contrôlés</legend><div class="pts">${pts.map((p, i) => `<label class="pt"><input type="checkbox" name="pt" value="${i}" ${p.ok ? 'checked' : ''}><span>${esc(p.t)}</span></label>`).join('')}</div><input type="hidden" name="ptlist" value="${esc(JSON.stringify(pts.map(p => p.t)))}"></fieldset>`
           : '';
       })()}
-      <details class="more" ${!isNew && (v.constat || v.pieces.length || v.cause) ? 'open' : ''}><summary>${icon('chev')}Plus de détails <span class="muted">cause, constat, photos, pièces utilisées</span></summary>
-      ${
-        db.listes.types.length >= 2 && db.listes.types.length <= 10
-          ? ''
-          : `<label>Type<select name="type">${optList(db.listes.types, v.type)}</select></label>`
-      }
-      <div class="fgrp"><span class="fl">${icon('bolt')}Cause <span class="muted">· si c’était une panne</span></span><div class="pills" role="radiogroup" aria-label="Cause">${sp('cause', '', 'Aucune', v.cause || '')}${[...new Set([...(db.listes.pannes || []), ...(v.cause ? [v.cause] : [])])].map(x => sp('cause', x, esc(x), v.cause || '')).join('')}</div></div>
+      <fieldset class="pl-box"><legend>${icon('box')}Pièces prises au magasin</legend><div class="pl-sugg" hidden></div><div class="plines"></div>
+        <div class="pl-search"><span class="pl-lupe">${icon('search')}</span><input class="pl-find" type="search" placeholder="Ajouter une pièce : nom, code article ou KKS" aria-label="Ajouter une pièce" autocomplete="off"><div class="pl-res" hidden></div></div>
+        <p class="hint">Retirées du stock à l’enregistrement.</p></fieldset>
+      <details class="more" ${!isNew && (v.constat || (v.photos || []).length) ? 'open' : ''}><summary>${icon('chev')}Plus de détails <span class="muted">constat, photos</span></summary>
       <label>Constat / demande<span class="dict-wrap"><textarea name="constat" rows="3">${esc(v.constat)}</textarea>${HAS_DICT ? `<button type="button" class="dict" data-dict="constat" title="Dicter" aria-label="Dicter le texte">${icon('mic')}</button>` : ''}</span></label>
       <fieldset><legend>Photos</legend><div data-phwrap>${photoStrip(v.photos || [], {}, true)}</div></fieldset>
-      <fieldset><legend>Pièces consommées</legend><div class="pl-sugg" hidden></div><div class="plines"></div><div class="tools"><button type="button" class="btn ghost small" data-addline>${icon('plus')}Ajouter une pièce</button></div><p class="hint">Les quantités sont retirées du stock à l’enregistrement ; modifier ou supprimer une ligne remet la différence en stock.</p></fieldset></details>`,
+      </details>`,
     del: isNew ? null : archDel('interventions', it, () => HARD.interventions(it)),
     onOpen(f, d) {
+      combo(f.elements.kks, {items: kksItems});
       const rdMark = () =>
         $$('[data-rd]', d).forEach(b => b.classList.toggle('on', f.elements.date.value === isoAdd(todayISO(), +b.dataset.rd)));
       d.addEventListener('click', e => {
@@ -345,48 +338,98 @@ function interventionDialog(it, kksId, tache, opts = {}) {
         drawGrid();
       }
       const wrap = $('.plines', d);
+      /* Une ligne par pièce prise : nom, emplacement, quantité avec − / + bien gros, et × pour retirer */
+      const dropRow = r => r.parentNode && r.parentNode.removeChild(r);
       const addLine = (line = {}) => {
+        const p = getPiece(line.pieceId);
+        if (!p) return null;
+        const ex = !line.lieuId && $$('.pline', d).find(r => $('.pl-piece', r).dataset.id === p.id);
+        if (ex) {
+          const q = $('.pl-qte', ex);
+          q.value = round((+q.value || 0) + (+line.qte || 1));
+          return ex;
+        }
         const row = document.createElement('div');
         row.className = 'pline';
-        const p0 = getPiece(line.pieceId);
-        row.innerHTML = `<input class="pl-piece" placeholder="Pièce : tapez une réf. ou un nom…" aria-label="Pièce" value="${p0 ? esc(pieceLabel(p0)) : ''}" data-id="${p0 ? p0.id : ''}" data-label="${p0 ? esc(pieceLabel(p0)) : ''}"><select class="pl-lieu" aria-label="Emplacement de prélèvement"></select><input class="pl-qte" type="number" min="0" step="any" aria-label="Quantité" value="${line.qte ?? 1}"><button type="button" class="icon-btn" aria-label="Retirer la ligne">×</button>`;
+        row.innerHTML = `<input type="hidden" class="pl-piece" value="${esc(pieceLabel(p))}" data-id="${p.id}"><div class="pl-info"><b>${esc(p.designation)}</b><small>${esc(p.ref)}</small></div><label class="pl-where"><span>Pris en</span><select class="pl-lieu" aria-label="Pris à quel emplacement ?"></select></label><div class="pl-step" role="group" aria-label="Quantité"><button type="button" data-st="-1" aria-label="Un de moins">−</button><input class="pl-qte" type="number" inputmode="decimal" min="0" step="any" value="${esc(line.qte || 1)}" aria-label="Quantité"><span class="pl-u">${esc(p.unite || '')}</span><button type="button" data-st="1" aria-label="Un de plus">+</button></div><button type="button" class="pl-x" aria-label="Retirer ${esc(p.designation)}" title="Retirer">×</button>`;
         wrap.append(row);
-        const sel = $('.pl-lieu', row);
-        let want = line.lieuId || '';
-        const fill = () => {
-          const p = getPiece($('.pl-piece', row).dataset.id);
-          if (!p) {
-            sel.innerHTML = '<option value="">— emplacement —</option>';
-            return;
+        const sel = $('.pl-lieu', row),
+          lines = sortedStock(p),
+          cur = line.lieuId || '';
+        sel.innerHTML = lines.length
+          ? lines
+              .map(
+                s2 =>
+                  `<option value="${s2.lieuId}" ${s2.lieuId === cur ? 'selected' : ''}>${esc(lieuCode(getLieu(s2.lieuId)))} · ${num(round(s2.qte + (old.get(p.id + '|' + s2.lieuId) || 0)))} en stock</option>`
+              )
+              .join('')
+          : '<option value="">Aucun stock</option>';
+        if (!cur && lines.length) sel.value = lines.reduce((a2, b2) => (b2.qte > a2.qte ? b2 : a2)).lieuId;
+        row.onclick = e => {
+          const st = e.target.closest('[data-st]');
+          if (st) {
+            const q = $('.pl-qte', row);
+            q.value = Math.max(0, round((+q.value || 0) + +st.dataset.st));
+            if (+q.value === 0) dropRow(row);
+            drawSugg();
           }
-          const lines = sortedStock(p),
-            cur = sel.value || want;
-          sel.innerHTML = lines.length
-            ? lines
-                .map(
-                  s =>
-                    `<option value="${s.lieuId}" ${s.lieuId === cur ? 'selected' : ''}>${esc(lieuCode(getLieu(s.lieuId)))} · ${num(round(s.qte + (old.get(p.id + '|' + s.lieuId) || 0)))} dispo</option>`
-                )
-                .join('')
-            : '<option value="">Aucun stock</option>';
-          if (!cur && lines.length) sel.value = lines.reduce((a, b) => (b.qte > a.qte ? b : a)).lieuId;
-          want = '';
+          if (e.target.closest('.pl-x')) {
+            dropRow(row);
+            drawSugg();
+          }
         };
-        combo($('.pl-piece', row), {
-          items: pieceItems,
-          onPick: () => {
-            sel.value = '';
-            want = '';
-            fill();
-            row.querySelector('.pl-qte').focus();
-          }
-        });
-        $('button', row).onclick = () => row.remove();
-        fill();
         return row;
       };
       v.pieces.forEach(addLine);
-      $('[data-addline]', d).onclick = () => $('.pl-piece', addLine()).focus();
+      /* Recherche d'une pièce : résultats tout de suite, avec le stock ; un toucher l'ajoute */
+      const find = $('.pl-find', d),
+        res = $('.pl-res', d);
+      const drawRes = () => {
+        const words = norm(find.value).trim().split(/\s+/).filter(Boolean);
+        if (!words.length) {
+          res.hidden = true;
+          res.innerHTML = '';
+          return;
+        }
+        const hits = [];
+        for (const p of db.pieces) {
+          if (!live(p)) continue;
+          const t = pieceText(p);
+          if (words.every(w => t.includes(w))) hits.push(p);
+          if (hits.length > 60) break;
+        }
+        hits.sort((a2, b2) => (dispo(b2) > 0) - (dispo(a2) > 0) || coll.compare(a2.designation, b2.designation));
+        res.hidden = false;
+        res.innerHTML = hits.length
+          ? hits
+              .slice(0, 8)
+              .map(p => {
+                const mp = mainPlace(p);
+                return `<button type="button" class="pl-hit" data-pick="${p.id}"><span class="pl-hd"><b>${esc(p.designation)}</b><small>${esc(p.ref)}${mp ? ' · ' + esc(lieuCode(mp)) : ''}</small></span><span class="pl-hq ${dispo(p) > 0 ? '' : 'zero'}">${num(dispo(p))} <small>${esc(p.unite || '')}</small></span>${icon('plus')}</button>`;
+              })
+              .join('')
+          : '<p class="pl-none">Aucune pièce trouvée.</p>';
+      };
+      let resT = 0;
+      find.addEventListener('input', () => {
+        clearTimeout(resT);
+        resT = setTimeout(drawRes, 80);
+      });
+      find.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          $('[data-pick]', res)?.click();
+        }
+      });
+      res.onclick = e => {
+        const b2 = e.target.closest('[data-pick]');
+        if (!b2) return;
+        addLine({pieceId: b2.dataset.pick, qte: 1});
+        find.value = '';
+        drawRes();
+        drawSugg();
+        find.focus();
+      };
       /* Pièces de rechange de l'équipement choisi : un toucher les ajoute */
       const sugg = $('.pl-sugg', d);
       const drawSugg = () => {
@@ -456,7 +499,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
       const tk = get('taches', it ? it.tacheId : tache?.id);
       const data = {
         date,
-        type: val(f, 'type'),
+        type: it?.type || '',
         statut: val(f, 'statut'),
         titre,
         kksId: kk ? kk.id : '',
@@ -467,7 +510,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
         snap: Object.fromEntries([...d._pers].map(id => [id, persSnapFor(id)])),
         pieces: lines,
         photos: d._photos || [],
-        cause: val(f, 'cause'),
+        cause: it?.cause || '',
         points: (() => {
           const l = f.elements.ptlist ? JSON.parse(f.elements.ptlist.value || '[]') : [],
             ok = new Set($$('input[name=pt]:checked', f).map(x => +x.value));
@@ -523,7 +566,7 @@ function pieceSheetHTML(p) {
     <div class="ps-top"><div>
       <div class="ps-des">${esc(p.designation)}</div>
       <table class="rpt-grid">
-        <tr><th>Catégorie</th><td>${esc(p.categorie) || '—'}</td><th>Unité</th><td>${esc(p.unite)}</td></tr>
+        <tr><th>Unité</th><td colspan="3">${esc(p.unite)}</td></tr>
         <tr><th>Marque</th><td>${esc(p.fabricant) || '—'}</td><th>Réf. marque</th><td class="mono">${esc(p.refFab) || '—'}</td></tr>
         <tr><th>Fournisseur</th><td colspan="3">${esc(four) || '—'}</td></tr>
         <tr><th>Stock total</th><td><strong>${num(total(p))} ${esc(p.unite)}</strong></td><th>Stock mini</th><td>${+p.stockMin ? num(p.stockMin) + ' ' + esc(p.unite) : '—'}</td></tr>
@@ -560,7 +603,7 @@ function reportHTML(i) {
     T = tInfo(i);
   return `<article class="rpt">
     <header class="rpt-head"><div><div class="rpt-org">Tridel · Maintenance</div><h1>Rapport d’intervention</h1></div><div class="rpt-num"><div>${esc(i.num)}</div><div>${fmtD(i.date)}</div></div></header>
-    <table class="rpt-grid"><tr><th>Type</th><td>${esc(i.type || '')}</td><th>Statut</th><td>${STATUTS[i.statut]?.[0] || ''}</td></tr>
+    <table class="rpt-grid"><tr><th>Statut</th><td colspan="3">${STATUTS[i.statut]?.[0] || ''}</td></tr>
       <tr><th>Objet</th><td colspan="3"><strong>${esc(i.titre)}</strong></td></tr>
       <tr><th>Équipement</th><td colspan="3">${k ? `<span class="mono">${esc(k.code)}</span> — ${esc(k.designation)} <span style="color:#555">${k.aic ? `AIC ${esc(k.aic)} · ` : ''}${esc(sysLabel(k.code))}</span>` : '—'}</td></tr>
       ${T ? `<tr><th>Tâche</th><td colspan="3">${esc(T.titre)} <span style="color:#555">· ${esc(T.freq)}</span></td></tr>` : ''}
@@ -569,7 +612,6 @@ function reportHTML(i) {
     <h2>Constat / demande</h2><div class="rpt-box">${esc(i.constat)}</div>
     <h2>Travaux réalisés</h2><div class="rpt-box tall">${esc(i.travaux)}</div>
     ${(i.points || []).length ? `<h2>Points contrôlés</h2><div class="rpt-box">${i.points.map(p => `${p.ok ? '☑' : '☐'} ${esc(p.t)}`).join('<br>')}</div>` : ''}
-    ${i.cause ? `<p><b>Cause de la panne :</b> ${esc(i.cause)}</p>` : ''}
     <h2>Pièces consommées</h2>${
       i.pieces.length
         ? `<table class="rpt-tbl"><thead><tr><th>Code article</th><th>Désignation</th><th>Prélevé en</th><th class="n">Qté</th></tr></thead><tbody>${i.pieces
@@ -1029,7 +1071,6 @@ function exportStock() {
     [
       'Code article',
       'Désignation',
-      'Catégorie',
       'Marque',
       'Réf. marque',
       'Fournisseur',
@@ -1053,7 +1094,6 @@ function exportStock() {
       rows.push([
         p.ref,
         p.designation,
-        p.categorie,
         p.fabricant,
         p.refFab,
         p.fournisseur || p.fabricant,
