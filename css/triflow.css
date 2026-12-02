@@ -2322,3 +2322,16 @@ main{padding-block:12px 40px}
 }
 @keyframes sfx-smoke{0%{opacity:0;transform:translate(0,0) scale(.6)}12%{opacity:.85}100%{opacity:0;transform:translate(34px,-120px) scale(3.4)}}
 @media (prefers-reduced-motion:reduce){ .sidefx .smoke{display:none} }
+/* Planning : poignée de recopie (coin bas-droit d'un travail ou d'un texte), visible au survol ;
+   pendant qu'on la tire, les cases qui vont être remplies s'éclairent en vert */
+.wkgrid .pit{position:relative}
+.pfill{display:none}
+@media (hover:hover) and (min-width:761px){
+  .wkgrid .pfill{display:block;position:absolute;right:-5px;bottom:-5px;width:13px;height:13px;border-radius:4px;background:var(--accent);border:2px solid var(--surface);
+    box-shadow:0 1px 3px rgba(0,0,0,.25);cursor:crosshair;opacity:0;transition:opacity .12s,transform .12s;touch-action:none;z-index:2}
+  .wkgrid .pit:hover .pfill,.wkgrid .pfill:focus{opacity:1}
+  .wkgrid .pfill:hover{transform:scale(1.25)}
+}
+body.filling,body.filling *{cursor:crosshair !important;user-select:none}
+.wkgrid .pc.fillon{background:color-mix(in srgb,var(--accent) 16%,var(--surface)) !important;box-shadow:inset 0 0 0 2px var(--accent)}
+.pdchk + input[name=other],fieldset > input[name=other]{margin-top:8px}

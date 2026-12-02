@@ -377,7 +377,7 @@ function planCell(who, iso, p) {
       .map(x => {
         const t = x.tacheId ? get('taches', x.tacheId) : null,
           k = t ? getKks(t.kksId) : null;
-        return `<button class="pit ${t ? 'task' : ''} ${done(x) ? 'done' : ''} ${clash ? 'clash' : ''}" data-act="plan-edit" data-id="${x.id}" title="${esc(t ? t.titre : x.text)}"><span>${esc(t ? t.titre : x.text)}</span>${k ? `<small>${esc(k.code)}</small>` : ''}${t && x.text ? `<small>${esc(x.text)}</small>` : ''}${t ? `<span class="pdel" data-act="plan-del" data-id="${x.id}" role="button" aria-label="Retirer du planning" title="Retirer du planning">×</span>` : ''}</button>`;
+        return `<button class="pit ${t ? 'task' : ''} ${done(x) ? 'done' : ''} ${clash ? 'clash' : ''}" data-act="plan-edit" data-id="${x.id}" title="${esc(t ? t.titre : x.text)}"><span>${esc(t ? t.titre : x.text)}</span><span class="pfill" data-fill="${x.id}" title="Tirer pour étirer sur d’autres jours ou copier vers une autre personne" aria-hidden="true"></span>${k ? `<small>${esc(k.code)}</small>` : ''}${t && x.text ? `<small>${esc(x.text)}</small>` : ''}${t ? `<span class="pdel" data-act="plan-del" data-id="${x.id}" role="button" aria-label="Retirer du planning" title="Retirer du planning">×</span>` : ''}</button>`;
       })
       .join('')}
     ${pr && pr.note ? `<span class="pnote">${esc(pr.note)}</span>` : ''}</div>`;
@@ -647,6 +647,69 @@ function placeTask(tid, who, date) {
     true
   );
 }
+/* Poignée de recopie (comme dans Excel) : tirée vers la droite ou la gauche = mêmes jours pour la même personne ;
+   tirée sur la ligne d'une autre personne = copié pour elle, sur les mêmes jours. Les cases concernées s'éclairent. */
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest?.('[data-fill]');
+  if (!h || S.view !== 'planning') return;
+  const x = db.plan.find(y => y.id === h.dataset.fill);
+  if (!x) return;
+  e.preventDefault();
+  e.stopPropagation();
+  document.body.classList.add('filling');
+  let tgt = null;
+  const cellsFor = c => {
+    if (!c) return [];
+    const ds = planSpan(x.date, c.dataset.date),
+      ws = c.dataset.who === x.who ? [x.who] : [c.dataset.who];
+    return ws
+      .flatMap(w => ds.map(d => document.querySelector(`.wkgrid .pc[data-who="${CSS.escape(w)}"][data-date="${d}"]`)))
+      .filter(Boolean);
+  };
+  const mark = c => {
+    $$('.pc.fillon').forEach(z => z.classList.remove('fillon'));
+    cellsFor(c).forEach(z => z.classList.add('fillon'));
+  };
+  const move = ev => {
+    const c = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.wkgrid .pc[data-who][data-date]');
+    if (c && c !== tgt) {
+      tgt = c;
+      mark(c);
+    }
+  };
+  const up = () => {
+    removeEventListener('pointermove', move);
+    removeEventListener('pointerup', up);
+    document.body.classList.remove('filling');
+    $$('.pc.fillon').forEach(z => z.classList.remove('fillon'));
+    if (!tgt || (tgt.dataset.who === x.who && tgt.dataset.date === x.date)) return;
+    const w = tgt.dataset.who,
+      ds = planSpan(x.date, tgt.dataset.date);
+    let n = 0;
+    tx(() => {
+      n = planCopyTo(x, [w], ds);
+    });
+    render();
+    const pp = getPers(w);
+    toast(
+      n ? `${nbs(n, 'case remplie', 'cases remplies')}${w !== x.who && pp ? ' pour ' + persName(pp) : ''}` : 'Déjà au planning',
+      '',
+      !!n
+    );
+  };
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', up);
+});
+document.addEventListener(
+  'click',
+  e => {
+    if (e.target.closest?.('[data-fill]')) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  },
+  true
+);
 document.addEventListener('dragstart', e => {
   const t = e.target.closest?.('[data-tid]');
   if (!t) return;
@@ -1108,6 +1171,34 @@ function locDialog(start) {
     }
   });
 }
+/* Copier un élément du planning (travail ou texte) vers d'autres cases : personne × jours.
+   Un même travail n'est jamais mis deux fois dans une case ; un texte rejoint le texte déjà présent. Renvoie le nombre de cases remplies. */
+function planCopyTo(x, whos, dates) {
+  let n = 0;
+  for (const w of whos)
+    for (const d of dates) {
+      if (w === x.who && d === x.date) continue;
+      if (x.tacheId) {
+        if (db.plan.some(y => y.who === w && y.date === d && y.tacheId === x.tacheId)) continue;
+        db.plan.push({id: uid(), who: w, date: d, tacheId: x.tacheId, text: x.text || ''});
+      } else {
+        const y = db.plan.find(z => z.who === w && z.date === d && !z.tacheId);
+        if (y) {
+          if ((y.text || '').split(' · ').includes(x.text)) continue;
+          y.text = [y.text, x.text].filter(Boolean).join(' · ');
+        } else db.plan.push({id: uid(), who: w, date: d, text: x.text || ''});
+      }
+      n++;
+    }
+  return n;
+}
+/* Jours entre deux dates (incluses), dans l'ordre */
+const planSpan = (a, b) => {
+  const [d0, d1] = a <= b ? [a, b] : [b, a],
+    out = [];
+  for (let d = d0; d <= d1; d = isoAdd(d, 1)) out.push(d);
+  return out;
+};
 function planDialog(who, date, item, pre = '') {
   const isNew = !item,
     p = getPers(who),
@@ -1126,19 +1217,19 @@ function planDialog(who, date, item, pre = '') {
       ${row && who !== 'row:autres' ? '' : `<label>Travail de TriFlow <span class="muted">(facultatif)</span><input name="tache" data-id="${t0 ? t0.id : ''}" data-label="${t0 ? esc(t0.titre) : ''}" value="${t0 ? esc(t0.titre) : ''}" placeholder="Choisir une tâche : tapez un mot ou un KKS…"></label>`}
       <label>${row && who !== 'row:autres' ? (who === 'row:ext' ? 'Entreprise et travail' : 'Réservation') : 'Travail à faire / remarque'}<textarea name="text" rows="3" ${who === 'row:ext' ? 'list="dl-marques"' : ''} placeholder="${who === 'row:ext' ? 'ex. Caliqua : révision vanne 1LAB40AA410' : who === 'row:nacelle' ? 'ex. Nacelle 20 m · halle chaudière · 8h–12h' : 'ex. Aider Lima au remplacement des toiles'}">${esc(item?.text || pre)}</textarea></label>
       ${
-        isNew
-          ? `<fieldset><legend>Jours</legend><div class="pdchk">${days.map((d, i) => `<label class="chk"><input type="checkbox" name="d" value="${d}" ${d === date ? 'checked' : ''}> ${DAYS[i]} ${+d.slice(8)}</label>`).join('')}</div></fieldset>
-      ${
+        p
+          ? `<fieldset><legend>${isNew ? 'Jours' : 'Aussi ces jours'}</legend><div class="pdchk">${days.map((d, i) => `<label class="chk"><input type="checkbox" name="d" value="${d}" ${d === date ? 'checked' : ''} ${!isNew && d === date ? 'disabled' : ''}> ${DAYS[i]} ${+d.slice(8)}</label>`).join('')}</div></fieldset>
+      <fieldset><legend>Aussi pour</legend>${
         mates.length
-          ? `<fieldset><legend>Aussi pour</legend><div class="pdchk">${mates
+          ? `<div class="pdchk">${mates
               .map(x => {
                 const q = presOf(x, date),
                   a = q && PCODE[q.code]?.[1] === 'abs';
                 return `<label class="chk ${a ? 'abs' : ''}"><input type="checkbox" name="m" value="${x.id}"> ${esc(persName(x))}${a ? ` <small>(${esc(q.code)})</small>` : ''}</label>`;
               })
-              .join('')}</div></fieldset>`
+              .join('')}</div>`
           : ''
-      }`
+      }<input name="other" placeholder="Autre personne…" aria-label="Aussi pour une autre personne" autocomplete="off"></fieldset>`
           : ''
       }
       ${!isNew ? `<div class="tools">${t0 ? `<button type="button" class="btn small" data-go-task="${t0.id}">${icon('repeat')}Ouvrir la tâche</button>` : ''}<button type="button" class="btn small primary" data-plan-done="${item.id}">${icon('check')}${t0 ? 'C’est fait' : 'C’est fait : faire le rapport'}</button></div>` : ''}`,
@@ -1156,6 +1247,20 @@ function planDialog(who, date, item, pre = '') {
           }
         },
     onOpen(f, d) {
+      if (f.elements.other)
+        combo(f.elements.other, {
+          items: () =>
+            db.personnes
+              .filter(x => live(x) && x.actif !== false && x.id !== who)
+              .sort(persSort)
+              .map(x => ({
+                id: x.id,
+                label: persName(x),
+                search: persName(x) + ' ' + (x.groupe || ''),
+                html: esc(persName(x)),
+                right: `<span class="muted">${esc(x.groupe || '')}</span>`
+              }))
+        });
       if (f.elements.tache) {
         const wantG = p ? 'p:' + p.id : '';
         combo(f.elements.tache, {
@@ -1175,6 +1280,8 @@ function planDialog(who, date, item, pre = '') {
               })
         });
       }
+      /* le curseur va dans le texte (pas dans la liste des travaux, qui s'ouvrirait et cacherait la fenêtre) */
+      setTimeout(() => f.elements.text.focus(), 0);
       const gb = $('[data-go-task]', d);
       if (gb)
         gb.onclick = () => {
@@ -1197,18 +1304,24 @@ function planDialog(who, date, item, pre = '') {
       }
       const text = val(f, 'text');
       if (!tid && !text) throw new Error('Choisissez une tâche ou écrivez le travail à faire.');
+      const oth = f.elements.other && f.elements.other.value.trim() ? f.elements.other.dataset.id : '';
+      if (f.elements.other && f.elements.other.value.trim() && !getPers(oth)) throw new Error('Choisissez l’autre personne dans la liste.');
+      const extraW = [...f.querySelectorAll('input[name=m]:checked')].map(x => x.value).concat(oth ? [oth] : []);
       if (!isNew) {
+        const ds2 = [date, ...[...f.querySelectorAll('input[name=d]:checked:not(:disabled)')].map(x => x.value)];
+        let n = 0;
         tx(() => {
           item.text = text;
           if (tid) item.tacheId = tid;
           else delete item.tacheId;
+          n = planCopyTo(item, [who, ...extraW], ds2);
         });
         render();
-        toast('Planning enregistré', '', true);
+        toast(n ? `Enregistré · ${nbs(n, 'case de plus', 'cases de plus')}` : 'Planning enregistré', '', true);
         return;
       }
       const ds = [...f.querySelectorAll('input[name=d]:checked')].map(x => x.value),
-        ws = [who, ...[...f.querySelectorAll('input[name=m]:checked')].map(x => x.value)];
+        ws = [who, ...extraW];
       if (!ds.length) throw new Error('Cochez au moins un jour.');
       tx(() => {
         for (const w of ws) for (const dd of ds) db.plan.push({id: uid(), date: dd, who: w, ...(tid ? {tacheId: tid} : {}), text});
