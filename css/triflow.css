@@ -2344,3 +2344,10 @@ dialog.dlg{border:1px solid var(--line)}
 .bp-d{flex:none;color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
 .bp-d b{color:var(--ink)}
 @media (min-width:1024px){ #main > .bento > .bt-p{display:flex;flex-direction:column} #main > .bento > .bt-p .bt-foot{margin-top:auto} }
+/* Fiches (rapport, travail, équipement) : titres de section discrets, sans icône, comme la fiche d'une pièce */
+.pd-sec h3{font-size:.82rem !important;font-weight:650 !important;color:var(--muted) !important;letter-spacing:.01em;margin-bottom:10px !important}
+.pd-sec h3 > .ico{display:none}
+.pd-sec{border-top:1px solid var(--line)}
+/* Fenêtre « Modifier la pièce » : code article et code AIC côte à côte */
+.pedit .pe-ids{align-items:end;margin:-4px 0 12px}
+.pedit .pe-ids .pe-code{margin:0 0 10px}

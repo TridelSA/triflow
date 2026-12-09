@@ -148,7 +148,7 @@ function pieceDialog(p, kksId) {
     wide: true,
     cls: 'tdlg pedit',
     body: `<input class="t-title" name="designation" value="${esc(v.designation)}" required placeholder="Nom de la pièce, ex. Roulement à billes 6205-2RS" aria-label="Nom de la pièce" autocomplete="off">
-      <p class="pe-code">Code article <b class="mono">${esc(v.ref)}</b><input type="hidden" name="ref" value="${esc(v.ref)}"></p>
+      <div class="grid2 pe-ids"><p class="pe-code">Code article <b class="mono">${esc(v.ref)}</b><input type="hidden" name="ref" value="${esc(v.ref)}"></p><label>Code AIC<input name="aic" value="${esc(v.aic || '')}" placeholder="ex. 21 HL C1" autocomplete="off"></label></div>
       <div class="fgrp"><span class="fl">${icon('tag')}Unité</span><div class="pills" role="radiogroup" aria-label="Unité">${[
         ...new Set([...db.listes.unites, v.unite || 'pce'])
       ]
@@ -254,6 +254,7 @@ function pieceDialog(p, kksId) {
         ref,
         designation,
         fabricant: val(f, 'fabricant'),
+        aic: val(f, 'aic'),
         fabs: $$('.fab-row', d)
           .map(r => ({m: $('[name=fabM]', r).value.trim(), r: $('[name=fabR]', r).value.trim()}))
           .filter(x => x.m),

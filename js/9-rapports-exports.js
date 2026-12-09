@@ -143,7 +143,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
       ]
         .map(([k2, l]) => `<button type="button" class="qd-b" data-rd="${k2}">${l}</button>`)
         .join('')}</div><input name="date" type="date" value="${esc(v.date)}" required aria-label="Date"></div></div>
-      <div class="fgrp"><span class="fl">${icon('check')}Où en est-on ?</span><div class="pills" role="radiogroup" aria-label="État">${sp('statut', 'terminee', `${icon('check')}C’est terminé`, v.statut)}${sp('statut', 'encours', 'En cours', v.statut)}${sp('statut', 'ouverte', 'Pas commencé', v.statut)}</div></div></div>
+      <div class="fgrp"><span class="fl">${icon('check')}Où en est-on ?</span><div class="pills" role="radiogroup" aria-label="État">${sp('statut', 'terminee', `${icon('check')}C’est terminé`, v.statut)}${sp('statut', 'encours', 'Pas fini', v.statut)}${v.statut === 'ouverte' ? sp('statut', 'ouverte', 'Pas commencé', v.statut) : ''}</div></div></div>
       <fieldset><legend>Intervenants</legend>${
         people.length
           ? `<div class="chips" data-psel></div>

@@ -234,6 +234,7 @@ function pieceText(p) {
       p.designation,
       p.fabricant,
       ...(p.fabs || []).flatMap(x => [x.m, x.r]),
+      p.aic,
       p.fournisseur,
       ...(p.fours || []),
       p.refFab,
@@ -341,18 +342,24 @@ VIEWS.pieces = {
       const sa = l && getSalle(l.salleId);
       return sa && sa.nom ? sa.nom : '';
     };
-    const noteRows = String(p.notes || '')
-      .split('\n')
-      .reduce((acc, ln) => {
+    /* Notes reprises de CareOffice : quelques libellés clairs au lieu des anciens « onglets » */
+    const NOTE_L = {Application: 'Utilisation', 'Désignation libre': 'Autre nom', 'N° / repère': 'Repère', Remarques: 'Remarques'};
+    const noteRows = (() => {
+      const out = [],
+        attrs = [],
+        fours = [];
+      for (const ln of String(p.notes || '').split('\n')) {
         const m = ln.match(/^([^:]{2,30}?)\s:\s(.*)$/);
-        if (m && /^code\s*article$/i.test(m[1].trim()) && m[2].trim() === String(p.ref)) return acc;
-        if (m) acc.push([m[1], m[2]]);
-        else if (ln.trim()) {
-          if (acc.length && acc[acc.length - 1][0] !== '') acc[acc.length - 1][1] += '\n' + ln;
-          else acc.push(['', ln]);
-        }
-        return acc;
-      }, []);
+        if (m && /^code\s*article$/i.test(m[1].trim()) && m[2].trim() === String(p.ref)) continue;
+        if (m && /^Attribut \d+$/.test(m[1].trim())) attrs.push(m[2]);
+        else if (m && /^Autre fournisseur$/.test(m[1].trim())) fours.push(m[2]);
+        else if (m) out.push([NOTE_L[m[1].trim()] || m[1], m[2]]);
+        else if (ln.trim()) out.push(['', ln]);
+      }
+      if (attrs.length) out.unshift(['Caractéristiques', attrs.join(' · ')]);
+      if (fours.length) out.push(['Autres fournisseurs', fours.join(' · ')]);
+      return out;
+    })();
     const tools = [
       toolBtn(['labels-one', 'Imprimer l’étiquette QR', 'qr', {id: p.id}]),
       toolBtn(['print-piece', 'Imprimer la fiche', 'printer', {id: p.id}]),
@@ -394,6 +401,7 @@ VIEWS.pieces = {
           )
           .join('')}
         ${p.fournisseur && p.fournisseur !== p.fabricant ? `<dt>Fournisseur</dt><dd>${esc(p.fournisseur)}</dd>` : ''}
+        ${p.aic ? `<dt>Code AIC</dt><dd class="mono">${esc(p.aic)}</dd>` : ''}
         <dt>Unité</dt><dd>${esc(p.unite || '—')}</dd>
         ${(p.fours || []).filter(n => n !== p.fournisseur && n !== p.fabricant).length ? `<dt>Aussi cités</dt><dd>${esc(p.fours.filter(n => n !== p.fournisseur && n !== p.fabricant).join(', '))}</dd>` : ''}
         ${noteRows.map(([k, v]) => (k ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : `<dd class="full">${esc(v)}</dd>`)).join('')}</dl></section>`

@@ -1168,6 +1168,39 @@ function migrate(d) {
         k.aic = m[2];
       }
     }
+  /* Décembre 2026 : les codes AIC cachés dans les notes CareOffice (repère, attributs, application, désignation libre)
+     ou à la fin de la désignation sont rangés dans le champ « Code AIC » de la pièce */
+  if (!d.meta.aicV) {
+    const AIC = /(?<![\w])(\d{2}\s?[A-Z]{2,3}\s?[A-Z]?\d{1,2})(?![\w])/g,
+      KEYS = /^(N° \/ repère|Attribut \d+|Application|Désignation libre)\s:\s/;
+    for (const p of d.pieces || []) {
+      const found = new Set(
+        String(p.aic || '')
+          .split(/\s*,\s*/)
+          .filter(Boolean)
+      );
+      const lines = String(p.notes || '')
+        .split('\n')
+        .map(ln => {
+          const m = ln.match(KEYS);
+          if (!m) return ln;
+          const rest = ln.slice(m[0].length).replace(AIC, x => (found.add(x.replace(/\s+/g, ' ').trim()), ' '));
+          const clean = rest.replace(/\s{2,}/g, ' ').replace(/^[\s,;/+-]+|[\s,;/+-]+$/g, '');
+          return clean ? m[0] + clean : '';
+        })
+        .filter(Boolean);
+      const dm = String(p.designation || '').match(/^(.*\S)\s+(\d{2}\s?[A-Z]{2,3}\s?[A-Z]?\d{1,2})$/);
+      if (dm) {
+        p.designation = dm[1];
+        found.add(dm[2]);
+      }
+      if (found.size) {
+        p.aic = [...found].join(', ');
+        p.notes = lines.join('\n');
+      }
+    }
+    d.meta.aicV = 1;
+  }
   /* Décembre 2026 : plus de stock minimum ni de catégorie de pièce, effacés de la base comme s'ils n'avaient jamais existé */
   if (!d.meta.noMinV) {
     for (const p of d.pieces || []) {

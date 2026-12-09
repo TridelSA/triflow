@@ -351,6 +351,15 @@ async def main():
         await pg.fill('.bt-p .bt-find input', 'contacteur'); await pg.press('.bt-p .bt-find input', 'Enter'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("S.view === 'pieces' && S.q.pieces === 'contacteur' && filteredPieces().some(p => p.id === 'p1')"), 'accueil : chercher une pièce mène à la page Pièces filtrée')
         await pg.evaluate("S.q.pieces = ''")
+        # Codes AIC rangés à part, « onglets » CareOffice regroupés, rapport à deux états, numéros qui continuent CareOffice
+        ok(await pg.evaluate("""(() => { const d = {meta: {}, listes: {unites: [], groupes: [], fournisseurs: []}, reglages: {}, pieces: [{id: 'a1', ref: '5', designation: 'Moteur ventilateur 21 HL C1', notes: 'N° / repère : 10 PU 1\\nAttribut 1 : 400 V\\nRemarques : à garder', stock: [], kks: []}], salles: [], lieux: [], kks: [], taches: [], interventions: [], mouvements: [], histo: [], personnes: [], plan: []};
+          try { migrate(d); } catch (e) {} const p = d.pieces[0]; return p.aic === '10 PU 1, 21 HL C1' && p.designation === 'Moteur ventilateur' && !/10 PU 1/.test(p.notes) && /Attribut 1 : 400 V/.test(p.notes); })()"""), 'codes AIC extraits des notes et de la désignation, rangés dans « Code AIC »')
+        await pg.evaluate("tx(() => { getPiece('p1').notes = 'Attribut 1 : 24 V\\nAttribut 2 : 3 pôles\\nApplication : armoire'; getPiece('p1').aic = '21 HL C1'; }); go('pieces','p1')"); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("/Caractéristiques/.test($('#detail').textContent) && /24 V · 3 pôles/.test($('#detail').textContent) && /Code AIC/.test($('#detail').textContent) && /Utilisation/.test($('#detail').textContent) && !/Attribut 1/.test($('#detail').textContent)"), 'fiche pièce : notes CareOffice regroupées en quelques lignes claires')
+        await pg.evaluate("tx(() => { getPiece('p1').notes = ''; delete getPiece('p1').aic; })")
+        ok(await pg.evaluate("(interventionDialog(null), document.querySelectorAll('dialog[open] input[name=statut]').length === 2)"), 'rapport : deux états seulement (terminé / pas fini)')
+        await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())")
+        ok(await pg.evaluate("(db.reglages.numSuite = {pre: 'RA-', w: 5, n: 4120}, nextNum() === 'RA-04121') && (delete db.reglages.numSuite, /^R\\d{2}-\\d{3}$/.test(nextNum()))"), 'numéros de rapport : continuent la suite CareOffice quand elle est reprise')
         # Fiche d'une pièce : « Modifier » bien visible ; la fenêtre réunit nom, unité, équipements, fabricants
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('pieces','p1')"); await pg.wait_for_timeout(300)
         await pg.click('#detail .pv-act [data-act=edit-piece]'); await pg.wait_for_timeout(300)

@@ -12,6 +12,7 @@ const J_FIELDS = {
     fabricant: 'marque',
     refFab: 'réf. fabricant',
     fournisseur: 'fournisseur',
+    aic: 'code AIC',
     unite: 'unité',
     notes: 'notes',
     kks: 'équipements (KKS)'
@@ -1406,7 +1407,16 @@ function nextRef() {
   return String(n + 1);
 }
 /* Numéro de rapport unique et simple : R + année sur 2 chiffres + numéro d'ordre dans l'année (R26-017) */
+/* Numéro du prochain rapport.
+   Si les numéros CareOffice ont été repris (reglages.numSuite = {pre, w} : préfixe et nombre de chiffres, posé à l'import),
+   on continue leur suite : le plus grand numéro existant de cette forme + 1. Sinon : R26-017 (année + compteur). */
 function nextNum(date) {
+  const ns = db.reglages.numSuite;
+  if (ns && ns.w) {
+    const rx = new RegExp('^' + String(ns.pre || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\d+)$');
+    const n = Math.max(0, +ns.n || 0, ...db.interventions.map(i => +((String(i.num).match(rx) || [])[1] || 0)));
+    return (ns.pre || '') + String(n + 1).padStart(ns.w, '0');
+  }
   const y = String(date || todayISO()).slice(2, 4);
   const n = Math.max(
     0,

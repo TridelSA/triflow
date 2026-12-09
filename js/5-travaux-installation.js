@@ -704,7 +704,7 @@ VIEWS.interventions = {
       ${i.constat ? `<section class="pd-sec"><h3>${icon('report')}Constat / demande</h3><p class="pre">${esc(i.constat)}</p></section>` : ''}
       ${i.travaux ? `<section class="pd-sec"><h3>${icon('wrench')}Travaux réalisés</h3>${travauxHTML(i.travaux)}</section>` : ''}
       ${(i.points || []).length ? `<section class="pd-sec"><h3>${icon('check')}Points contrôlés <span class="muted">${i.points.filter(p => p.ok).length} / ${i.points.length}</span></h3><ul class="pts-list done">${i.points.map(p => `<li class="${p.ok ? 'ok' : 'no'}">${p.ok ? '✓' : '—'} ${esc(p.t)}</li>`).join('')}</ul></section>` : ''}
-      <section class="pd-sec"><h3>${icon('camera')}Photos <span class="muted">${(i.photos || []).length || ''}</span></h3>${photoStrip(i.photos, {col: 'interventions', id: i.id})}</section>
+      ${(i.photos || []).length ? `<section class="pd-sec"><h3>Photos</h3>${photoStrip(i.photos, {col: 'interventions', id: i.id})}</section>` : ''}
       ${
         i.pieces.length
           ? `<section class="pd-sec"><h3>${icon('box')}Pièces utilisées <span class="muted">${i.pieces.length}</span></h3><div class="tbl-wrap"><table class="tbl compact"><tbody>${i.pieces
