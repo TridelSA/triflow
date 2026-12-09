@@ -1805,7 +1805,7 @@ const S = {
   view: 'accueil',
   sel: {},
   tab: {},
-  q: {pieces: '', lieux: '', interventions: '', kks: '', optkks: '', optpers: '', optfour: ''},
+  q: {pieces: '', lieux: '', interventions: '', kks: '', aic: '', optkks: '', optpers: '', optfour: ''},
   psort: 'iddesc',
   plimit: 200,
   rlimit: 300,
@@ -1922,7 +1922,8 @@ const PAGE_L = {
   lieux: 'Emplacements',
   planning: 'Planning',
   options: 'Options',
-  kks: 'Installation'
+  kks: 'Installation',
+  aic: 'Codes AIC'
 };
 /* Météo du jour à Lausanne (Open-Meteo, gratuit, sans clé) : une icône dans la bande de la date, min / max au survol.
    Gardée quelques heures sur l'appareil (simple copie, pas un réglage). */
@@ -2278,7 +2279,7 @@ function render() {
       'aria-current',
       b.dataset.view === S.view ||
         (b.dataset.view === 'taches' && S.view === 'interventions') ||
-        (b.dataset.view === 'options' && S.view === 'kks') ||
+        (b.dataset.view === 'options' && (S.view === 'kks' || S.view === 'aic')) ||
         (b.classList.contains('nav-plus') && ['kks', 'options', 'planning', 'lieux'].includes(S.view))
         ? 'page'
         : 'false'

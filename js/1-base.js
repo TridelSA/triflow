@@ -1204,6 +1204,44 @@ function migrate(d) {
     }
     d.meta.aicV = 1;
   }
+  /* Codes AIC écrits explicitement : une ligne « AIC : … » / « Code AIC : … » dans les notes, ou « AIC 21 HL C1 » dans la désignation */
+  if (!d.meta.aic2V) {
+    for (const p of d.pieces || []) {
+      const found = new Set(
+        String(p.aic || '')
+          .split(/\s*,\s*/)
+          .filter(Boolean)
+      );
+      const lines = String(p.notes || '')
+        .split('\n')
+        .filter(ln => {
+          const m = ln.match(/^\s*(?:code\s*)?a\.?i\.?c\.?\s*[:=]\s*(.+)$/i);
+          if (!m) return true;
+          m[1]
+            .split(/[,;/]+/)
+            .map(x => x.trim())
+            .filter(Boolean)
+            .forEach(x => found.add(x));
+          return false;
+        });
+      const des = String(p.designation || '').replace(
+        /[\s(,;-]*\b(?:code\s*)?AIC\s*[:=]?\s*([0-9A-Z][0-9A-Z .-]{1,14}[0-9A-Z])\)?/i,
+        (x, c) => (found.add(c.trim()), '')
+      );
+      if (
+        found.size !==
+          String(p.aic || '')
+            .split(/\s*,\s*/)
+            .filter(Boolean).length ||
+        des !== p.designation
+      ) {
+        p.aic = [...found].join(', ');
+        p.notes = lines.join('\n');
+        p.designation = des.trim() || p.designation;
+      }
+    }
+    d.meta.aic2V = 1;
+  }
   /* Décembre 2026 : plus de stock minimum ni de catégorie de pièce, effacés de la base comme s'ils n'avaient jamais existé */
   if (!d.meta.noMinV) {
     for (const p of d.pieces || []) {

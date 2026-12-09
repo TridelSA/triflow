@@ -271,6 +271,79 @@ function aicIndex() {
   for (const k of db.kks) if (live(k) && k.aic && m.has(aicNorm(k.aic))) m.get(aicNorm(k.aic)).kks = k;
   return (AICIDX = {k: key, db, m});
 }
+/* Rapports d'un code AIC : ceux de l'équipement qui porte ce code, et ceux qui citent un code AIC connu dans leur texte
+   (seuls les codes déjà connus par les pièces ou les équipements sont retenus : pas de faux codes inventés) */
+function aicReports(m) {
+  const known = new Set(m.keys()),
+    byKks = new Map();
+  for (const [n, x] of m) if (x.kks) byKks.set(x.kks.id, n);
+  const RX = /(?<![\w])\d{2}\s?[A-Z]{2,3}\s?[A-Z]?\d{1,2}(?![\w])/g;
+  for (const i of db.interventions) {
+    if (!live(i)) continue;
+    const hit = new Set();
+    if (byKks.has(i.kksId)) hit.add(byKks.get(i.kksId));
+    for (const t of [i.titre, i.travaux, i.constat].join(' ').toUpperCase().match(RX) || []) if (known.has(aicNorm(t))) hit.add(aicNorm(t));
+    for (const n of hit) (m.get(n).ints ||= []).push(i.id);
+  }
+}
+function aicAll() {
+  const idx = aicIndex();
+  if (!idx.withInts) {
+    for (const k of db.kks)
+      if (live(k) && k.aic) {
+        const n = aicNorm(k.aic);
+        if (!idx.m.has(n)) idx.m.set(n, {label: k.aic, ids: [], kks: k});
+      }
+    for (const x of idx.m.values()) x.ints = [];
+    aicReports(idx.m);
+    idx.withInts = true;
+  }
+  return idx.m;
+}
+VIEWS.aic = {
+  shell:
+    () => `<header class="page-head"><h1>Codes AIC</h1><div class="tools">${searchBox('aic', 'Code AIC, équipement, pièce…')}</div></header>
+    ${instTabs()}<div class="split"><section class="pane" id="list"></section><section class="pane detail" id="detail"></section></div>`,
+  list() {
+    const w = qWords(S.q.aic);
+    const rows = [...aicAll()]
+      .map(([n, x]) => ({n, ...x}))
+      .filter(x => !w.length || w.every(t => norm(`${x.label} ${x.n} ${x.kks ? x.kks.code + ' ' + x.kks.designation : ''}`).includes(t)))
+      .sort((a, b) => coll.compare(a.label, b.label));
+    if (!rows.length)
+      return empty(
+        S.q.aic ? 'Rien ne correspond' : 'Aucun code AIC',
+        '<p>Les codes AIC des pièces et des équipements apparaissent ici.</p>'
+      );
+    return `<div class="list-bar"><span class="muted">${nbs(rows.length, 'code AIC', 'codes AIC')}</span></div><div class="aic-rows">${rows
+      .slice(0, 600)
+      .map(
+        x =>
+          `<button class="prow ${S.sel.aic === x.n ? 'sel' : ''}" data-act="select" data-id="${esc(x.n)}"><span class="pm"><span class="pdes mono">${esc(x.label)}</span><span class="pfab">${x.kks ? `${esc(x.kks.designation || '')} <span class="mono">${esc(x.kks.code)}</span>` : '<span class="muted">Pas d’équipement</span>'}</span></span><span class="aic-n"><span>${nbs(x.ids.length, 'pièce', 'pièces')}</span><span>${nbs(x.ints.length, 'rapport', 'rapports')}</span></span></button>`
+      )
+      .join('')}</div>`;
+  },
+  detail() {
+    const x = S.sel.aic && aicAll().get(S.sel.aic);
+    if (!x) return placeholder('tag', 'Choisissez un code AIC.');
+    const ps = x.ids.map(getPiece).filter(Boolean),
+      ints = x.ints
+        .map(getInt)
+        .filter(Boolean)
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    return `<div class="pv-top"><div><h2 class="pd-title mono">${esc(x.label)}</h2><p class="pv-meta">Code AIC</p></div></div>
+      <section class="pv-sec"><h3>Équipement</h3>${x.kks ? `<div class="pv-k">${kksTag(x.kks)}<span>${esc(x.kks.designation || '')}</span></div>` : '<p class="empty-line">Aucun équipement ne porte ce code.</p>'}</section>
+      <section class="pv-sec"><h3>${nbs(ps.length, 'pièce', 'pièces')}</h3>${
+        ps.length
+          ? `<ul class="bp-list">${ps.map(p => `<li><button data-act="goto" data-view="pieces" data-id="${p.id}"><span class="bp-q in">${num(dispo(p))}</span><span class="bp-t">${esc(p.designation)}</span><span class="bp-d mono">${esc(p.ref)}</span></button></li>`).join('')}</ul>`
+          : '<p class="empty-line">Aucune pièce.</p>'
+      }</section>
+      <section class="pv-sec"><h3>${nbs(ints.length, 'rapport', 'rapports')}</h3>${ints.length ? intTable(ints.slice(0, 50)) : '<p class="empty-line">Aucun rapport.</p>'}</section>`;
+  }
+};
+/* Onglets Installation · Codes AIC */
+const instTabs = () =>
+  `<div class="ttabs inst-tabs" role="tablist"><button role="tab" data-act="nav" data-view="kks" aria-selected="${S.view === 'kks'}">Équipements (KKS)</button><button role="tab" data-act="nav" data-view="aic" aria-selected="${S.view === 'aic'}">Codes AIC</button></div>`;
 /* Choisir un code AIC : tous les codes, avec le nombre de pièces et l'équipement correspondant ; recherche en haut */
 function aicDialog() {
   const all = [...aicIndex().m].map(([n, x]) => ({n, ...x})).sort((a, b) => b.ids.length - a.ids.length || coll.compare(a.label, b.label));

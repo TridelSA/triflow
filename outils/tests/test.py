@@ -363,6 +363,11 @@ async def main():
         ok(await pg.evaluate("S.paic === '21HLC1' && filteredPieces().map(p => p.id).sort().join() === 'p1,p7' && !!document.querySelector('.fm.set [data-act=paic]')"), 'pièces rassemblées par code AIC (espaces ignorés)')
         await pg.click('[data-act=paic]'); await pg.wait_for_timeout(300); await capture('dialogue-aic')
         ok(await pg.evaluate("document.querySelectorAll('dialog[open] [data-aicpick]').length === 1"), 'liste des codes AIC avec leurs pièces')
+        await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); tx(() => { getInt('i1').travaux = 'Joint remplacé sur 21 HL C1'; }); go('aic', '21HLC1')"); await pg.wait_for_timeout(400)
+        await capture('ordi-codes-aic')
+        ok(await pg.evaluate("S.view === 'aic' && /Pompe de test/.test($('#detail').textContent) && /2 pièces/.test($('#detail').textContent) && $('#detail').querySelectorAll('[data-id=i1], tr').length > 0 && !!document.querySelector('.inst-tabs [data-view=aic][aria-selected=true]')"), 'onglet Codes AIC : équipement, pièces et rapports d’un code')
+        ok(await pg.evaluate("""(() => { const d = {meta: {aicV: 1}, listes: {unites: [], groupes: [], fournisseurs: []}, reglages: {}, pieces: [{id: 'b1', ref: '6', designation: 'Vanne AIC 31-PV-12', notes: 'Code AIC : XY 44\\nRemarques : ok', stock: [], kks: []}], salles: [], lieux: [], kks: [], taches: [], interventions: [], mouvements: [], histo: [], personnes: [], plan: []};
+          try { migrate(d); } catch (e) {} const p = d.pieces[0]; return p.aic === 'XY 44, 31-PV-12' && p.designation === 'Vanne' && !/AIC/.test(p.notes); })()"""), 'codes AIC écrits explicitement (« AIC … », « Code AIC : … ») repris aussi')
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); S.paic = ''; tx(() => { db.pieces = db.pieces.filter(p => p.id !== 'p7'); delete getKks('k1').aic; })")
         await pg.evaluate("tx(() => { getPiece('p1').notes = ''; delete getPiece('p1').aic; })")
         ok(await pg.evaluate("(interventionDialog(null), document.querySelectorAll('dialog[open] input[name=statut]').length === 2)"), 'rapport : deux états seulement (terminé / pas fini)')
