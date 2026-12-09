@@ -146,21 +146,27 @@ function pieceDialog(p, kksId) {
   dialog({
     title: isNew ? 'Nouvelle pièce' : 'Modifier la pièce',
     wide: true,
-    body: `<div class="grid2"><label>Code article<input name="ref" value="${esc(v.ref)}" readonly tabindex="-1" class="ro" title="Attribué automatiquement"></label><label>Unité<select name="unite">${optList(db.listes.unites, v.unite)}</select></label></div>
-      <label>Désignation<input name="designation" value="${esc(v.designation)}" required placeholder="ex. Roulement à billes 6205-2RS"></label>
-      <fieldset><legend>Fabricants</legend>
+    cls: 'tdlg pedit',
+    body: `<input class="t-title" name="designation" value="${esc(v.designation)}" required placeholder="Nom de la pièce, ex. Roulement à billes 6205-2RS" aria-label="Nom de la pièce" autocomplete="off">
+      <p class="pe-code">Code article <b class="mono">${esc(v.ref)}</b><input type="hidden" name="ref" value="${esc(v.ref)}"></p>
+      <div class="fgrp"><span class="fl">${icon('tag')}Unité</span><div class="pills" role="radiogroup" aria-label="Unité">${[
+        ...new Set([...db.listes.unites, v.unite || 'pce'])
+      ]
+        .map(u => sp('unite', u, esc(u), v.unite || 'pce'))
+        .join('')}</div></div>
+      <div class="fgrp"><span class="fl">${icon('plant')}Équipements où elle est montée</span>
+        <div class="chips pe-k" data-kchips></div>
+        <div class="pe-kin"><input data-kin placeholder="Ajouter un équipement : code KKS ou nom" aria-label="Ajouter un équipement" autocomplete="off"><button type="button" class="btn" data-kadd hidden>${icon('plus')}Ajouter</button></div>
+        <p class="hint" data-kmsg></p></div>
+      <div class="fgrp"><span class="fl">${icon('box')}Fabricants</span>
         <div class="grid2"><label>Fabricant<input name="fabricant" list="dl-marques" value="${esc(v.fabricant)}" autocomplete="off" placeholder="ex. SKF"></label><label>Sa référence<input name="refFab" value="${esc(v.refFab)}" placeholder="ex. 6205-2RSH"></label></div>
         <div data-fabs>${(v.fabs || []).map(x => fabRowHTML(x)).join('')}</div>
-        <button type="button" class="btn ghost small" data-fabadd>${icon('plus')}Autre fabricant</button>
-        <label class="toggle"><input type="checkbox" name="fsame" ${!v.fournisseur || v.fournisseur === v.fabricant ? 'checked' : ''}> Fournisseur identique à la marque</label>
+        <button type="button" class="btn ghost small" data-fabadd>${icon('plus')}Autre fabricant</button></div>
+      ${isNew ? `<div class="fgrp"><span class="fl">${icon('shelf')}Où la ranger</span><div class="grid2"><label>Emplacement<input name="lieu" list="dl-lieux" placeholder="ex. E1.11 C45 A" autocomplete="off"></label><label>Quantité<input name="qte" type="number" min="0" step="any"></label></div></div>` : ''}
+      <details class="more" ${v.notes || (v.fournisseur && v.fournisseur !== v.fabricant) ? 'open' : ''}><summary>${icon('chev')}Fournisseur et notes</summary>
+        <label class="toggle"><input type="checkbox" name="fsame" ${!v.fournisseur || v.fournisseur === v.fabricant ? 'checked' : ''}> Fournisseur identique au fabricant</label>
         <div class="grid2" data-four><label>Fournisseur<input name="fournisseur" list="dl-marques" value="${esc(v.fournisseur && v.fournisseur !== v.fabricant ? v.fournisseur : '')}" autocomplete="off" placeholder="ex. distributeur, grossiste"></label></div>
-</fieldset>
-      ${isNew ? `<fieldset><legend>Rangement et stock initial</legend><div class="grid2"><label>Emplacement<input name="lieu" list="dl-lieux" placeholder="ex. E1.11 C45 A" autocomplete="off"></label><label>Quantité<input name="qte" type="number" min="0" step="any"></label></div></fieldset>` : ''}
-      <fieldset><legend>Repères KKS (équipements sur lesquels la pièce est montée)</legend>
-        <div class="chips" data-kchips></div>
-        <div class="inline-form"><input data-kin placeholder="Code ou désignation KKS" aria-label="Repère KKS à ajouter" autocomplete="off"><button type="button" class="btn" data-kadd>${icon('plus')}Ajouter</button></div>
-        <p class="hint" data-kmsg>Ajoutez autant de repères que nécessaire.</p></fieldset>
-      <label>Notes<textarea name="notes" rows="3">${esc(v.notes)}</textarea></label>`,
+        <label>Notes<textarea name="notes" rows="3">${esc(v.notes)}</textarea></label></details>`,
     onOpen(f, d) {
       combo($('[data-kin]', d), {
         items: kksItems,

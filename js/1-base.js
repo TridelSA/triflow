@@ -176,6 +176,19 @@ const winY = () => pageScroller().scrollTop;
 const winTo = y => {
   pageScroller().scrollTop = y;
 };
+/* Menu de filtre minimaliste : « Libellé : valeur ▾ », la liste des choix s'ouvre dessous.
+   items : [{act, data:{…}, l: texte (HTML déjà échappé), n: nombre facultatif, on: choisi}] ; extra : HTML ajouté en bas de la liste */
+function fmenu(label, value, items, extra = '', cls = '') {
+  const on = items.some(it => it.on && !it.base);
+  return `<details class="fm ${on ? 'set' : ''} ${cls}"><summary><span class="fm-l">${label}</span><b class="fm-v">${value}</b>${icon('chev')}</summary><div class="fm-pop" role="menu">${items
+    .map(
+      it =>
+        `<button type="button" role="menuitemradio" aria-checked="${!!it.on}" data-act="${it.act}" ${Object.entries(it.data || {})
+          .map(([k, v]) => `data-${k}="${esc(v)}"`)
+          .join(' ')}><span>${it.l}</span>${it.n != null ? `<small>${num(it.n)}</small>` : ''}</button>`
+    )
+    .join('')}${extra}</div></details>`;
+}
 /* Bouton outil : icône seule, son nom en bulle (même format qu'une entrée de menu : [action, nom, icône, données]) */
 const toolBtn = (it, cls = '') =>
   it

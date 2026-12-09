@@ -112,9 +112,7 @@ function filteredTaches() {
 }
 /* Pastille « Par installation » (ou le système choisi, avec × pour l'enlever) */
 const wsysChip = () =>
-  S.wsys
-    ? `<span class="ychip loc-on">${icon('plant')}<button class="loc-l" data-act="wsys" title="${esc(sysName(S.wsys))}">${esc(S.wsys)}<span class="ws-n"> · ${esc(sysName(S.wsys))}</span></button><button class="loc-x" data-act="wsys-clear" aria-label="Retirer le filtre d’installation">×</button></span>`
-    : `<button class="ychip" data-act="wsys">${icon('plant')}Par installation</button>`;
+  `<span class="fm fm-btn ${S.wsys ? 'set' : ''}"><button type="button" class="fm-b" data-act="wsys"><span class="fm-l">Installation</span><b class="fm-v">${S.wsys ? `${esc(S.wsys)}<span class="ws-n"> · ${esc(sysName(S.wsys))}</span>` : 'Toute l’usine'}</b>${icon('chev')}</button>${S.wsys ? `<button type="button" class="fm-x" data-act="wsys-clear" aria-label="Retirer le filtre d’installation">×</button>` : ''}</span>`;
 /* Choisir une partie de l'installation : on descend dans l'arborescence KKS (comme Options › Installation),
    avec le nombre de travaux (ou de rapports) dans chaque branche */
 function sysPickDialog() {
@@ -179,17 +177,23 @@ function sysPickDialog() {
   return d;
 }
 function pourSelect() {
-  /* Pastilles « Moi / Mon équipe / Tous », le reste (autre équipe, autre personne) dans « Autre… » */
+  /* Menu « Pour : … » : tout le monde, moi, mon équipe, un corps de métier, ou une personne (liste en bas) */
   const me = meId(),
     mg = me && getPers(me)?.groupe,
-    quick = [['', 'Tout le monde']].concat(me ? [['p:' + me, 'Moi']] : [], mg ? [['g:' + mg, 'Mon équipe']] : []);
-  const other = S.pour && !quick.some(q => q[0] === S.pour);
-  return `<span class="pour-chips" role="group" aria-label="Pour qui">${quick.map(([v, l]) => `<button type="button" class="ychip" data-act="pour-set" data-v="${esc(v)}" aria-pressed="${S.pour === v}">${l}</button>`).join('')}${pourOther(other)}</span>`;
+    groups = db.listes.groupes.filter(g => g !== mg && db.personnes.some(p => p.groupe === g && p.actif !== false));
+  const items = [
+    {act: 'pour-set', data: {v: ''}, l: 'Tout le monde', on: !S.pour, base: true},
+    ...(me ? [{act: 'pour-set', data: {v: 'p:' + me}, l: 'Moi', on: S.pour === 'p:' + me}] : []),
+    ...(mg ? [{act: 'pour-set', data: {v: 'g:' + mg}, l: 'Mon équipe', on: S.pour === 'g:' + mg}] : []),
+    ...groups.map(g => ({act: 'pour-set', data: {v: 'g:' + g}, l: `${mdot(metOf(g))}${esc(g)}`, on: S.pour === 'g:' + g}))
+  ];
+  const cur = !S.pour ? 'Tout le monde' : S.pour === 'p:' + me ? 'Moi' : S.pour === 'g:' + mg ? 'Mon équipe' : esc(pourLabel(S.pour));
+  return fmenu('Pour', cur, items, `<div class="fm-sep"></div>${pourOther(S.pour && S.pour.startsWith('p:') && S.pour !== 'p:' + me)}`);
 }
 function pourOther(on) {
   const groups = db.listes.groupes.filter(g => db.personnes.some(p => p.groupe === g && p.actif !== false));
   const people = db.personnes.filter(p => p.actif !== false && live(p)).sort(persSort);
-  return `<select class="mini pour ${on ? 'on' : ''}" data-change="pour" aria-label="Autre équipe ou personne"><option value="" ${on ? '' : 'selected'}>Autre…</option><optgroup label="Corps de métier">${groups.map(g => opt('g:' + g, g, S.pour)).join('')}</optgroup><optgroup label="Personne">${people.map(p => opt('p:' + p.id, persName(p), S.pour)).join('')}</optgroup></select>`;
+  return `<select class="mini pour ${on ? 'on' : ''}" data-change="pour" aria-label="Une personne"><option value="" ${on ? '' : 'selected'}>Une personne…</option><optgroup label="Personne">${people.map(p => opt('p:' + p.id, persName(p), S.pour)).join('')}</optgroup></select>`;
 }
 function tacheRow(t, withSel = true) {
   const k = getKks(t.kksId),
@@ -224,9 +228,20 @@ VIEWS.taches = {
         : `<button role="tab" class="ychip ${tone}" data-act="tf" data-f="${f}" aria-selected="${(S.tf || '') === f}">${t} <small>${n || 0}</small></button>`;
     const chips = S.arch.taches
       ? ''
-      : `<div class="fchips" role="tablist" aria-label="Quand">${pourSelect()}${wsysChip()}<span class="ysep" aria-hidden="true"></span>${chip('', 'Tout', base.length)}${T_GRP.map(
-          ([k, l, tone]) => chip(k, k === 'vieux' ? 'Anciens retards' : l, cnt[k], tone)
-        ).join('')}</div>`;
+      : `<div class="fbar">${pourSelect()}${fmenu(
+          'Quand',
+          S.tf ? (T_GRP.find(g => g[0] === S.tf) || [, 'Tout'])[1].replace('En retard depuis plus d’un an', 'Anciens retards') : 'Tout',
+          [
+            {act: 'tf', data: {f: ''}, l: 'Tout', n: base.length, on: !S.tf, base: true},
+            ...T_GRP.filter(([k]) => cnt[k] || S.tf === k).map(([k, l, tone]) => ({
+              act: 'tf',
+              data: {f: k},
+              l: tone === 'bad' ? `<span class="fm-bad">${l}</span>` : k === 'vieux' ? 'Anciens retards' : l,
+              n: cnt[k] || 0,
+              on: S.tf === k
+            }))
+          ]
+        )}${wsysChip()}</div>`;
     if (!rows.length)
       return (
         head +
@@ -552,9 +567,9 @@ VIEWS.interventions = {
     const all = [...filteredInts(), ...(S.arch.interventions || openOnly ? [] : faitsSans())].sort(
       (a, b) => b.date.localeCompare(a.date) || String(b.num).localeCompare(String(a.num))
     );
-    const pour = S.arch.interventions ? '' : pourSelect() + wsysChip();
+    const pour = S.arch.interventions ? '' : `<div class="fbar">${pourSelect()}${wsysChip()}</div>`;
     if (!all.length) {
-      const bar = pour ? `<div class="ychips">${pour}</div>` : '';
+      const bar = pour;
       if (S.arch.interventions) return head + empty('Aucun rapport archivé', '');
       if (S.pour)
         return (
@@ -617,14 +632,13 @@ VIEWS.interventions = {
     }
     const yrs = openOnly
       ? ''
-      : PER.map(
-          ([k, l]) =>
-            `<button role="tab" class="ychip" data-act="ryear" data-y="${k}" aria-selected="${y === k}">${l} <small>${num(all.filter(i => inPer(i, k)).length)}</small></button>`
-        ).join('');
-    const chips =
-      pour || yrs
-        ? `<div class="ychips" role="tablist" aria-label="Filtrer">${pour}${pour && yrs ? '<span class="ysep" aria-hidden="true"></span>' : ''}${yrs}</div>`
-        : '';
+      : fmenu(
+          'Période',
+          PER.find(p => p[0] === y)[1],
+          PER.map(([k, l]) => ({act: 'ryear', data: {y: k}, l, n: all.filter(i => inPer(i, k)).length, on: y === k, base: k === 'all'}))
+        );
+    const pourM = S.arch.interventions ? '' : pourSelect(),
+      chips = pourM || yrs ? `<div class="fbar">${pourM}${yrs}${S.arch.interventions ? '' : wsysChip()}</div>` : '';
     const day = d => `<span class="rday"><b>${+d.slice(8, 10) || ''}</b><small>${MS[+d.slice(5, 7) - 1] || ''}</small></span>`;
     const row = i => {
       const d = i.date || '';

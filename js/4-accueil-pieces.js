@@ -318,34 +318,39 @@ VIEWS.pieces = {
         }
         return acc;
       }, []);
-    return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Liste des pièces</button>${archBanner('pieces', p)}<div class="pd-head"><span class="pd-id" title="Code article">${esc(p.ref)}</span><div class="pd-tools"><button class="btn small" data-act="edit-piece" data-id="${p.id}">${icon('edit')}Modifier</button>${toolBtn(['add-place', 'Ajouter un emplacement', 'shelf', {id: p.id}])}${toolBtn(['labels-one', 'Imprimer l’étiquette QR', 'qr', {id: p.id}])}${toolBtn(['print-piece', 'Imprimer la fiche', 'printer', {id: p.id}])}${toolBtn(p.arch ? ['unarch', 'Restaurer la pièce', 'archive', {col: 'pieces', id: p.id}] : ['arch', 'Archiver la pièce', 'archive', {col: 'pieces', id: p.id}])}${toolBtn(hardItem('pieces', p.id), 'danger-ghost')}</div></div>
-      <div class="pd-hero">${p.photos?.length ? `<span class="pd-ph">${photoImg(p.photos[0].path)}</span>` : `<span class="pd-ph none">${icon('box')}</span>`}<div class="pd-hl">
-        <h2 class="pd-title">${esc(p.designation)}</h2>
-        ${p.fabricant || p.refFab ? `<p class="pd-sub">${esc(p.fabricant || '')}${p.refFab ? ` <span class="muted">· réf.</span> <span class="mono">${esc(p.refFab)}</span>` : ''}</p>` : ''}</div></div>
-      <div class="pd-stock">
-        <div class="pd-sq"><div class="pd-qty"><span class="n">${num(dispo(p))}</span><span class="u">${esc(p.unite)}</span></div><span class="l">en magasin</span></div>
-        <button class="btn primary" data-act="move" data-id="${p.id}" data-type="sortie">${icon('move')}Mouvement de stock</button>
-      </div>
+    const tools = [
+      toolBtn(['labels-one', 'Imprimer l’étiquette QR', 'qr', {id: p.id}]),
+      toolBtn(['print-piece', 'Imprimer la fiche', 'printer', {id: p.id}]),
+      toolBtn(
+        p.arch
+          ? ['unarch', 'Restaurer la pièce', 'archive', {col: 'pieces', id: p.id}]
+          : ['arch', 'Archiver la pièce', 'archive', {col: 'pieces', id: p.id}]
+      ),
+      toolBtn(hardItem('pieces', p.id), 'danger-ghost')
+    ].join('');
+    return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Liste des pièces</button>${archBanner('pieces', p)}
+      <div class="pv-top"><div class="pv-id">${p.photos?.length ? `<span class="pv-ph">${photoImg(p.photos[0].path)}</span>` : ''}<div><h2 class="pd-title">${esc(p.designation)}</h2>
+        <p class="pv-meta"><span class="mono">${esc(p.ref)}</span>${p.fabricant ? ` · ${esc(p.fabricant)}` : ''}${p.refFab ? ` <span class="mono">${esc(p.refFab)}</span>` : ''}</p></div></div>
+        <div class="pv-act"><button class="btn" data-act="edit-piece" data-id="${p.id}">${icon('edit')}Modifier</button><span class="head-tools">${tools}</span></div></div>
+      <div class="pv-stock"><div class="pv-q"><b>${num(dispo(p))}</b><span>${esc(p.unite)} en magasin</span></div><button class="btn primary" data-act="move" data-id="${p.id}" data-type="sortie">${icon('move')}Mouvement</button></div>
       <div class="pd-mbar"><button class="btn big-out" data-act="quick-out" data-id="${p.id}">− Sortir</button><button class="btn big-in" data-act="quick-out" data-id="${p.id}">+ Entrer</button></div>
-      <section class="pd-sec"><h3>${icon('shelf')}Où la trouver</h3>
+      <section class="pv-sec"><h3>Où la trouver</h3>
         ${
           phys.length
             ? `<div class="pd-where">${phys
                 .map(x => {
                   const l = getLieu(x.lieuId);
-                  return `<div class="pd-loc">${plate(l)}<span class="t">${esc(salleOf(l))}</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span>${!x.qte ? `<button class="link danger" data-act="unlink-lieu" data-piece="${p.id}" data-id="${x.lieuId}" title="Retirer cet emplacement">×</button>` : ''}</div>`;
+                  return `<div class="pd-loc">${plate(l)}<span class="t">${esc(salleOf(l))}</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span>${!x.qte ? `<button class="link danger" data-act="unlink-lieu" data-piece="${p.id}" data-id="${x.lieuId}">Retirer</button>` : ''}</div>`;
                 })
                 .join('')}</div>`
             : '<p class="empty-line">Rangée nulle part pour l’instant.</p>'
         }
-        ${out.length ? `<div class="pd-where out">${out.map(x => `<div class="pd-loc">${plate(getLieu(x.lieuId))}<span class="t">hors magasin</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span></div>`).join('')}</div>` : ''}</section>
-      <section class="pd-sec"><h3>${icon('plant')}Équipements (KKS)</h3>
-        ${ks.length ? `<div class="pd-kks">${ks.map(k => `<span class="pd-k">${kksTag(k)}<span class="t">${esc(k.designation)}</span><button class="icon-btn" data-act="unlink-kks" data-piece="${p.id}" data-id="${k.id}" aria-label="Retirer ${esc(k.code)}" title="Retirer">×</button></span>`).join('')}</div>` : ''}
-        <details class="link-more"><summary>${icon('plus')}Lier un équipement</summary><form class="inline-form" data-form="link-kks" data-piece="${p.id}"><input name="kks" list="dl-kks" placeholder="Code KKS" aria-label="Repère KKS à lier" autocomplete="off"><button class="btn">Lier</button></form></details></section>
+        ${out.length ? `<div class="pd-where out">${out.map(x => `<div class="pd-loc">${plate(getLieu(x.lieuId))}<span class="t">hors magasin</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span></div>`).join('')}</div>` : ''}
+        <button class="link pv-add" data-act="add-place" data-id="${p.id}">${icon('plus')}Ranger aussi ailleurs</button></section>
+      ${ks.length ? `<section class="pv-sec"><h3>Équipements</h3><div class="pv-kks">${ks.map(k => `<div class="pv-k">${kksTag(k)}<span>${esc(k.designation)}</span></div>`).join('')}</div></section>` : ''}
       ${
         true
-          ? `<section class="pd-sec"><h3>${icon('list')}Fiche</h3><dl class="pd-info pd-fiche">
-        <dt>Code article</dt><dd class="mono">${esc(p.ref)}</dd>
+          ? `<section class="pv-sec"><h3>Fiche</h3><dl class="pd-info pd-fiche">
         ${[{m: p.fabricant, r: p.refFab}, ...(p.fabs || [])]
           .filter(x => x.m || x.r)
           .map(
@@ -359,7 +364,7 @@ VIEWS.pieces = {
         ${noteRows.map(([k, v]) => (k ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : `<dd class="full">${esc(v)}</dd>`)).join('')}</dl></section>`
           : ''
       }
-      <section class="pd-sec"><h3>${icon('camera')}Photos <span class="muted">${(p.photos || []).length || ''}</span></h3>${photoStrip(p.photos, {col: 'pieces', id: p.id})}</section>
+      <section class="pv-sec"><h3>Photos</h3>${photoStrip(p.photos, {col: 'pieces', id: p.id})}</section>
       ${(() => {
         const ids = matIndex().usedIn.get(p.id);
         if (!ids || !ids.size) return '';
@@ -368,9 +373,9 @@ VIEWS.pieces = {
             .filter(Boolean)
             .sort((a, b) => b.date.localeCompare(a.date)),
           all = S.pAll === p.id;
-        return `<section class="pd-sec"><h3>${icon('report')}Utilisée dans les rapports <span class="muted">${ints.length}</span></h3>${intTable(all ? ints : ints.slice(0, 5))}${ints.length > 5 ? `<button class="link" data-act="p-all" data-id="${p.id}">${all ? 'Réduire' : `Voir les ${ints.length} rapports`}</button>` : ''}</section>`;
+        return `<section class="pv-sec"><h3>Utilisée dans ${nbs(ints.length, 'rapport', 'rapports')}</h3>${intTable(all ? ints : ints.slice(0, 5))}${ints.length > 5 ? `<button class="link" data-act="p-all" data-id="${p.id}">${all ? 'Réduire' : `Voir les ${ints.length} rapports`}</button>` : ''}</section>`;
       })()}
-      <section class="pd-sec"><h3>${icon('repeat')}Mouvements de stock <span class="muted">${hist.length || ''}</span></h3>
+      <section class="pv-sec"><h3>Mouvements</h3>
         ${
           hist.length
             ? `<div class="pd-hist">${(showAll ? hist : hist.slice(0, 8)).map(h => `<div class="ph"><span class="d">${fmtD(h.date)}</span><span class="q ${h.neutral ? '' : h.qte < 0 ? 'neg' : 'pos'}">${h.neutral ? '' : h.qte > 0 ? '+' : h.qte < 0 ? '−' : ''}${num(Math.abs(h.qte))}</span><span class="m">${esc(h.motif)}${h.who ? ` <span class="muted">· ${esc(h.who)}</span>` : ''}${h.lieu ? `<span class="lw">${esc(h.lieu)}</span>` : ''}</span></div>`).join('')}</div>

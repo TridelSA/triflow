@@ -2237,3 +2237,94 @@ body.filling,body.filling *{cursor:crosshair !important;user-select:none}
   .bt-badge .bb-t{display:none}
   .app{column-gap:20px !important}
 }
+/* =====================================================================
+   MINIMALISTE (décembre 2026) : tout sauf la barre de gauche et sa scène.
+   Surfaces blanches, filets fins, presque pas d'ombres ni de dégradés, moins de fonds gris ;
+   les filtres deviennent des menus « Libellé : valeur ▾ » sur une seule ligne.
+   ===================================================================== */
+/* Menus de filtre */
+.fbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.fm{position:relative;display:inline-flex}
+.fm > summary,.fm-b{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px 0 14px;box-sizing:border-box;
+  border:1px solid var(--line);border-radius:var(--r-pill);background:var(--surface);font:inherit;font-size:.9rem;color:var(--ink);transition:border-color .15s,background-color .15s}
+.fm-b{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px 0 14px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--surface);font-size:.9rem}
+.fm > summary::-webkit-details-marker{display:none}
+.fm > summary:hover,.fm-b:hover{border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
+.fm-l{color:var(--muted)}
+.fm-v{font-weight:650;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm > summary > .ico,.fm-b > .ico{width:13px;height:13px;color:var(--muted);transform:rotate(90deg);transition:transform .15s}
+.fm[open] > summary > .ico{transform:rotate(-90deg)}
+.fm.set > summary,.fm.set .fm-b{border-color:var(--accent-line);background:var(--accent-soft)}
+.fm.set .fm-v{color:var(--accent)}
+.fm-x{all:unset;cursor:pointer;margin-left:-4px;width:30px;height:38px;display:grid;place-items:center;color:var(--muted);font-size:1.1rem}
+.fm-x:hover{color:var(--bad)}
+.fm-pop{position:absolute;z-index:40;top:calc(100% + 6px);left:0;min-width:230px;max-height:min(60vh,420px);overflow:auto;padding:6px;
+  background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 40px -18px rgba(20,32,26,.35);animation:fm-in .14s var(--ease-out,ease-out)}
+@keyframes fm-in{from{opacity:0;transform:translateY(-4px)}}
+.fm-pop button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:40px;padding:8px 12px;border-radius:10px;font-size:.93rem}
+.fm-pop button:hover,.fm-pop button:focus-visible{background:var(--sunk)}
+.fm-pop button[aria-checked=true]{font-weight:700;color:var(--accent);background:var(--accent-soft)}
+.fm-pop button small{color:var(--muted);font-variant-numeric:tabular-nums;font-weight:600}
+.fm-pop .fm-bad{color:var(--bad)}
+.fm-sep{height:1px;background:var(--line);margin:6px 4px}
+.fm-pop select{width:100%;min-height:40px;border-radius:10px}
+@media (max-width:760px){ .fm-pop{position:fixed;left:12px;right:12px;top:auto;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-height:55vh} .fm-v{max-width:120px} }
+
+/* Le style minimaliste */
+.btile,.pane,.myday,.hband,.opt-sec,dialog.dlg{box-shadow:none !important}
+.btile,.pane,.myday,.opt-sec{border:1px solid var(--line) !important;background:var(--surface) !important}
+.bt-w,.myday{background:var(--surface) !important}
+.btile:hover{transform:none !important}
+.hband{border:1px solid var(--line) !important}
+.bt-rows li{background:transparent !important;border-bottom:1px solid var(--line);border-radius:0 !important;padding-left:4px !important}
+.bt-rows li:last-child{border-bottom:0}
+.bt-i{background:transparent !important;width:auto !important;height:auto !important;padding:0 !important}
+.tbl tr.grp th,.tbl tbody tr.grp th{background:transparent !important;border-bottom:1px solid var(--line);font-size:.8rem;color:var(--muted);font-weight:650;padding-top:16px !important}
+.ttabs{border-bottom:1px solid var(--line)}
+.ttabs button small{background:transparent !important;color:var(--muted) !important;padding:0 !important}
+.ttabs button[aria-selected=true] small{color:var(--accent) !important}
+.btn{box-shadow:none !important}
+.btn:not(.primary){background:transparent}
+.btn:not(.primary):hover{background:var(--sunk)}
+.ychip{background:transparent;border:1px solid var(--line)}
+.ychip[aria-selected=true],.ychip[aria-pressed=true]{background:var(--accent);border-color:var(--accent)}
+dialog.dlg{border:1px solid var(--line)}
+
+/* Fiche d'une pièce, épurée */
+.pv-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
+.pv-id{display:flex;gap:14px;align-items:flex-start;min-width:0}
+.pv-ph{width:56px;height:56px;border-radius:12px;overflow:hidden;flex:none}
+.pv-ph img{width:100%;height:100%;object-fit:cover}
+.pv-top .pd-title{margin:0;font-size:1.45rem;line-height:1.2}
+.pv-meta{margin:4px 0 0;color:var(--muted);font-size:.92rem}
+.pv-act{display:flex;align-items:center;gap:4px;flex:none}
+.pv-stock{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pv-q b{font-size:2.4rem;font-weight:750;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.pv-q span{margin-left:8px;color:var(--muted)}
+.pv-sec{padding:18px 0 4px}
+.pv-sec + .pv-sec{border-top:1px solid var(--line)}
+.pv-sec h3{margin:0 0 10px;font-size:.82rem;font-weight:650;color:var(--muted);letter-spacing:.01em}
+.pv-add{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:.9rem}
+.pv-add .ico{width:14px;height:14px}
+.pv-kks{display:flex;flex-direction:column;gap:4px}
+.pv-k{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px}
+.pv-k:hover{background:var(--sunk)}
+@media (max-width:760px){ .pv-top{flex-direction:column} .pv-act{align-self:stretch} }
+/* Fenêtre « Modifier la pièce » */
+.pedit .pe-code{margin:-4px 0 12px;color:var(--muted);font-size:.9rem}
+.pedit .pe-k{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.pedit .pe-kin input{width:100%;min-height:46px}
+.pedit [data-kmsg]:empty{display:none}
+.pv-id{flex:1;min-width:0}
+.pv-id > div{min-width:0}
+.pv-top .pd-title{overflow-wrap:anywhere}
+.pv-k{align-items:center}
+.pv-k > :first-child{display:inline-flex !important;width:auto !important;flex:none;margin:0 !important}
+.pv-k > span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbar{gap:6px}
+.pv-top{flex-direction:column;align-items:stretch;gap:10px}
+.pv-act{align-self:flex-start}
+.pv-k{cursor:default}
+/* Planning : le menu « Afficher » sans cadre autour */
+.fbar.pvue{border-bottom:0;padding:0 0 12px}
+@media (max-width:1499px){ .bt-badge .bb-t{display:none} }

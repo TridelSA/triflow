@@ -1096,3 +1096,17 @@ if (CLOUD.cfg().url) {
     g = null;
   });
 })();
+/* Menus de filtre (fmenu) : un seul ouvert à la fois ; se ferment après un choix ou en cliquant ailleurs */
+document.addEventListener(
+  'click',
+  e => {
+    const inMenu = e.target.closest('details.fm');
+    for (const d of document.querySelectorAll('details.fm[open]')) if (d !== inMenu) d.open = false;
+    if (inMenu && e.target.closest('.fm-pop [data-act]')) setTimeout(() => (inMenu.open = false), 0);
+  },
+  true
+);
+document.addEventListener('change', e => {
+  const m = e.target.closest?.('details.fm');
+  if (m && e.target.matches('select')) m.open = false;
+});

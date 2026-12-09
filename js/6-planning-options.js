@@ -127,8 +127,14 @@ function planVueChips() {
     gs = myGroups(),
     hide = planHide(),
     grps = db.listes.groupes.filter(g => !hide.g.has(g) && db.personnes.some(p => p.groupe === g && p.actif !== false && live(p)));
-  const chip = (v, l) => `<button class="ychip" data-act="pvue" data-v="${esc(v)}" aria-pressed="${k === v}">${l}</button>`;
-  return `<div class="fchips pvue" role="group" aria-label="Qui afficher">${chip('all', 'Tout le monde')}${hasTeam() ? chip('team', 'Mon équipe') : ''}<span class="ysep" aria-hidden="true"></span>${grps.map(g => chip('g:' + g, `${mdot(metOf(g))}${esc(g)}`)).join('')}</div>`;
+  /* Menu « Afficher : … » (au lieu d'une rangée de pastilles) */
+  const items = [
+    {act: 'pvue', data: {v: 'all'}, l: 'Tout le monde', on: k === 'all', base: true},
+    ...(hasTeam() ? [{act: 'pvue', data: {v: 'team'}, l: 'Mon équipe', on: k === 'team'}] : []),
+    ...grps.map(g => ({act: 'pvue', data: {v: 'g:' + g}, l: `${mdot(metOf(g))}${esc(g)}`, on: k === 'g:' + g}))
+  ];
+  const cur = items.find(x => x.on);
+  return `<div class="fbar pvue">${fmenu('Afficher', cur ? cur.l : 'Tout le monde', items)}</div>`;
 }
 function planHide() {
   const h = db.reglages.planHide;
