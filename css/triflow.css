@@ -2351,3 +2351,11 @@ dialog.dlg{border:1px solid var(--line)}
 /* Fenêtre « Modifier la pièce » : code article et code AIC côte à côte */
 .pedit .pe-ids{align-items:end;margin:-4px 0 12px}
 .pedit .pe-ids .pe-code{margin:0 0 10px}
+/* Pièces par code AIC */
+.aic-q{width:100%;box-sizing:border-box;min-height:46px;margin-bottom:10px}
+.aic-l{display:flex;flex-direction:column;gap:6px;max-height:min(58vh,480px);overflow:auto}
+.aic-l .code{min-width:84px}
+.aic-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px}
+.aic-b{all:unset;cursor:pointer;font-weight:700;color:var(--accent);border-bottom:1px dashed var(--accent-line)}
+.aic-b:hover{border-bottom-style:solid}
+#list > .fbar{border-bottom:1px solid var(--line)}

@@ -189,6 +189,9 @@ function fmenu(label, value, items, extra = '', cls = '') {
     )
     .join('')}${extra}</div></details>`;
 }
+/* Bouton de filtre qui ouvre une fenêtre (même allure qu'un menu), avec × pour enlever le filtre */
+const fbtn = (label, value, act, clearAct = '') =>
+  `<span class="fm fm-btn ${clearAct ? 'set' : ''}"><button type="button" class="fm-b" data-act="${act}"><span class="fm-l">${label}</span><b class="fm-v">${value}</b>${icon('chev')}</button>${clearAct ? `<button type="button" class="fm-x" data-act="${clearAct}" aria-label="Retirer le filtre">×</button>` : ''}</span>`;
 /* Bouton outil : icône seule, son nom en bulle (même format qu'une entrée de menu : [action, nom, icône, données]) */
 const toolBtn = (it, cls = '') =>
   it

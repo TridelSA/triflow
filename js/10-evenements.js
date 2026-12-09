@@ -207,6 +207,19 @@ const ACT = {
     S.plimit += 300;
     fillList();
   },
+  paic: () => aicDialog(),
+  'paic-set'(d) {
+    S.paic = d.v;
+    S.paicL = d.label;
+    S.q.pieces = '';
+    go('pieces');
+  },
+  'paic-clear'() {
+    S.paic = '';
+    S.sel.pieces = null;
+    fillList();
+    fillDetail();
+  },
   ploc() {
     locDialog(S.ploc || '');
   },

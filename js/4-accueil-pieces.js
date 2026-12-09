@@ -245,6 +245,77 @@ function pieceText(p) {
   PTXT.set(p, {k: key, t});
   return t;
 }
+/* Codes AIC : une pièce peut en avoir plusieurs (« 21 HL C1, 10 PU 1 ») ; comparés sans espaces ni casse */
+const aicNorm = c =>
+  String(c || '')
+    .toUpperCase()
+    .replace(/\s+/g, '');
+const aicList = p =>
+  String(p.aic || '')
+    .split(/\s*,\s*/)
+    .filter(Boolean);
+/* Index des codes AIC : code → pièces qui le portent, et l'équipement KKS du même code s'il existe */
+let AICIDX = null;
+function aicIndex() {
+  const key = REV + '|' + (CLOUD.ver || 0);
+  if (AICIDX && AICIDX.k === key && AICIDX.db === db) return AICIDX;
+  const m = new Map();
+  for (const p of db.pieces) {
+    if (!live(p)) continue;
+    for (const c of aicList(p)) {
+      const n = aicNorm(c);
+      if (!m.has(n)) m.set(n, {label: c, ids: [], kks: null});
+      m.get(n).ids.push(p.id);
+    }
+  }
+  for (const k of db.kks) if (live(k) && k.aic && m.has(aicNorm(k.aic))) m.get(aicNorm(k.aic)).kks = k;
+  return (AICIDX = {k: key, db, m});
+}
+/* Choisir un code AIC : tous les codes, avec le nombre de pièces et l'équipement correspondant ; recherche en haut */
+function aicDialog() {
+  const all = [...aicIndex().m].map(([n, x]) => ({n, ...x})).sort((a, b) => b.ids.length - a.ids.length || coll.compare(a.label, b.label));
+  dialog({
+    title: 'Pièces par code AIC',
+    saveLabel: 'Fermer',
+    info: true,
+    body: `<input class="aic-q" type="search" placeholder="Chercher un code AIC ou un équipement…" aria-label="Chercher un code AIC" autocomplete="off"><div class="aic-l" data-aicl></div>`,
+    onOpen(f, d) {
+      const q = $('.aic-q', d),
+        draw = () => {
+          const w = qWords(q.value),
+            hits = all
+              .filter(
+                x =>
+                  !w.length ||
+                  w.every(t => norm(x.label + ' ' + x.n + ' ' + (x.kks ? x.kks.code + ' ' + x.kks.designation : '')).includes(t))
+              )
+              .slice(0, 200);
+          $('[data-aicl]', d).innerHTML = hits.length
+            ? hits
+                .map(
+                  x =>
+                    `<button type="button" class="sysp-k" data-aicpick="${esc(x.n)}" data-label="${esc(x.label)}"><b class="code">${esc(x.label)}</b><span class="t">${x.kks ? `${esc(x.kks.designation || x.kks.code)} <span class="muted mono">${esc(x.kks.code)}</span>` : '<span class="muted">—</span>'}</span><span class="cnt">${nbs(x.ids.length, 'pièce', 'pièces')}</span>${icon('chev')}</button>`
+                )
+                .join('')
+            : `<p class="muted">${all.length ? 'Aucun code ne correspond.' : 'Aucune pièce n’a encore de code AIC.'}</p>`;
+        };
+      q.addEventListener('input', draw);
+      d.addEventListener('click', e => {
+        const b = e.target.closest('[data-aicpick]');
+        if (!b) return;
+        S.paic = b.dataset.aicpick;
+        S.paicL = b.dataset.label;
+        S.sel.pieces = null;
+        d.close();
+        fillList();
+        fillDetail();
+      });
+      draw();
+      setTimeout(() => q.focus(), 30);
+    },
+    onSave() {}
+  });
+}
 function filteredPieces() {
   const q = norm(S.q.pieces).trim();
   /* plusieurs mots : chacun doit se trouver quelque part (« bekomat 13 » trouve « Kit Bekomat 13-13 ») */
@@ -256,6 +327,7 @@ function filteredPieces() {
       const t = pieceText(p);
       return words.every(w => t.includes(w));
     });
+  if (S.paic) rows = rows.filter(p => aicList(p).some(c => aicNorm(c) === S.paic));
   if (S.ploc) {
     const P = S.ploc;
     rows = rows.filter(p =>
@@ -294,7 +366,7 @@ VIEWS.pieces = {
 
     const chips = S.arch.pieces
       ? ''
-      : `<div class="fchips" role="group" aria-label="Filtrer">${S.ploc ? `<span class="ychip loc-on">${icon('shelf')}<button class="loc-l" data-act="ploc">${esc(S.ploc)}</button><button class="loc-x" data-act="ploc-clear" aria-label="Retirer le filtre d’emplacement">×</button></span>` : `<button class="ychip" data-act="ploc">${icon('shelf')}Par emplacement</button>`}</div>`;
+      : `<div class="fbar">${fbtn('Emplacement', S.ploc ? esc(S.ploc) : 'Tous', 'ploc', S.ploc ? 'ploc-clear' : '')}${fbtn('Code AIC', S.paic ? esc(S.paicL || S.paic) : 'Tous', 'paic', S.paic ? 'paic-clear' : '')}</div>`;
     if (!rows.length)
       return (
         chips +
@@ -401,7 +473,17 @@ VIEWS.pieces = {
           )
           .join('')}
         ${p.fournisseur && p.fournisseur !== p.fabricant ? `<dt>Fournisseur</dt><dd>${esc(p.fournisseur)}</dd>` : ''}
-        ${p.aic ? `<dt>Code AIC</dt><dd class="mono">${esc(p.aic)}</dd>` : ''}
+        ${
+          p.aic
+            ? `<dt>Code AIC</dt><dd>${aicList(p)
+                .map(c => {
+                  const x = aicIndex().m.get(aicNorm(c)),
+                    n = x ? x.ids.length - 1 : 0;
+                  return `<span class="aic-row"><button class="aic-b mono" data-act="paic-set" data-v="${esc(aicNorm(c))}" data-label="${esc(c)}" title="Toutes les pièces de ce code AIC">${esc(c)}</button>${n ? `<span class="muted">· ${nbs(n, 'autre pièce', 'autres pièces')}</span>` : ''}${x?.kks ? ` <span class="muted">· équipement</span> ${kksTag(x.kks)}` : ''}</span>`;
+                })
+                .join('')}</dd>`
+            : ''
+        }
         <dt>Unité</dt><dd>${esc(p.unite || '—')}</dd>
         ${(p.fours || []).filter(n => n !== p.fournisseur && n !== p.fabricant).length ? `<dt>Aussi cités</dt><dd>${esc(p.fours.filter(n => n !== p.fournisseur && n !== p.fabricant).join(', '))}</dd>` : ''}
         ${noteRows.map(([k, v]) => (k ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : `<dd class="full">${esc(v)}</dd>`)).join('')}</dl></section>`
