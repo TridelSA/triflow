@@ -695,6 +695,15 @@ const ACT = {
   }
 };
 const FORMS = {
+  /* Accueil : chercher une pièce → page Pièces avec la recherche déjà faite */
+  'acc-find'(f) {
+    S.q.pieces = val(f, 'q');
+    S.sel.pieces = null;
+    S.back = [];
+    go('pieces');
+    const i = document.querySelector('.page-head input[type=search]');
+    if (i) i.value = S.q.pieces;
+  },
   'link-kks'(f) {
     const p = getPiece(f.dataset.piece),
       raw = val(f, 'kks');

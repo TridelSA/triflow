@@ -44,13 +44,48 @@ VIEWS.accueil = {
           : '<p class="bt-empty">Rien d’urgent. Bravo !</p>'
       }
       <div class="bt-foot"><button class="btn small" data-act="new-tache">${icon('plus')}Nouveau travail</button><button class="btn small" data-act="new-int">${icon('report')}Nouveau rapport</button></div></section>`;
-    /* Pièces */
-    const live_p = db.pieces.filter(live);
-    const lm = db.mouvements.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0],
-      lp = lm && getPiece(lm.pieceId);
-    const pieces = `<section class="btile bt-p">${head('pieces', 'box', 'Pièces', 'p')}
-      <div class="bt-n"><b>${num(live_p.length)}</b><span>${plural(live_p.length, 'pièce', 'pièces')}</span></div>
-      ${lp ? `<p class="bt-txt">Dernier mouvement : <strong>${esc(lp.designation)}</strong> (${lm.qte > 0 ? '+' : ''}${num(lm.qte)}), ${fmtDT(lm.date)}</p>` : ''}
+    /* Pièces : chercher tout de suite, les derniers mouvements, les pièces les plus sorties ce mois-ci */
+    const live_p = db.pieces.filter(live),
+      mvs = db.mouvements.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+      since = isoAdd(todayISO(), -30),
+      outBy = new Map();
+    for (const m of mvs) {
+      if ((m.date || '') < since) break;
+      if (m.qte < 0 && !/^Déplacé|^Fusion/.test(m.motif || '')) outBy.set(m.pieceId, (outBy.get(m.pieceId) || 0) - m.qte);
+    }
+    const top = [...outBy]
+        .sort((a, b) => b[1] - a[1])
+        .map(([id, q]) => [getPiece(id), q])
+        .filter(([p]) => p && live(p))
+        .slice(0, 3),
+      last = mvs
+        .filter(m => !/^Fusion/.test(m.motif || ''))
+        .slice(0, 4)
+        .map(m => [m, getPiece(m.pieceId)])
+        .filter(([, p]) => p);
+    const when = d => (d.slice(0, 10) === todayISO() ? 'auj. ' + d.slice(11, 16) : fmtD(d.slice(0, 10)));
+    const pieces = `<section class="btile bt-p"><div class="bt-h"><span class="bt-i p">${icon('box')}</span><h2>Pièces</h2><span class="bt-badge" title="${plural(live_p.length, 'pièce au catalogue', 'pièces au catalogue')}">${num(live_p.length)}</span><button class="bt-go" data-act="nav" data-view="pieces">Ouvrir ›</button></div>
+      <form class="bt-find" data-form="acc-find" role="search"><span>${icon('search')}</span><input name="q" type="search" placeholder="Chercher une pièce…" aria-label="Chercher une pièce" autocomplete="off"></form>
+      <div class="bp-sec"><h3>Derniers mouvements</h3>${
+        last.length
+          ? `<ul class="bp-list">${last
+              .map(
+                ([m, p]) =>
+                  `<li><button data-act="goto" data-view="pieces" data-id="${p.id}"><span class="bp-q ${m.qte < 0 ? 'out' : 'in'}">${m.qte < 0 ? '−' : '+'}${num(Math.abs(m.qte))}</span><span class="bp-t">${esc(p.designation)}</span><span class="bp-d">${esc(when(m.date || ''))}</span></button></li>`
+              )
+              .join('')}</ul>`
+          : '<p class="bt-empty">Aucun mouvement pour l’instant.</p>'
+      }</div>
+      ${
+        top.length
+          ? `<div class="bp-sec"><h3>Les plus sorties ce mois-ci</h3><ul class="bp-list">${top
+              .map(
+                ([p, q]) =>
+                  `<li><button data-act="goto" data-view="pieces" data-id="${p.id}"><span class="bp-t">${esc(p.designation)}</span><span class="bp-d"><b>${num(q)}</b> ${esc(p.unite || '')}</span></button></li>`
+              )
+              .join('')}</ul></div>`
+          : ''
+      }
       <div class="bt-foot"><button class="btn small" data-act="quick-move" data-type="sortie">${icon('move')}Mouvement</button></div></section>`;
     /* Planning */
     const presOk = P && !P.loading && P.byNom.size,

@@ -2328,3 +2328,19 @@ dialog.dlg{border:1px solid var(--line)}
 /* Planning : le menu « Afficher » sans cadre autour */
 .fbar.pvue{border-bottom:0;padding:0 0 12px}
 @media (max-width:1499px){ .bt-badge .bb-t{display:none} }
+/* Accueil : carte Pièces — recherche, derniers mouvements, pièces les plus sorties */
+.bt-find{position:relative;margin:0}
+.bt-find > span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);display:flex}
+.bt-find .ico{width:17px;height:17px}
+.bt-find input{width:100%;box-sizing:border-box;min-height:44px;padding-left:38px !important;border-radius:var(--r-pill) !important}
+.bp-sec h3{margin:4px 0 6px;font-size:.8rem;font-weight:650;color:var(--muted)}
+.bp-list{list-style:none;margin:0;padding:0}
+.bp-list li + li{border-top:1px solid var(--line)}
+.bp-list button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:6px 4px;border-radius:8px}
+.bp-list button:hover{background:var(--sunk)}
+.bp-q{flex:none;min-width:42px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.bp-q.out{color:var(--bad)}.bp-q.in{color:var(--ok)}
+.bp-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bp-d{flex:none;color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
+.bp-d b{color:var(--ink)}
+@media (min-width:1024px){ #main > .bento > .bt-p{display:flex;flex-direction:column} #main > .bento > .bt-p .bt-foot{margin-top:auto} }

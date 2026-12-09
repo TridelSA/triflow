@@ -345,6 +345,12 @@ async def main():
         # Plus de stock minimum ni de « À commander »
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('pieces','p1')"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("!/commander|minimum|Sous le min/i.test(['.page-head', '#list', '.pd-stock', '.pd-dl, dl'].map(q => document.querySelector(q)?.textContent || '').join(' ')) && !document.querySelector('[data-act=to-order]') && (go('accueil'), !/commander/i.test(document.querySelector('#main').textContent + document.querySelector('#hband').textContent))"), 'plus de stock minimum ni de « À commander » (pièces, accueil, bandeau)')
+        # Accueil : carte Pièces (recherche, derniers mouvements, plus sorties)
+        await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('accueil')"); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("document.querySelectorAll('.bt-p .bp-list li').length >= 1 && /Derniers mouvements/.test(document.querySelector('.bt-p').textContent)"), 'accueil : carte Pièces avec les derniers mouvements')
+        await pg.fill('.bt-p .bt-find input', 'contacteur'); await pg.press('.bt-p .bt-find input', 'Enter'); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("S.view === 'pieces' && S.q.pieces === 'contacteur' && filteredPieces().some(p => p.id === 'p1')"), 'accueil : chercher une pièce mène à la page Pièces filtrée')
+        await pg.evaluate("S.q.pieces = ''")
         # Fiche d'une pièce : « Modifier » bien visible ; la fenêtre réunit nom, unité, équipements, fabricants
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('pieces','p1')"); await pg.wait_for_timeout(300)
         await pg.click('#detail .pv-act [data-act=edit-piece]'); await pg.wait_for_timeout(300)
