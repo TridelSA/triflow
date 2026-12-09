@@ -331,6 +331,17 @@ async def main():
         await pg.evaluate("METEO = {...METEO, sunset: '17:00', now: 0, code: 0, isDay: 1}; sideTint(); meteoHero()")
         # Stock minimum et catégorie effacés de la base (migration), et des anciennes lignes d'historique
         ok(await pg.evaluate("(() => { const d = {meta: {}, listes: {categories: ['X'], unites: [], groupes: [], fournisseurs: [], types: [], pannes: []}, reglages: {}, pieces: [{id: 'm1', ref: '1', designation: 'x', stockMin: 4, categorie: 'Méca', stock: [], kks: []}], salles: [], lieux: [], kks: [], taches: [], interventions: [], mouvements: [], histo: [], personnes: [], plan: []}; try { migrate(d); } catch (e) {} return !('stockMin' in d.pieces[0]) && !('categorie' in d.pieces[0]) && !d.listes.categories && jNoMin('a modifié la pièce 1 : stock minimum : 3 → 2 · notes : x') === 'a modifié la pièce 1 : notes : x' && jNoMin('a modifié la pièce 1 : stock minimum : 3 → 2') === ''; })()"), 'stock minimum et catégorie effacés de la base et de l’historique')
+        # Travaux par installation (arborescence KKS) et recherche fluide dans les rapports
+        await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); S.wsys = ''; S.q.taches = ''; S.tf = ''; go('taches')"); await pg.wait_for_timeout(300)
+        sysk = await pg.evaluate("sysEff(getKks('k1').code)")
+        await pg.click('[data-act=wsys]'); await pg.wait_for_timeout(200)
+        for lv in (1, 2): await pg.click(f'dialog[open] [data-into="{sysk[:lv]}"]'); await pg.wait_for_timeout(100)
+        await capture('dialogue-par-installation')
+        await pg.click(f'dialog[open] [data-pick="{sysk}"]'); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("S.wsys && filteredTaches().length > 0 && filteredTaches().every(t => t.kksId === 'k1') && !!document.querySelector('.loc-on [data-act=wsys]')"), 'travaux filtrés par installation (arborescence KKS)')
+        await pg.click('[data-act=wsys-clear]'); await pg.wait_for_timeout(200)
+        ok(await pg.evaluate("(S.statut = 'terminee', S.q.interventions = 'joint remplacement', filteredInts().some(i => i.id === 'i1')) && (S.q.interventions = '', true)"), 'recherche de rapports : plusieurs mots, dans n’importe quel ordre')
+        ok(await pg.evaluate("!document.querySelector('[data-act=new-int][title*=\"sans\"]') && !/sans rapport|à zéro|Préparer/i.test(document.body.innerText)"), 'plus de « sans rapport », de « à zéro » ni de « Préparer et imprimer »')
         # Plus de stock minimum ni de « À commander »
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('pieces','p1')"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("!/commander|minimum|Sous le min/i.test(['.page-head', '#list', '.pd-stock', '.pd-dl, dl'].map(q => document.querySelector(q)?.textContent || '').join(' ')) && !document.querySelector('[data-act=to-order]') && (go('accueil'), !/commander/i.test(document.querySelector('#main').textContent + document.querySelector('#hband').textContent))"), 'plus de stock minimum ni de « À commander » (pièces, accueil, bandeau)')

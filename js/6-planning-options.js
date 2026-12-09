@@ -94,11 +94,6 @@ const isoAdd = (iso, n) => {
 /* Semaine « en cours » : le week-end, c'est déjà la semaine suivante qu'on prépare */
 /* Le planning s'ouvre sur la semaine suivante (c'est celle qu'on prépare) */
 const planWeek = () => isoAdd(mondayOf(todayISO()), 7);
-const thisWeek = () => {
-  const t = todayISO(),
-    m = mondayOf(t);
-  return (new Date(t + 'T12:00:00').getDay() + 6) % 7 >= 5 ? isoAdd(m, 7) : m;
-};
 const mondayOf = iso => {
   const d = new Date(iso + 'T12:00:00'),
     w = (d.getDay() + 6) % 7;
@@ -214,7 +209,6 @@ function planHideDialog() {
     }
   });
 }
-const CONGE = new Set(['VA', 'VJ', 'HOR', 'HSR', 'PI']);
 const DISPO = new Set(['R', 'PIQ', 'EN', 'PI', 'CA']);
 function enConge(p, mon) {
   const days = Array.from({length: 5}, (_, i) => isoAdd(mon, i)),
@@ -480,21 +474,6 @@ VIEWS.planning = {
   list: () => '',
   detail: () => ''
 };
-function planLegend() {
-  const seen = new Map();
-  for (const [c, [t, k]] of Object.entries(PCODE)) {
-    const key = k + '|' + t;
-    if (!seen.has(key)) seen.set(key, {k, t, c: []});
-    seen.get(key).c.push(c);
-  }
-  const g = (k, title) => {
-    const l = [...seen.values()].filter(x => x.k === k);
-    return l.length
-      ? `<b>${title}</b>${l.map(x => `<span>${x.c.map(c => `<span class="pcode k-${k}">${c}</span>`).join('')}${esc(x.t)}</span>`).join('')}`
-      : '';
-  };
-  return `<details class="plegend"><summary>${icon('list')}Que veulent dire les codes ?</summary><div class="lg">${g('on', 'Présent')}${g('rot', 'Rotation')}${g('piq', 'Piquet')}${g('off', 'Congé')}${g('abs', 'Absent')}</div></details>`;
-}
 /* Les quatre métiers qui reviennent le plus : même nom et même couleur dans « À planifier » et dans la grille */
 const METIERS = [
   ['elec', 'Électricien', /^elec/],
@@ -1102,7 +1081,6 @@ document.addEventListener('click', e => {
   locPop(false);
   if (b.dataset.leaf) {
     S.ploc = k;
-    S.zeroOnly = false;
     S.plimit = 200;
     S.sel.pieces = null;
     go('pieces');
@@ -1148,7 +1126,6 @@ function locDialog(start) {
         q.value = '';
         if (b.dataset.leaf) {
           S.ploc = cur;
-          S.zeroOnly = false;
           S.plimit = 200;
           S.sel.pieces = null;
           d.close();
@@ -1164,7 +1141,6 @@ function locDialog(start) {
     onSave() {
       if (!cur) return false;
       S.ploc = cur;
-      S.zeroOnly = false;
       S.plimit = 200;
       S.sel.pieces = null;
       go('pieces');
@@ -1684,51 +1660,6 @@ function linkFournisseurs() {
     if (list.length || p.fours) p.fours = list;
   }
   return np;
-}
-function importFourDialog() {
-  dialog({
-    title: 'Importer les fournisseurs depuis CareOffice',
-    saveLabel: 'Importer',
-    wide: true,
-    body: `<p>Choisissez le fichier <span class="mono">fournisseurs-careoffice.json</span>. Les noms sont ajoutés à la liste (sans doublon), puis chaque pièce est reliée aux fournisseurs cités dans sa désignation ou ses notes.</p><label>Fichier<input type="file" name="file" accept=".json,application/json"></label><p class="hint" data-prev></p>`,
-    onOpen(f, d) {
-      f.elements.file.addEventListener('change', async () => {
-        try {
-          const j = JSON.parse(await f.elements.file.files[0].text());
-          d._data = j;
-          $('[data-prev]', d).textContent = `${nbs((j.fournisseurs || []).length, 'fournisseur', 'fournisseurs')}.`;
-        } catch (e) {
-          d._data = null;
-          $('[data-prev]', d).textContent = 'Fichier illisible.';
-        }
-      });
-    },
-    onSave(f, d) {
-      const j = d._data;
-      if (!j || !Array.isArray(j.fournisseurs)) throw new Error('Choisissez le fichier fournisseurs-careoffice.json.');
-      let add = 0,
-        np = 0;
-      const core = x =>
-        norm(x)
-          .replace(/\b(ag|sa|gmbh|s\.?r\.?l\.?|sarl|sàrl|ltd|inc|co|kg|sas|bv|spa|ab|oy)\b\.?/g, '')
-          .replace(/[^a-z0-9&+]/g, '');
-      tx(() => {
-        const have = new Set(db.listes.fournisseurs.map(core));
-        for (const n of j.fournisseurs) {
-          const t = String(n || '').trim();
-          if (t && !have.has(core(t))) {
-            db.listes.fournisseurs.push(t);
-            have.add(core(t));
-            add++;
-          }
-        }
-        db.listes.fournisseurs.sort(coll.compare);
-        np = linkFournisseurs();
-      });
-      render();
-      toast(`${nbs(add, 'fournisseur ajouté', 'fournisseurs ajoutés')} · ${nbs(np, 'pièce reliée', 'pièces reliées')}`);
-    }
-  });
 }
 function fourDialog(name) {
   const isNew = name == null;

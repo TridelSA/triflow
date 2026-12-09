@@ -2,8 +2,8 @@
 /* TriFlow — Pages : travaux (tâches et rapports), installation (KKS). (Fichiers chargés dans l'ordre par index.html.) */
 /* ---------- Travaux : une seule page en trois étapes ----------
    À faire = les tâches (une seule fois ou qui reviennent) ; En cours = rapports pas terminés ;
-   Fait = rapports terminés + travaux cochés sans rapport (t.faits : [{date, who:[ids]}]).
-   t.rapport : '' = demander à chaque fois, 'oui' = toujours un rapport, 'non' = jamais. */
+   Fait = rapports terminés (+ anciens travaux cochés avant décembre 2026 : t.faits).
+   Chaque travail fait = un rapport : « C'est fait » ouvre toujours le rapport. */
 const wTab = () => (S.view === 'taches' ? 'afaire' : S.statut === 'actives' ? 'encours' : 'fait');
 function wtabs() {
   if (S.arch[S.view]) return '';
@@ -18,40 +18,16 @@ function travauxShell() {
   const t = S.view === 'taches';
   return `<header class="page-head"><h1>Travaux</h1><div class="tools">${searchBox(t ? 'taches' : 'interventions', t ? 'Rechercher un travail…' : 'Rechercher un rapport…')}
     ${t ? `<button class="btn primary" data-act="new-tache">${icon('plus')}Nouveau travail</button>` : `<button class="btn primary" data-act="new-int">${icon('plus')}Nouveau rapport</button>`}
-    <span class="head-tools">${(t ? [['signal', 'Signaler un problème', 'bell', {}], ['new-int', 'Nouveau rapport sans travail prévu', 'report', {}], ['print-taches', 'Imprimer la liste', 'printer', {}], ['xl-taches', 'Exporter en Excel', 'excel', {}], archItem('taches')] : [['xl-ints', 'Exporter en Excel', 'excel', {}], archItem('interventions')]).map(x => toolBtn(x)).join('')}</span></div></header>
+    <span class="head-tools">${(t ? [['signal', 'Signaler un problème', 'bell', {}], ['print-taches', 'Imprimer la liste', 'printer', {}], ['xl-taches', 'Exporter en Excel', 'excel', {}], archItem('taches')] : [['xl-ints', 'Exporter en Excel', 'excel', {}], archItem('interventions')]).map(x => toolBtn(x)).join('')}</span></div></header>
     <div class="split"><section class="pane" id="list"></section><section class="pane detail" id="detail"></section></div>`;
 }
 const doneOn = (t, d) => db.interventions.some(i => i.tacheId === t.id && i.date === d) || (t.faits || []).some(f => f.date === d);
-const nextAfter = (t, d) => {
-  if (isPetit(t)) return '';
-  let n = t.prochaine;
-  do {
-    n = addFreq(n, t.freq.n, t.freq.unite);
-  } while (n <= d);
-  return n;
-};
 /* « C'est fait » : chaque travail fait = un rapport (tout le monde peut le remplir et le terminer) */
 function doTache(t, opts = {}) {
   if (!t) return;
   const run = openRun(t);
   if (run) return interventionDialog(run);
   return interventionDialog(null, null, t, opts);
-}
-function finishTask(t, opts = {}, setRap = null) {
-  const date = opts.date || todayISO(),
-    me = meId(),
-    who = [...new Set([...(opts.who || []), ...(me ? [me] : [])])].filter(id => getPers(id));
-  tx(() => {
-    if (setRap) t.rapport = setRap;
-    t.faits = [...(t.faits || []), {date, who}];
-    advanceTask(t, date);
-  });
-  const rows = $$(`[data-act="do-tache"][data-id="${t.id}"]`).map(b => b.closest('li, tr') || b.parentElement);
-  rows.forEach(r => r.classList.add('done-out'));
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (rows.length && !reduce) setTimeout(render, 320);
-  else render();
-  toast(isPetit(t) ? `Fait : ${t.titre}` : `Fait · prochaine fois le ${fmtD(t.prochaine)}`, '', true);
 }
 function doneHTML(t) {
   const reps = db.interventions.filter(i => i.tacheId === t.id && live(i)),
@@ -70,7 +46,7 @@ function doneHTML(t) {
     })),
     ...fs.map(f => ({
       d: f.date,
-      h: `<tr><td class="ref">${fmtD(f.date)}</td><td>Fait, sans rapport${names(f.who) ? `<span class="sub">${esc(names(f.who))}</span>` : ''}</td><td></td></tr>`
+      h: `<tr><td class="ref">${fmtD(f.date)}</td><td>Fait${names(f.who) ? `<span class="sub">${esc(names(f.who))}</span>` : ''}</td><td></td></tr>`
     }))
   ].sort((a, b) => b.d.localeCompare(a.d));
   return `<div class="tbl-wrap"><table class="tbl compact itbl"><tbody>${rows.map(r => r.h).join('')}</tbody></table></div>`;
@@ -89,14 +65,41 @@ const T_GRP = [
   ['plus', 'Plus tard', ''],
   ['vieux', 'En retard depuis plus d’un an', '']
 ];
+/* Texte de recherche d'une fiche, calculé une fois puis gardé tant que les données ne changent pas */
+const STXT = new WeakMap();
+function srchText(o, build) {
+  const key = REV + '|' + (CLOUD.ver || 0),
+    c = STXT.get(o);
+  if (c && c.k === key) return c.t;
+  const t = norm(build(o));
+  STXT.set(o, {k: key, t});
+  return t;
+}
+/* Tous les mots tapés doivent s'y trouver, dans n'importe quel ordre */
+const qWords = q =>
+  norm(q || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+const tachText = t =>
+  srchText(t, x => [x.titre, x.description, getKks(x.kksId)?.code, getKks(x.kksId)?.designation, assignLabel(x.assign)].join(' '));
+const intText = i =>
+  srchText(i, x => [x.num, x.titre, x.constat, x.travaux, kInfo(x)?.code, kInfo(x)?.designation, ...intPers(x).map(snapLabel)].join(' '));
+/* Filtre « Par installation » : système KKS choisi dans l'arborescence (A › AG › AGA) */
+const wsysOk = kid => {
+  if (!S.wsys) return true;
+  const k = getKks(kid);
+  return !!k && sysEff(k.code).startsWith(S.wsys);
+};
 function baseTaches() {
-  let rows = db.taches.filter(t => (S.arch.taches ? t.arch : !t.arch)).filter(t => S.arch.taches || forWho(t, S.pour));
-  const q = norm(S.q.taches || '');
-  if (q)
-    rows = rows.filter(t =>
-      norm([t.titre, t.description, getKks(t.kksId)?.code, getKks(t.kksId)?.designation, assignLabel(t.assign)].join(' ')).includes(q)
-    );
-  return rows;
+  const w = qWords(S.q.taches);
+  return db.taches.filter(
+    t =>
+      (S.arch.taches ? t.arch : !t.arch) &&
+      (S.arch.taches || forWho(t, S.pour)) &&
+      wsysOk(t.kksId) &&
+      (!w.length || w.every(x => tachText(t).includes(x)))
+  );
 }
 function filteredTaches() {
   const rows = baseTaches().filter(t => S.arch.taches || (S.tf ? tKey(t) === S.tf : t.actif !== false));
@@ -106,6 +109,74 @@ function filteredTaches() {
       (a.prochaine && b.prochaine ? a.prochaine.localeCompare(b.prochaine) : 0) ||
       petitSort(a, b)
   );
+}
+/* Pastille « Par installation » (ou le système choisi, avec × pour l'enlever) */
+const wsysChip = () =>
+  S.wsys
+    ? `<span class="ychip loc-on">${icon('plant')}<button class="loc-l" data-act="wsys" title="${esc(sysName(S.wsys))}">${esc(S.wsys)}<span class="ws-n"> · ${esc(sysName(S.wsys))}</span></button><button class="loc-x" data-act="wsys-clear" aria-label="Retirer le filtre d’installation">×</button></span>`
+    : `<button class="ychip" data-act="wsys">${icon('plant')}Par installation</button>`;
+/* Choisir une partie de l'installation : on descend dans l'arborescence KKS (comme Options › Installation),
+   avec le nombre de travaux (ou de rapports) dans chaque branche */
+function sysPickDialog() {
+  const ids =
+    S.view === 'taches'
+      ? db.taches.filter(t => live(t) && t.actif !== false).map(t => t.kksId)
+      : db.interventions.filter(live).map(i => i.kksId);
+  const cnt = new Map();
+  for (const id of ids) {
+    const k = id && getKks(id),
+      c = k ? sysEff(k.code) : '';
+    if (!c) continue;
+    for (const p of new Set([c[0], c.slice(0, 2), c])) cnt.set(p, (cnt.get(p) || 0) + 1);
+  }
+  const what = S.view === 'taches' ? ['travail', 'travaux'] : ['rapport', 'rapports'];
+  let cur = S.wsys || '';
+  const d = dialog({
+    title: 'Par installation',
+    saveLabel: 'Fermer',
+    info: true,
+    body: '<div class="sysp" data-sysp></div>',
+    onOpen(f, dd) {
+      const draw = () => {
+        const kids = [...cnt.keys()].filter(c => c.length === cur.length + 1 && c.startsWith(cur)).sort();
+        $('[data-sysp]', dd).innerHTML = `<nav class="crumbs"><button type="button" class="link" data-into="">Toute l’usine</button>${[
+          ...cur
+        ]
+          .map((_, i) => cur.slice(0, i + 1))
+          .map(c => ` <span class="muted">›</span> <button type="button" class="link" data-into="${c}">${c}</button>`)
+          .join('')}</nav>
+          ${cur ? `<button type="button" class="btn primary sysp-all" data-pick="${cur}">${icon('check')}Voir ${nbs(cnt.get(cur) || 0, what[0], what[1])} de ${esc(cur)}</button>` : ''}
+          <div class="sysp-l">${
+            kids.length
+              ? kids
+                  .map(
+                    c =>
+                      `<button type="button" class="sysp-k" ${c.length < 3 ? `data-into="${c}"` : `data-pick="${c}"`}><b class="code">${c}</b><span class="t">${esc(sysName(c)) || '<span class="muted">Sans nom</span>'}</span><span class="cnt">${cnt.get(c)}</span>${icon('chev')}</button>`
+                  )
+                  .join('')
+              : `<p class="muted">${cur ? 'Rien de plus détaillé.' : `Aucun ${what[0]} lié à un équipement.`}</p>`
+          }</div>`;
+      };
+      dd.addEventListener('click', e => {
+        const a = e.target.closest('[data-into]');
+        if (a) {
+          cur = a.dataset.into;
+          draw();
+          return;
+        }
+        const p = e.target.closest('[data-pick]');
+        if (p) {
+          S.wsys = p.dataset.pick;
+          dd.close();
+          fillList();
+          fillDetail();
+        }
+      });
+      draw();
+    },
+    onSave() {}
+  });
+  return d;
 }
 function pourSelect() {
   /* Pastilles « Moi / Mon équipe / Tous », le reste (autre équipe, autre personne) dans « Autre… » */
@@ -153,7 +224,7 @@ VIEWS.taches = {
         : `<button role="tab" class="ychip ${tone}" data-act="tf" data-f="${f}" aria-selected="${(S.tf || '') === f}">${t} <small>${n || 0}</small></button>`;
     const chips = S.arch.taches
       ? ''
-      : `<div class="fchips" role="tablist" aria-label="Quand">${pourSelect()}<span class="ysep" aria-hidden="true"></span>${chip('', 'Tout', base.length)}${T_GRP.map(
+      : `<div class="fchips" role="tablist" aria-label="Quand">${pourSelect()}${wsysChip()}<span class="ysep" aria-hidden="true"></span>${chip('', 'Tout', base.length)}${T_GRP.map(
           ([k, l, tone]) => chip(k, k === 'vieux' ? 'Anciens retards' : l, cnt[k], tone)
         ).join('')}</div>`;
     if (!rows.length)
@@ -447,25 +518,23 @@ function tachesSheetHTML() {
 }
 
 function filteredInts() {
-  const q = norm(S.q.interventions);
-  let rows = db.interventions
-    .filter(i => (S.arch.interventions ? i.arch : !i.arch))
-    .filter(i => S.arch.interventions || intFor(i, S.pour))
-    .filter(i => S.arch.interventions || (S.statut === 'actives' ? i.statut !== 'terminee' : i.statut === 'terminee'));
-  if (q)
-    rows = rows.filter(i =>
-      norm(
-        [i.num, i.titre, i.type, i.constat, i.travaux, kInfo(i)?.code, kInfo(i)?.designation, ...intPers(i).map(snapLabel)].join(' ')
-      ).includes(q)
-    );
+  const w = qWords(S.q.interventions);
+  const rows = db.interventions.filter(
+    i =>
+      (S.arch.interventions ? i.arch : !i.arch) &&
+      (S.arch.interventions || intFor(i, S.pour)) &&
+      (S.arch.interventions || (S.statut === 'actives' ? i.statut !== 'terminee' : i.statut === 'terminee')) &&
+      wsysOk(i.kksId) &&
+      (!w.length || w.every(x => intText(i).includes(x)))
+  );
   return rows.sort((a, b) => b.date.localeCompare(a.date) || b.num.localeCompare(a.num));
 }
-/* Travaux cochés sans rapport, pour l'onglet « Fait » */
+/* Anciens travaux cochés (avant décembre 2026), affichés dans l'onglet « Fait » */
 function faitsSans() {
   const q = norm(S.q.interventions || ''),
     out = [];
   for (const t of db.taches) {
-    if (!live(t) || !(t.faits || []).length || !forWho(t, S.pour)) continue;
+    if (!live(t) || !(t.faits || []).length || !forWho(t, S.pour) || !wsysOk(t.kksId)) continue;
     const k = getKks(t.kksId);
     for (const f of t.faits) {
       const who = (f.who || []).map(getPers).filter(Boolean);
@@ -483,7 +552,7 @@ VIEWS.interventions = {
     const all = [...filteredInts(), ...(S.arch.interventions || openOnly ? [] : faitsSans())].sort(
       (a, b) => b.date.localeCompare(a.date) || String(b.num).localeCompare(String(a.num))
     );
-    const pour = S.arch.interventions ? '' : pourSelect();
+    const pour = S.arch.interventions ? '' : pourSelect() + wsysChip();
     if (!all.length) {
       const bar = pour ? `<div class="ychips">${pour}</div>` : '';
       if (S.arch.interventions) return head + empty('Aucun rapport archivé', '');
@@ -561,7 +630,7 @@ VIEWS.interventions = {
       const d = i.date || '';
       if (i.virt)
         return `<button class="rrow ${S.sel.interventions === i.id ? 'sel' : ''}" data-act="select" data-id="${i.id}">${day(d)}
-        <span class="pm"><span class="pdes">${esc(i.t.titre)}</span>${i.k ? `<span class="requip"><span class="kks">${esc(i.k.code)}</span><span class="rq">${esc(i.k.designation || '')}</span></span>` : ''}<span class="ploc"><span class="norep">sans rapport</span>${
+        <span class="pm"><span class="pdes">${esc(i.t.titre)}</span>${i.k ? `<span class="requip"><span class="kks">${esc(i.k.code)}</span><span class="rq">${esc(i.k.designation || '')}</span></span>` : ''}<span class="ploc">${
           i.who.length
             ? `<span class="muted rwho">${esc(
                 i.who
@@ -830,7 +899,7 @@ VIEWS.kks = {
             ? `<div class="four-list">${ps
                 .map(p => {
                   const mp = mainPlace(p);
-                  return `<div class="kp"><button class="four-p" data-act="goto" data-view="pieces" data-id="${p.id}"><span class="pid">${esc(p.ref)}</span><span class="t">${esc(p.designation)}</span>${mp ? plate(mp, false) : ''}<span class="q ${isOut(p) ? 'zero' : ''}">${num(dispo(p))} <small>${esc(p.unite)}</small></span></button><button class="icon-btn" data-act="unlink-kks" data-piece="${p.id}" data-id="${k.id}" aria-label="Retirer ${esc(p.ref)}" title="Retirer le lien">×</button></div>`;
+                  return `<div class="kp"><button class="four-p" data-act="goto" data-view="pieces" data-id="${p.id}"><span class="pid">${esc(p.ref)}</span><span class="t">${esc(p.designation)}</span>${mp ? plate(mp, false) : ''}<span class="q">${num(dispo(p))} <small>${esc(p.unite)}</small></span></button><button class="icon-btn" data-act="unlink-kks" data-piece="${p.id}" data-id="${k.id}" aria-label="Retirer ${esc(p.ref)}" title="Retirer le lien">×</button></div>`;
                 })
                 .join('')}</div>`
             : '<p class="empty-line">Aucune pièce liée.</p>'

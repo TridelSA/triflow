@@ -84,18 +84,6 @@ const ACT = {
     t.setAttribute('aria-expanded', String(!s2.hidden));
   },
   /* Accueil : une équipe → ses travaux (filtre sur le groupe) */
-  hmet(d) {
-    const g = db.listes.groupes.find(x => metOf(x) === d.k);
-    S.pour = g ? 'g:' + g : '';
-    S.back = [];
-    if (d.f === 'encours') {
-      ACT.wtab({w: 'encours'});
-      return;
-    }
-    S.tf = d.f || '';
-    S.sel.taches = null;
-    go('taches');
-  },
   /* Bandeau sous l'en-tête */
   'photo-open'(d) {
     if (!d.col) return;
@@ -133,6 +121,12 @@ const ACT = {
     S.back = [];
     go('taches');
   },
+  wsys: () => sysPickDialog(),
+  'wsys-clear'() {
+    S.wsys = '';
+    fillList();
+    fillDetail();
+  },
   'pour-set'(d) {
     S.pour = d.v || '';
     if (S.view === 'interventions') S.ryear = null;
@@ -153,17 +147,6 @@ const ACT = {
   },
   me: () => meDialog(),
   help: () => helpDialog(),
-  'relink-kks'() {
-    const r = tx(() => linkPartialKks(db));
-    render();
-    toast(
-      r.nl
-        ? `${nbs(r.nl, 'lien pièce ↔ KKS ajouté', 'liens pièce ↔ KKS ajoutés')}${r.nc ? ` · ${nbs(r.nc, 'repère KKS créé', 'repères KKS créés')}` : ''}`
-        : 'Aucun nouveau repère KKS trouvé dans les pièces',
-      '',
-      !!r.nl
-    );
-  },
   'p-all'(d) {
     S.pAll = S.pAll === d.id ? null : d.id;
     fillDetail();
@@ -171,11 +154,6 @@ const ACT = {
   'pour-all'() {
     S.pour = '';
     S.ryear = null;
-    render();
-  },
-  'pour-me'() {
-    const me = meId();
-    S.pour = me ? 'p:' + me : '';
     render();
   },
   'name-ints'(d) {
@@ -225,13 +203,6 @@ const ACT = {
     fillList();
     fillDetail();
   },
-  pf(d) {
-    S.zeroOnly = d.f === 'zero';
-    S.plimit = 200;
-    S.sel.pieces = null;
-    fillList();
-    fillDetail();
-  },
   pmore() {
     S.plimit += 300;
     fillList();
@@ -250,13 +221,6 @@ const ACT = {
     const m = $('#fab .fab-menu');
     m.hidden = !m.hidden;
     t.setAttribute('aria-expanded', String(!m.hidden));
-  },
-  rstat() {
-    S.statut = S.statut === 'actives' ? 'toutes' : 'actives';
-    S.ryear = null;
-    S.sel.interventions = null;
-    fillList();
-    fillDetail();
   },
   ryear(d) {
     S.statut = 'toutes';
@@ -434,28 +398,6 @@ const ACT = {
     S.tab[S.view] = d.tab;
     fillDetail();
   },
-  sys(d) {
-    const c = d.sys || '';
-    S.q.kks = '';
-    S.sel.kks = null;
-    S.sysAuto = null;
-    if (c.length === 3 || c === '?') {
-      S.sys = c;
-      if (c !== '?') {
-        S.sysExp.add(c[0]);
-        S.sysExp.add(c.slice(0, 2));
-      }
-    } else {
-      S.sys = '';
-      S.sysExp.add(c);
-    }
-    if (S.view !== 'kks') go('kks');
-    else {
-      fillList();
-      fillDetail();
-      scrollDetail();
-    }
-  },
   'sys-sel'(d) {
     const c = d.sys || '';
     S.q.kks = '';
@@ -498,12 +440,6 @@ const ACT = {
   opt(d) {
     S.opt = d.sec;
     go('options');
-  },
-  'show-zero'() {
-    S.zeroOnly = true;
-    S.sel.pieces = null;
-    S.back = [];
-    go('pieces');
   },
   'quick-move': d => moveDialog(null, d.type),
   'new-piece': () => pieceDialog(),
@@ -610,9 +546,6 @@ const ACT = {
   'new-kks': () => kksDialog(),
   'edit-kks': d => kksDialog(getKks(d.id)),
   'import-kks': () => importKksDialog(),
-  'import-pieces': () => importPiecesDialog(),
-  'import-histo': () => importHistoDialog(),
-  'import-four': () => importFourDialog(),
   'four-open'(d) {
     S.fourOpen = S.fourOpen === d.name ? null : d.name;
     const y = winY();
@@ -632,7 +565,6 @@ const ACT = {
       ls: 0
     });
     S.q.pieces = d.name;
-    S.zeroOnly = false;
     go('pieces');
   },
   'link-four'() {
@@ -642,11 +574,6 @@ const ACT = {
     });
     render();
     toast(`${nbs(np, 'pièce reliée', 'pièces reliées')} à au moins un fournisseur`);
-  },
-  'import-travaux': () => importTravauxDialog(),
-  'int-all'() {
-    S.statut = 'toutes';
-    render();
   },
   'new-pers': () => persDialog(),
   password: () => passwordDialog(),
@@ -906,7 +833,7 @@ document.addEventListener('input', e => {
     $('#opt-list').innerHTML = optKksTable(
       db.kks.filter(x => live(x) && (!q || norm(`${x.code} ${x.designation} ${x.aic || ''}`).includes(q))).sort(kksSort)
     );
-  } else if (k === 'pieces') {
+  } else if (k === 'pieces' || k === 'interventions' || k === 'taches') {
     /* frappe rapide : on attend la fin d'une rafale de lettres avant de refaire la liste */
     clearTimeout(fillList.t);
     fillList.t = setTimeout(fillList, 90);

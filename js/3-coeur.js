@@ -1216,7 +1216,6 @@ const statutLabel = l => {
   const s = getSalle(l.salleId);
   return [s ? salleCode(s) : '?', ...pathOf(l)].join(' › ');
 };
-const isOut = p => p.stock.length > 0 && dispo(p) <= 0 && !horsMag(p).length;
 const stockAt = (p, lieuId) => (p.stock.find(s => s.lieuId === lieuId) || {qte: 0}).qte;
 const lieuSort = (a, b) =>
   coll.compare(salleCode(getSalle(a.salleId) || {etage: '', numero: ''}), salleCode(getSalle(b.salleId) || {etage: '', numero: ''})) ||
@@ -1797,7 +1796,6 @@ const S = {
   sel: {},
   tab: {},
   q: {pieces: '', lieux: '', interventions: '', kks: '', optkks: '', optpers: '', optfour: ''},
-  zeroOnly: false,
   psort: 'iddesc',
   plimit: 200,
   rlimit: 300,
@@ -1920,26 +1918,6 @@ const PAGE_L = {
    Gardée quelques heures sur l'appareil (simple copie, pas un réglage). */
 let METEO = null,
   meteoBusy = false;
-const METEO_ICO = c =>
-  c === 0
-    ? ['☀️', 'ensoleillé']
-    : c <= 2
-      ? ['🌤️', 'peu nuageux']
-      : c === 3
-        ? ['☁️', 'couvert']
-        : c <= 48
-          ? ['🌫️', 'brouillard']
-          : c <= 57
-            ? ['🌦️', 'bruine']
-            : c <= 67
-              ? ['🌧️', 'pluie']
-              : c <= 77
-                ? ['🌨️', 'neige']
-                : c <= 82
-                  ? ['🌦️', 'averses']
-                  : c <= 86
-                    ? ['🌨️', 'averses de neige']
-                    : ['⛈️', 'orage'];
 async function loadMeteo() {
   const day = todayISO();
   if ((METEO?.day === day && Date.now() - METEO.at < 3600e3) || meteoBusy) return;
@@ -2036,11 +2014,6 @@ function meteoSVG() {
       (storm ? '<path d="M420 30l-7 11h6l-4 10 11-14h-6l5-7z" fill="#F6E7B4" opacity=".8"/>' : '');
   }
   return `<svg viewBox="0 0 560 64" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">${sky}${wx}</svg>`;
-}
-function meteoTitle() {
-  if (!METEO) return '';
-  const [, txt] = METEO_ICO(+(METEO.now ?? METEO.code));
-  return `Lausanne : ${txt} · min ${Math.round(METEO.min)} °C, max ${Math.round(METEO.max)} °C`;
 }
 /* Ciel de la carte Tridel (barre latérale) : dépend du moment et du temps */
 function meteoSky() {
@@ -2484,21 +2457,6 @@ const tabs = (list, cur) =>
   `<div class="tabs" role="tablist">${list.map(([k, label, n]) => `<button role="tab" aria-selected="${k === cur}" data-act="tab" data-tab="${k}">${label}${n != null ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div>`;
 const searchBox = (key, ph) =>
   `<input type="search" class="search" id="q-${key}" data-search="${key}" placeholder="${ph}" value="${esc(S.q[key])}" aria-label="${ph}">`;
-function mvTable(list, withPiece) {
-  if (!list.length) return '<p class="empty-line">Aucun mouvement enregistré.</p>';
-  return `<div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>Date</th>${withPiece ? '<th>Pièce</th>' : ''}<th>Emplacement</th><th class="num">Qté</th><th>Détail</th></tr></thead><tbody>${list
-    .map(m => {
-      const p = getPiece(m.pieceId);
-      return `<tr><td class="qty">${fmtD(m.date)}</td>${withPiece ? `<td>${p ? esc(p.designation) : '—'}</td>` : ''}<td>${plate(getLieu(m.lieuId))}</td><td class="num qty" style="color:var(${m.qte < 0 ? '--bad' : '--ok'})">${m.qte > 0 ? '+' : '−'}${num(Math.abs(m.qte))}</td><td>${esc(m.motif)}${(() => {
-        if (!m.ref) return '';
-        const ri = db.interventions.find(i => i.num === m.ref);
-        return ri
-          ? ` <button class="link ref" data-act="goto" data-view="interventions" data-id="${ri.id}">${esc(m.ref)}</button>`
-          : ` <span class="ref">${esc(m.ref)}</span>`;
-      })()}</td></tr>`;
-    })
-    .join('')}</tbody></table></div>`;
-}
 function intTable(list, noK = false) {
   if (!list.length) return '<p class="empty-line">Aucun rapport.</p>';
   return `<div class="tbl-wrap"><table class="tbl compact itbl"><tbody>${[...list]

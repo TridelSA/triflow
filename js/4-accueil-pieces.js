@@ -45,12 +45,11 @@ VIEWS.accueil = {
       }
       <div class="bt-foot"><button class="btn small" data-act="new-tache">${icon('plus')}Nouveau travail</button><button class="btn small" data-act="new-int">${icon('report')}Nouveau rapport</button></div></section>`;
     /* Pièces */
-    const live_p = db.pieces.filter(live),
-      zero = live_p.filter(isZero).length;
+    const live_p = db.pieces.filter(live);
     const lm = db.mouvements.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0],
       lp = lm && getPiece(lm.pieceId);
     const pieces = `<section class="btile bt-p">${head('pieces', 'box', 'Pièces', 'p')}
-      <div class="bt-n"><b>${num(live_p.length)}</b><span>${plural(live_p.length, 'pièce', 'pièces')}${zero ? ` · ${num(zero)} à zéro` : ''}</span></div>
+      <div class="bt-n"><b>${num(live_p.length)}</b><span>${plural(live_p.length, 'pièce', 'pièces')}</span></div>
       ${lp ? `<p class="bt-txt">Dernier mouvement : <strong>${esc(lp.designation)}</strong> (${lm.qte > 0 ? '+' : ''}${num(lm.qte)}), ${fmtDT(lm.date)}</p>` : ''}
       <div class="bt-foot"><button class="btn small" data-act="quick-move" data-type="sortie">${icon('move')}Mouvement</button></div></section>`;
     /* Planning */
@@ -88,19 +87,18 @@ VIEWS.accueil = {
     const planning = `<section class="btile bt-l">${head('planning', 'calendar', 'Planning', 'l')}
       <p class="bt-txt p7-who"><strong>${esc(ap.short || ap.label)}</strong><button class="link" data-act="acc-plan">Changer</button></p>
       ${grid}
-      <div class="bt-foot"><button class="btn small" data-act="nav" data-view="planning">${icon('calendar')}<span>Préparer<span class="d-inline"> et imprimer</span></span></button></div></section>`;
+</section>`;
     /* Rapports */
     const mon = isoAdd(today, -((new Date(today + 'T12:00:00').getDay() + 6) % 7));
     const done = db.interventions
       .filter(i => live(i) && i.statut === 'terminee')
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.num || '').localeCompare(a.num || ''));
     const wk = done.filter(i => i.date >= mon).length;
-    const rapports = `<section class="btile bt-r"><div class="bt-h"><span class="bt-i r">${icon('report')}</span><h2>Rapports</h2><button class="bt-go" data-act="wtab" data-w="fait">Ouvrir ›</button></div>
-      <div class="bt-n"><b>${wk}</b><span>${plural(wk, 'rapport fait cette semaine', 'rapports faits cette semaine')}</span></div>
+    const rapports = `<section class="btile bt-r"><div class="bt-h"><span class="bt-i r">${icon('report')}</span><h2>Rapports</h2><span class="bt-badge" title="${plural(wk, 'rapport fait cette semaine', 'rapports faits cette semaine')}"><b>${wk}</b><span class="bb-t"> cette semaine</span></span><button class="bt-go" data-act="wtab" data-w="fait">Ouvrir ›</button></div>
       ${
         done.length
-          ? `<ul class="bt-rows">${done
-              .slice(0, 3)
+          ? `<ul class="bt-rows br-list">${done
+              .slice(0, 12)
               .map(
                 i =>
                   `<li><button class="br-l" data-act="goto" data-view="interventions" data-id="${i.id}"><span class="kk">${esc(i.num)}</span><span class="t">${esc(i.titre || 'Sans titre')}</span></button><span class="br-r muted">${fmtD(i.date)}</span></li>`
@@ -222,7 +220,6 @@ function filteredPieces() {
       const t = pieceText(p);
       return words.every(w => t.includes(w));
     });
-  if (S.zeroOnly) rows = rows.filter(isZero);
   if (S.ploc) {
     const P = S.ploc;
     rows = rows.filter(p =>
@@ -250,9 +247,6 @@ function filteredPieces() {
   return rows.sort((a, b) => idn(a) - idn(b) || coll.compare(a.ref, b.ref));
 }
 /* État du stock d'une pièce : en stock / stock bas / épuisé, et petite jauge par rapport au minimum (le minimum est au milieu) */
-/* Un seul état par pièce, avec les mêmes mots partout : à zéro ou en stock (plus de stock minimum) */
-const isZero = p => isOut(p);
-const stockSt = p => (isOut(p) ? ['out', 'À zéro'] : ['ok', 'En stock']);
 VIEWS.pieces = {
   shell:
     () => `<header class="page-head"><h1>Pièces</h1><div class="tools">${searchBox('pieces', 'Rechercher une pièce…')}<button class="btn icon-only no-desk" data-act="scan" title="Scanner un QR code" aria-label="Scanner un QR code">${icon('scan')}</button><button class="btn primary" data-act="new-piece">${icon('plus')}Nouvelle pièce</button>
@@ -261,22 +255,10 @@ VIEWS.pieces = {
   list() {
     const rows = filteredPieces();
     if (!db.pieces.length) return empty('Aucune pièce', '<p>Créez la première avec « Nouvelle pièce ».</p>');
-    const lv = S.arch.pieces ? [] : db.pieces.filter(live),
-      nZero = lv.filter(isZero).length,
-      pf = S.zeroOnly ? 'zero' : '';
+
     const chips = S.arch.pieces
       ? ''
-      : `<div class="fchips" role="tablist" aria-label="Quelles pièces">${[
-          ['', 'Toutes', lv.length, ''],
-          ['zero', '<i class="stdot out"></i>À zéro', nZero, '']
-        ]
-          .map(
-            ([f, t, n, tone]) =>
-              `<button role="tab" class="ychip ${tone}" data-act="pf" data-f="${f}" aria-selected="${pf === f}">${t} <small>${num(n)}</small></button>`
-          )
-          .join(
-            ''
-          )}<span class="ysep" aria-hidden="true"></span>${S.ploc ? `<span class="ychip loc-on">${icon('shelf')}<button class="loc-l" data-act="ploc">${esc(S.ploc)}</button><button class="loc-x" data-act="ploc-clear" aria-label="Retirer le filtre d’emplacement">×</button></span>` : `<button class="ychip" data-act="ploc">${icon('shelf')}Par emplacement</button>`}</div>`;
+      : `<div class="fchips" role="group" aria-label="Filtrer">${S.ploc ? `<span class="ychip loc-on">${icon('shelf')}<button class="loc-l" data-act="ploc">${esc(S.ploc)}</button><button class="loc-x" data-act="ploc-clear" aria-label="Retirer le filtre d’emplacement">×</button></span>` : `<button class="ychip" data-act="ploc">${icon('shelf')}Par emplacement</button>`}</div>`;
     if (!rows.length)
       return (
         chips +
@@ -302,11 +284,10 @@ VIEWS.pieces = {
         const mp = mainPlace(p),
           n = sortedStock(p).length,
           hm = horsMag(p);
-        const st = stockSt(p);
         return `<button class="prow ${S.sel.pieces === p.id ? 'sel' : ''}" data-act="select" data-id="${p.id}">
         <span class="pthumb">${p.photos?.length ? photoImg(p.photos[0].path, 'ph-row') : icon('box')}</span><span class="pm"><span class="pdes" title="${esc(p.designation)}">${esc(p.designation)}</span>${p.fabricant || p.refFab ? `<span class="pfab">${esc(p.fabricant || '')}${p.fabricant && p.refFab ? ' · ' : ''}${p.refFab ? `<span class="mono">${esc(p.refFab)}</span>` : ''}</span>` : ''}
           <span class="ploc"><span class="pid">${esc(p.ref)}</span>${mp ? plate(mp, false) + (n > 1 ? ` <span class="muted">+${n - 1}</span>` : '') : '<span class="muted">Sans emplacement</span>'}${hm.length ? ` <span class="muted" style="color:var(--stat)">+${num(hm.reduce((a, s) => a + s.qte, 0))} hors magasin</span>` : ''}</span></span>
-        <span class="pq ${st[0]}"><span class="pqn"><b>${num(dispo(p))}</b><small>${esc(p.unite)}</small></span>${st[0] === 'ok' ? '' : `<span class="stp ${st[0]}">${st[1]}</span>`}</span></button>`;
+        <span class="pq"><span class="pqn"><b>${num(dispo(p))}</b><small>${esc(p.unite)}</small></span></span></button>`;
       })
       .join(
         ''
@@ -341,8 +322,8 @@ VIEWS.pieces = {
       <div class="pd-hero">${p.photos?.length ? `<span class="pd-ph">${photoImg(p.photos[0].path)}</span>` : `<span class="pd-ph none">${icon('box')}</span>`}<div class="pd-hl">
         <h2 class="pd-title">${esc(p.designation)}</h2>
         ${p.fabricant || p.refFab ? `<p class="pd-sub">${esc(p.fabricant || '')}${p.refFab ? ` <span class="muted">· réf.</span> <span class="mono">${esc(p.refFab)}</span>` : ''}</p>` : ''}</div></div>
-      <div class="pd-stock st-${stockSt(p)[0]}">
-        <div class="pd-sq"><div class="pd-qty"><span class="n">${num(dispo(p))}</span><span class="u">${esc(p.unite)}</span><span class="stp ${stockSt(p)[0]}">${stockSt(p)[1]}</span></div><span class="l">en magasin</span></div>
+      <div class="pd-stock">
+        <div class="pd-sq"><div class="pd-qty"><span class="n">${num(dispo(p))}</span><span class="u">${esc(p.unite)}</span></div><span class="l">en magasin</span></div>
         <button class="btn primary" data-act="move" data-id="${p.id}" data-type="sortie">${icon('move')}Mouvement de stock</button>
       </div>
       <div class="pd-mbar"><button class="btn big-out" data-act="quick-out" data-id="${p.id}">− Sortir</button><button class="btn big-in" data-act="quick-out" data-id="${p.id}">+ Entrer</button></div>

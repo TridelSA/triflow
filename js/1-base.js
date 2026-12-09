@@ -205,24 +205,6 @@ function closeMenus(except) {
 }
 const icon = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n] || ''}"/></svg>`;
 
-/* ---------------- Zones de l'usine (lettre de groupe principale du code KKS) ---------------- */
-const ZONES = [
-  {k: 'E', n: 'Déchets & résidus', d: 'Réception, fosse, alimentation, mâchefers', ic: 'truck'},
-  {k: 'H', n: 'Four-chaudière & fumées', d: 'Foyer, chaudière, air de combustion, traitement des fumées', ic: 'flame', core: true},
-  {k: 'L', n: 'Cycle eau-vapeur', d: 'Eau alimentaire, vapeur, condensats', ic: 'drop'},
-  {k: 'M', n: 'Turbine & alternateur', d: 'Groupe turbo-alternateur', ic: 'turbine'},
-  {k: 'AB', n: 'Électricité', d: 'Réseau, transformateurs, tableaux', ic: 'bolt'},
-  {k: 'N', n: 'Chauffage à distance', d: 'Échangeurs, réseau CAD', ic: 'heat'},
-  {k: 'C', n: 'Contrôle-commande', d: 'Mesures, automatismes, conduite', ic: 'gauge'},
-  {k: '*', n: 'Eaux & auxiliaires', d: 'Eaux, refroidissement, air comprimé, bâtiments', ic: 'water'}
-];
-function zoneOf(code) {
-  const m = String(code || '')
-    .toUpperCase()
-    .match(/^\d*\s*([A-Z])/);
-  const L = m ? m[1] : '';
-  return ZONES.find(z => z.k !== '*' && z.k.includes(L)) || ZONES[ZONES.length - 1];
-}
 /* ---------------- Systèmes de l'installation : lettres du code KKS (H › HA › HAC) ---------------- */
 const sysOf = code =>
   (String(code || '')
@@ -715,22 +697,6 @@ const SYS_DEFAULT = {
   'ZZZ': 'Machines à réviser'
 };
 const sysName = c => (db.listes.systemes || {})[c] || SYS_DEFAULT[c] || '';
-const ZSHORT = {
-  A: ['Réseau électrique', 'bolt'],
-  B: ['Distribution élec.', 'bolt'],
-  C: ['Contrôle-commande', 'gauge'],
-  E: ['Déchets & résidus', 'truck'],
-  G: ['Eaux', 'water'],
-  H: ['Four-chaudière', 'flame'],
-  L: ['Eau-vapeur', 'drop'],
-  M: ['Turbine', 'turbine'],
-  N: ['Chauffage à distance', 'heat'],
-  P: ['Refroidissement', 'water'],
-  Q: ['Services auxiliaires', 'cog'],
-  S: ['Bâtiment', 'shelf'],
-  U: ['Ouvrages', 'plant'],
-  Z: ['Exploitation', 'wrench']
-};
 const sysEff = code => {
   const s = sysOf(code);
   return s && sysName(s[0]) ? s : '';
@@ -738,10 +704,6 @@ const sysEff = code => {
 const sysLabel = code => {
   const s = sysOf(code);
   return s ? `${s} ${sysName(s)}`.trim() : '';
-};
-const zoneTag = code => {
-  const z = zoneOf(code);
-  return `<span class="zone-tag">${icon(z.ic)}${esc(z.n)}</span>`;
 };
 
 /* Personnel et groupes repris du Planning Tridel (tridelsa.github.io/planning).
@@ -1025,20 +987,6 @@ function linkPartialKks(d) {
         .trim();
   }
   return {nl, nc};
-}
-function cleanPieceNotes(d, p) {
-  const codes = new Set(
-    (p.kks || [])
-      .map(id =>
-        d.kks
-          .find(k => k.id === id)
-          ?.code.replace(/\s+/g, '')
-          .toUpperCase()
-      )
-      .filter(Boolean)
-  );
-  const n = cleanNotes(p.notes, codes);
-  if (n !== p.notes) p.notes = n;
 }
 const CO_INTER = /^[ \t]*Intervenants? CareOffice\s*:\s*(.+)$/im;
 /* Une entreprise plutôt qu'une personne : un seul mot (« Ofatec »), une forme juridique, ou déjà dans les fournisseurs */
