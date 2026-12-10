@@ -2558,3 +2558,17 @@ b,strong,th{font-weight:600}
 .pv-etg{margin:8px 0 4px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;border:1px solid var(--line);border-radius:var(--r-md)}
 .pv-etg .hl-etagere.small{width:min(100%,340px)}
 .pv-etg .hl-read{font-size:var(--t-sm)}
+
+/* Page Emplacements : liste resserrée à gauche, l'étagère prend la place à droite et remplit son cadre */
+@media (min-width:981px){
+  .split.lsplit{grid-template-columns:minmax(300px,.75fr) minmax(0,1.25fr)}
+  .lsplit #detail > .hl-wrap{min-height:100%;justify-content:center;padding:24px}
+  .lsplit .hl-etagere{width:min(100%,760px,calc((100vh - 300px) * 1.25))}
+  .lsplit .etg-h b{font-size:var(--t-xl)}
+}
+@media (min-width:981px){
+  .lsplit .eg-g{grid-template-columns:repeat(2,52px);grid-template-rows:repeat(2,28px);gap:3px}
+  .lsplit .eg-c{font-size:var(--t-sm)}
+  .lsplit .eg-n{width:16px;font-size:var(--t-sm)}
+  .lsplit .eg-shs{gap:16px}
+}

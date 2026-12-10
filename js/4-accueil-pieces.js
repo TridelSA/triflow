@@ -852,7 +852,7 @@ function lieuTree(ls, act, selId) {
 VIEWS.lieux = {
   shell:
     () => `<header class="page-head"><h1>Emplacements</h1><div class="tools">${searchBox('lieux', 'Filtrer : code, salle ou pièce rangée…')}${menu([['new-lieu', 'Nouvel emplacement', 'plus', {}], ['new-salle', 'Nouveau local', 'plus', {}], ['gen-series', 'Plusieurs emplacements d’un coup', 'list', {}], '-', ['arch-view', S.arch.lieux ? 'Revenir à la liste' : 'Voir les archives', 'archive', {v: 'lieux'}]])}</div></header>
-    <div class="split"><section class="pane" id="list"></section><section class="pane detail" id="detail"></section></div>`,
+    <div class="split lsplit"><section class="pane" id="list"></section><section class="pane detail" id="detail"></section></div>`,
   list() {
     if (!db.salles.length)
       return empty('Aucun emplacement défini', '<p>Les salles et emplacements se créent dans Options › Emplacements.</p>');
