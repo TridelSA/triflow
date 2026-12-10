@@ -573,6 +573,10 @@ function lieuDialog(l, salleId) {
     body: `<label>Local<select name="salleId">${salles.map(s => opt(s.id, `${salleCode(s)} — ${s.nom}`, v.salleId)).join('')}</select></label>
       <label>Emplacement dans le local<input name="chemin" value="${esc(pathOf(v).join(' / '))}" placeholder="ex. A / 11 / 1   ou   Armoire E (API) / E1" autocomplete="off"></label>
       <p class="hint">Les niveaux sont séparés par « / », du plus grand au plus petit. Laissez vide pour un emplacement « dans le local ».</p>
+      ${(k => `<fieldset class="seg-f"><legend>Meuble</legend><div class="seg theme-seg">${MEUBLES.map(([c, t]) => `<label class="btn${k.meuble === c ? ' on' : ''}"><input type="radio" name="meuble" value="${c}" ${k.meuble === c ? 'checked' : ''}>${t}</label>`).join('')}</div></fieldset>
+      <fieldset class="seg-f"><legend>Rangement</legend><div class="seg theme-seg">${RANGS.map(([c, t]) => `<label class="btn${k.rang === c ? ' on' : ''}"><input type="radio" name="rang" value="${c}" ${k.rang === c ? 'checked' : ''}>${t}</label>`).join('')}</div></fieldset>`)(
+        lieuKind(v)
+      )}
       <label>Note<input name="note" value="${esc(v.note)}" placeholder="facultatif, ex. pièces lourdes en bas"></label>
       <p class="preview-code">Code : <span class="plate" data-prev></span></p>`,
     onOpen(f, d) {
@@ -586,6 +590,11 @@ function lieuDialog(l, salleId) {
       };
       f.addEventListener('input', prev);
       f.addEventListener('change', prev);
+      /* boutons Meuble / Rangement : celui choisi en vert */
+      f.addEventListener('change', e => {
+        if (e.target.type === 'radio')
+          $$(`input[name=${e.target.name}]`, f).forEach(r => r.closest('label').classList.toggle('on', r.checked));
+      });
       prev();
     },
     del: isNew
@@ -611,7 +620,9 @@ function lieuDialog(l, salleId) {
           .split('/')
           .map(x => x.trim())
           .filter(Boolean),
-        note: val(f, 'note')
+        note: val(f, 'note'),
+        meuble: f.querySelector('input[name=meuble]:checked')?.value || '',
+        rang: f.querySelector('input[name=rang]:checked')?.value || ''
       };
       const code = lieuCode(data);
       if (db.lieux.some(x => x !== l && normLieu(lieuCode(x)) === normLieu(code))) throw new Error(`L’emplacement ${code} existe déjà.`);

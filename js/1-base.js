@@ -1289,6 +1289,16 @@ function migrate(d) {
     }
     d.meta.aic2V = 1;
   }
+  /* Décembre 2026 : chaque emplacement dit son meuble (rayonnage, armoire) et son rangement (bacs, palette, vrac),
+     déduits de son code ; modifiables ensuite dans « Modifier l'emplacement » */
+  if (!d.meta.lieuTypeV && typeof lieuAuto === 'function') {
+    for (const l of d.lieux || []) {
+      const a = lieuAuto(l);
+      if (!l.meuble && a.meuble) l.meuble = a.meuble;
+      if (!l.rang && a.rang) l.rang = a.rang;
+    }
+    d.meta.lieuTypeV = 1;
+  }
   /* Décembre 2026 : la fiche produit ne répète plus la référence de la pièce (ligne copiée telle quelle), ni les « Attribut libre X » */
   if (!d.meta.refDupV3) {
     for (const p of d.pieces || []) {
