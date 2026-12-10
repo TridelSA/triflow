@@ -1103,6 +1103,35 @@ function coInterMigrate(d) {
     }
   }
 }
+/* Lignes de la fiche produit (notes) qui ne font que répéter la référence de la pièce :
+   code article, référence fabricant ou autre fabricant ; avec ou sans libellé (« Référence : 8192 », « Réf. 8192 »). */
+const refNorm = v =>
+  String(v || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[^a-z0-9]/g, '');
+function noteSansRef(p) {
+  const refs = new Set([p.ref, p.refFab, ...(p.fabs || []).map(f => f.r)].map(refNorm).filter(r => r.length >= 3));
+  if (!p.notes) return p.notes || '';
+  const dup = ln => {
+    if (!refs.size) return false;
+    const m = ln.match(/^([^:]{1,40}?)\s*:\s*(.*)$/),
+      v = (m ? m[2] : ln).replace(
+        /^\s*(?:r[ée]f(?:[ée]rence)?\.?|code(?:\s*article)?|n°|no\.?)\s*(?:fabricant|fournisseur)?\s*[:.]?\s*/i,
+        ''
+      );
+    return refs.has(refNorm(v));
+  };
+  /* « Attribut libre 3 : 12AAC1/002 » : le libellé est effacé, la valeur gardée */
+  const lines = String(p.notes).split('\n'),
+    bare = lines.map(ln => ln.replace(/^\s*attribut\s+libre\s*[a-z0-9]{1,3}\s*:\s*/i, '')),
+    kept = bare.filter((ln, i) => (!ln.trim() && !lines[i].trim()) || (ln.trim() && !dup(ln)));
+  if (kept.length === lines.length && bare.every((ln, i) => ln === lines[i])) return p.notes;
+  return kept
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 function migrate(d) {
   const b = blank();
   for (const k in b) if (d[k] == null) d[k] = b[k];
@@ -1259,6 +1288,14 @@ function migrate(d) {
       }
     }
     d.meta.aic2V = 1;
+  }
+  /* Décembre 2026 : la fiche produit ne répète plus la référence de la pièce (ligne copiée telle quelle), ni les « Attribut libre X » */
+  if (!d.meta.refDupV2) {
+    for (const p of d.pieces || []) {
+      const n = noteSansRef(p);
+      if (n !== (p.notes || '')) p.notes = n;
+    }
+    d.meta.refDupV2 = 1;
   }
   /* Décembre 2026 : plus de stock minimum ni de catégorie de pièce, effacés de la base comme s'ils n'avaient jamais existé */
   if (!d.meta.noMinV) {

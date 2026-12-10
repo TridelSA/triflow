@@ -1961,8 +1961,8 @@ main{padding-block:12px 40px}
   --f-display:"Manrope","Inter",sans-serif;
   --tile-w:#FFE9D2; --tile-p:#FFF4C2; --tile-r:#DFF0E3;
 }
-@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--bg:#14120E; --surface:#1C1A15; --sunk:#221F19; --ink:#EEEAE0; --muted:#A39D8F; --line:#2E2A22}}
-:root:where([data-theme="dark"]){--bg:#14120E; --surface:#1C1A15; --sunk:#221F19; --ink:#EEEAE0; --muted:#A39D8F; --line:#2E2A22}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--bg:#14120E; --surface:#1C1A15; --sunk:#221F19; --ink:#EEEAE0; --muted:#A39D8F; --line:#2E2A22; --accent:#3FB16F; --accent-ink:#04140A; --accent-soft:#16301F; --accent-line:#2A5C3B; --tile-w:#3A2610; --tile-p:#332C0B; --tile-r:#16301F}}
+:root:where([data-theme="dark"]){--bg:#14120E; --surface:#1C1A15; --sunk:#221F19; --ink:#EEEAE0; --muted:#A39D8F; --line:#2E2A22; --accent:#3FB16F; --accent-ink:#04140A; --accent-soft:#16301F; --accent-line:#2A5C3B; --tile-w:#3A2610; --tile-p:#332C0B; --tile-r:#16301F}
 .page-head h1{font-family:var(--f-display) !important;font-weight:600 !important;font-size:2.2rem !important;letter-spacing:-.035em !important}
 .btile h2,.pane h2,.mh-h{font-family:var(--f-display)}
 .btn{border-radius:var(--r-pill);padding-inline:18px}
@@ -2656,3 +2656,17 @@ b,strong,th{font-weight:600}
   body:is([data-view=pieces],[data-view=lieux],[data-view=kks]) .page-head .btn.primary{flex:none;width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;font-size:0;gap:0}
   body:is([data-view=pieces],[data-view=lieux],[data-view=kks]) .page-head .btn.primary .ico{width:24px;height:24px}
 }
+
+/* Fiche pièce : « Sur l'étagère » (rangée dessinée, caisse sortie, position en mots) */
+.pv-etg{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(200px,1fr);grid-template-rows:auto 1fr;gap:4px 16px;align-items:start;border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;margin:0 0 8px}
+.pv-etg-t{grid-column:1;display:flex;flex-direction:column;gap:8px}
+.pv-etg-t > div{display:flex;flex-direction:column;gap:2px}
+.pv-etg-t b{font-size:var(--t-lg);font-weight:600}
+.pv-etg-tabs{display:flex;flex-wrap:wrap;gap:4px}
+.pv-etg-tabs .btn.on{border-color:var(--accent);color:var(--accent)}
+.pv-etg-w{grid-column:1;list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.pv-etg-w li{display:flex;align-items:center;gap:8px;font-size:var(--t-base)}
+.pv-etg-w .ico{width:16px;height:16px;color:var(--accent);flex:none}
+.pv-etg .hl-etagere{grid-column:2;grid-row:1 / span 2;width:100%;max-width:340px;justify-self:center}
+.pv-etg .hl-read{grid-column:2;justify-self:center;margin:0;font-size:var(--t-sm)}
+@media (max-width:760px){ .pv-etg{grid-template-columns:1fr} .pv-etg .hl-etagere,.pv-etg .hl-read{grid-column:1;grid-row:auto} }

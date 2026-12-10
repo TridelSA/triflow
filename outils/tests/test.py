@@ -370,6 +370,10 @@ async def main():
         # Pièce ajoutée dans une caisse affichée : elle sort et dit « +3 rangés »
         await pg.evaluate("tx(() => { db.pieces[0].stock.find(x => x.lieuId === 'et3').qte += 3; }); render()"); await pg.wait_for_timeout(400)
         ok(await pg.evaluate("/C43C · \\+3 rangés/.test(document.querySelector('.hl-read').textContent)"), 'stock changé : la caisse sort et dit +3 rangés')
+        await pg.evaluate("go('pieces'); S.sel.pieces = db.pieces[0].id; render()"); await pg.wait_for_timeout(500)
+        ok(await pg.evaluate("!!document.querySelector('.pv-etg [data-hairline=etagere] svg') && JSON.parse(document.querySelector('.pv-etg [data-hairline]').dataset.focus).includes('et3') && /étagère 40 · étage 3 · caisse C/.test(document.querySelector('.pv-etg').textContent)"), 'fiche pièce : sur l’étagère, sa caisse sortie et sa position en mots')
+        if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-piece-etagere.png'))
+        await pg.evaluate("go('lieux'); S.sel.lieux = null; render()"); await pg.wait_for_timeout(200)
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere-ajout.png'))
         await pg.wait_for_timeout(1900)
         # Fiche pièce : sa rangée dessinée, sa caisse sortie
@@ -380,6 +384,18 @@ async def main():
         lum = "(() => { const m = getComputedStyle(document.body).backgroundColor.match(/\\d+/g).map(Number); return (m[0] + m[1] + m[2]) / 3; })()"
         ok(await pg.evaluate(lum) < 80 and await pg.evaluate("!!document.querySelector('#sidefx')"), 'sombre : suit l’ordinateur, et la scène météo reste dans la barre de gauche')
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-sombre.png'))
+        # Lisibilité en sombre (et en clair) : aucun texte trop pâle sur son fond, page par page, une fiche ouverte
+        CONTRASTE = open(os.path.join(ICI, 'contraste.js'), encoding='utf-8').read()
+        async def lisible(nom):
+            pales = []
+            for v, sel in [('accueil', None), ('taches', 'taches'), ('interventions', 'interventions'), ('pieces', 'pieces'), ('lieux', None), ('kks', None), ('aic', None), ('planning', None), ('options', None)]:
+                await pg.evaluate(f"go('{v}'); " + (f"S.sel.{sel} = (db.{sel}.find(x => !x.arch) || {{}}).id; " if sel else '') + "render()"); await pg.wait_for_timeout(250)
+                pales += [v + ' · ' + x for x in await pg.evaluate(CONTRASTE + '(3)')]
+            uniq = list(dict.fromkeys(x.split(' « ')[0].split(' ', 2)[0] + ' ' + x.split(' » ')[-1] + '  « ' + x.split(' « ')[1].split(' » ')[0] + ' »' for x in pales))
+            for x in uniq[:40]: print('     ', x)
+            ok(not pales, f'{nom} : tous les textes sont lisibles sur leur fond ({len(pales)} trop pâles)')
+        await lisible('sombre')
+        await pg.emulate_media(color_scheme='light'); await lisible('clair'); await pg.emulate_media(color_scheme='dark')
         await pg.evaluate("go('options'); S.opt = 'compte'; render()"); await pg.wait_for_timeout(200)
         await pg.click('[data-act=theme][data-v=light]'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate(lum) > 200 and await pg.evaluate("pref('theme') === 'light' && document.documentElement.dataset.theme === 'light'"), 'Options : « Clair » force le fond clair, gardé dans le compte')
@@ -438,6 +454,10 @@ async def main():
         ok(await pg.evaluate("S.view === 'aic' && /Pompe de test/.test($('#detail').textContent) && /2 pièces/.test($('#detail').textContent) && $('#detail').querySelectorAll('[data-id=i1], tr').length > 0 && !!document.querySelector('.inst-tabs [data-view=aic][aria-selected=true]')"), 'onglet Codes AIC : équipement, pièces et rapports d’un code')
         ok(await pg.evaluate("""(() => { const d = {meta: {aicV: 1}, listes: {unites: [], groupes: [], fournisseurs: []}, reglages: {}, pieces: [{id: 'b1', ref: '6', designation: 'Vanne AIC 31-PV-12', notes: 'Code AIC : XY 44\\nRemarques : ok', stock: [], kks: []}], salles: [], lieux: [], kks: [], taches: [], interventions: [], mouvements: [], histo: [], personnes: [], plan: []};
           try { migrate(d); } catch (e) {} const p = d.pieces[0]; return p.aic === 'XY 44, 31-PV-12' && p.designation === 'Vanne' && !/AIC/.test(p.notes); })()"""), 'codes AIC écrits explicitement (« AIC … », « Code AIC : … ») repris aussi')
+        r = await pg.evaluate("""(() => { const d = {meta: {aicV: 1, aic2V: 1}, listes: {unites: [], groupes: [], fournisseurs: []}, reglages: {}, pieces: [{id: 'c1', ref: '8192', refFab: 'AB-123.45', designation: 'Relais', notes: 'Code article : 8192\\nAB 123 45\\nRéférence : AB-123.45\\nRéf. 8192\\nAttribut libre 1 : 12AAC1/002\\nAttribut libre B : AB-123.45\\nRemarques : garder AB-123.45 en stock', stock: [], kks: []}, {id: 'c2', ref: '8193', designation: 'Relais', notes: 'Remarques : rien  ', stock: [], kks: []}], salles: [], lieux: [], kks: [], taches: [], interventions: [], mouvements: [], histo: [], personnes: [], plan: []};
+          let err = ''; try { migrate(d); } catch (e) { err = e.message } if (!(d.pieces[0].notes === '12AAC1/002\\nRemarques : garder AB-123.45 en stock')) return err + JSON.stringify(d.pieces.map(p => p.notes)); return d.pieces[0].notes === '12AAC1/002\\nRemarques : garder AB-123.45 en stock' && /Remarques : rien/.test(d.pieces[1].notes); })()""")
+        if r is not True: print('     ', r)
+        ok(r is True, 'notes : lignes qui répètent le code article ou la référence effacées, « Attribut libre X : » retiré, la valeur gardée')
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); S.paic = ''; tx(() => { db.pieces = db.pieces.filter(p => p.id !== 'p7'); delete getKks('k1').aic; })")
         await pg.evaluate("tx(() => { getPiece('p1').notes = ''; delete getPiece('p1').aic; })")
         ok(await pg.evaluate("(interventionDialog(null), document.querySelectorAll('dialog[open] input[name=statut]').length === 2)"), 'rapport : deux états seulement (terminé / pas fini)')

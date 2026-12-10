@@ -492,7 +492,7 @@ VIEWS.pieces = {
       const out = [],
         attrs = [],
         fours = [];
-      for (const ln of String(p.notes || '').split('\n')) {
+      for (const ln of noteSansRef(p).split('\n')) {
         const m = ln.match(/^([^:]{2,30}?)\s:\s(.*)$/);
         if (m && /^code\s*article$/i.test(m[1].trim()) && m[2].trim() === String(p.ref)) continue;
         if (m && /^Attribut \d+$/.test(m[1].trim())) attrs.push(m[2]);
@@ -534,6 +534,7 @@ VIEWS.pieces = {
         ${out.length ? `<div class="pd-where out">${out.map(x => `<div class="pd-loc">${plate(getLieu(x.lieuId))}<span class="t">hors magasin</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span></div>`).join('')}</div>` : ''}
         <button class="link pv-add" data-act="add-place" data-id="${p.id}">${icon('plus')}Ranger aussi ailleurs</button></div>
       </div>
+      ${etgPieceHTML(p)}
       <div class="pd-mbar"><button class="btn big-out" data-act="quick-out" data-id="${p.id}">− Sortir</button><button class="btn big-in" data-act="quick-out" data-id="${p.id}">+ Entrer</button></div>
       ${ks.length ? `<section class="pv-sec"><h3>Équipements</h3><div class="pv-kks">${ks.map(k => `<div class="pv-k">${kksTag(k)}<span>${esc(k.designation)}</span></div>`).join('')}</div></section>` : ''}
       ${

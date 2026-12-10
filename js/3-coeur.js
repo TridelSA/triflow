@@ -2143,10 +2143,10 @@ function sideTint() {
   if (!hero) return;
   /* la scène (ciel, soleil, lune, météo) tourne aussi en mode sombre */
   const wide = matchMedia('(min-width:1024px)').matches,
-    dark = false;
+    dark = isDark();
   let back = $('#sidefx'),
     front = $('#sidefx2');
-  if (!wide || dark) {
+  if (!wide) {
     for (const k of ['--side-bg', '--side-grad', '--ink', '--muted', '--sunk', '--line', '--surface']) hero.style.removeProperty(k);
     back?.remove();
     front?.remove();
@@ -2187,10 +2187,17 @@ function sideTint() {
   else if (now < ss + 60) c = mixHex(SIDE_C.dore, SIDE_C.soir, (now - ss) / 60);
   else if (now < ss + 150) c = mixHex(SIDE_C.soir, SIDE_C.nuit, (now - ss - 60) / 90);
   else c = SIDE_C.nuit;
+  /* site en sombre : même ciel, assombri en bleu ardoise (le jour reste lisible, le soir et la nuit gardent leurs couleurs) */
+  const c0 = c;
+  if (dark) c = mixHex(c, '#141B27', lumOf(c) > 0.3 ? 0.78 : 0.35);
   /* plus la barre est foncée, plus le ciel du bas tire vers la nuit */
-  const night = lumOf(c) < 0.3,
-    darkness = Math.max(0, Math.min(1, (0.85 - lumOf(c)) / 0.55)),
-    sky = mixHex(SIDE_SKY[snow ? 'neige' : wet ? 'pluie' : grey ? 'gris' : 'clair'], SIDE_SKY.nuit, darkness),
+  const night = lumOf(c0) < 0.3,
+    darkness = Math.max(0, Math.min(1, (0.85 - lumOf(c0)) / 0.55)),
+    sky = mixHex(
+      SIDE_SKY[snow ? 'neige' : wet ? 'pluie' : grey ? 'gris' : 'clair'],
+      SIDE_SKY.nuit,
+      dark ? Math.max(darkness, 0.7) : darkness
+    ),
     mid = mixHex(c, sky, 0.5);
   /* Long dégradé : la couleur du moment en haut, qui glisse doucement vers le ciel de l'usine en bas */
   hero.style.setProperty('--side-bg', c);
@@ -2202,18 +2209,11 @@ function sideTint() {
     hero.style.setProperty('--muted', 'rgba(238,241,246,.68)');
     hero.style.setProperty('--sunk', 'rgba(255,255,255,.09)');
     hero.style.setProperty('--line', 'rgba(255,255,255,.12)');
-  } else if (isDark()) {
-    /* site en sombre mais barre claire (le jour) : texte foncé, comme en mode clair */
-    hero.style.setProperty('--ink', '#1E2328');
-    hero.style.setProperty('--muted', 'rgba(30,35,40,.62)');
-    hero.style.setProperty('--sunk', 'rgba(255,255,255,.55)');
-    hero.style.setProperty('--line', 'rgba(30,35,40,.12)');
-    hero.style.setProperty('--surface', '#FFFFFF');
   } else for (const k of ['--ink', '--muted', '--sunk', '--line', '--surface']) hero.style.removeProperty(k);
   hero.dataset.tint = darkTxt ? 'sombre' : 'clair';
   /* Décor : étoiles la nuit par temps clair (moins s'il y a des nuages), nuages qui passent, pluie ou neige qui tombe */
   /* jour de beau temps : soleil doux en haut, rayons qui tournent lentement, oiseaux de temps en temps */
-  const sunny = !darkTxt && code <= 2 && now > sr && now < ss;
+  const sunny = (!darkTxt || dark) && code <= 2 && now > sr && now < ss;
   const fx = [
     'scene',
     night && code < 51 ? 'moon' : '',

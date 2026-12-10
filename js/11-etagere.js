@@ -492,6 +492,37 @@ function etagereHTML(text) {
       : text;
   return `<div class="placeholder hl-wrap"><div class="etg-h">${nav(-1, 'Rangée précédente')}<div><b>Rangée ${esc(R.row)}</b><span>${esc(R.salle)} · ${R.units.length} ${plural(R.units.length, 'étagère', 'étagères')} · ${np} ${plural(np, 'pièce', 'pièces')}</span></div>${nav(1, 'Rangée suivante')}</div>${etgStage(R, hits, rest)}</div>`;
 }
+/** Position en mots, pour la fiche pièce : « étagère 40 · étage 3 · caisse C ». */
+const etgWords = x =>
+  `étagère ${x.sh} · étage ${x.lv}${x.cr != null ? ' · caisse ' + ('ABCDEFGH'[x.cr] || '') : x.pal != null ? ' · palette ' + x.pal : x.nm ? ' · ' + x.nm : ''}`;
+/** Fiche pièce : « Sur l'étagère » = la rangée où elle est rangée, sa caisse sortie, et la position en mots.
+ *  Plusieurs emplacements sur étagère : un bouton par rangée (S.petg). Rien si aucun emplacement n'a de code d'étagère. */
+function etgPieceHTML(p) {
+  const mine = p.stock.filter(s => s.qte > 0).map(s => s.lieuId);
+  if (!mine.length) return '';
+  const rows = etgAllRows().filter(R =>
+    R.units.some(u =>
+      Object.values(u.lvs)
+        .flat()
+        .some(x => mine.includes(x.l.id))
+    )
+  );
+  if (!rows.length) return '';
+  const R = rows.find(r => r.key === S.petg) || rows[0],
+    here = R.units.flatMap(u => Object.values(u.lvs).flat()).filter(x => mine.includes(x.l.id));
+  const tabs =
+    rows.length > 1
+      ? `<span class="pv-etg-tabs">${rows.map(r => `<button class="btn small${r === R ? ' on' : ''}" data-act="petg" data-k="${esc(r.key)}">Rangée ${esc(r.row)}</button>`).join('')}</span>`
+      : '';
+  return `<section class="pv-etg"><div class="pv-etg-t"><div><span class="pv-kl">Sur l’étagère</span><b>Rangée ${esc(R.row)}</b><span class="muted">${esc(R.salle)}</span></div>${tabs}</div>
+    <ul class="pv-etg-w">${here.map(x => `<li>${icon('box')}<span>${esc(etgWords(x))}</span></li>`).join('')}</ul>
+    ${etgStage(
+      R,
+      here.map(x => x.l.id),
+      `Rangée ${R.row} · ${here.map(etgCode).join(', ')}`,
+      'small'
+    )}</section>`;
+}
 /** Liste de gauche, en texte : une ligne par rangée (cliquer = l'ouvrir et la voir dessinée à droite) ;
  *  ouverte, une ligne par étagère et par étage (du haut vers le bas), avec ses emplacements en pastilles. Rend {html, rest}. */
 function etgListHTML(ls, selId) {

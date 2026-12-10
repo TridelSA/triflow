@@ -398,6 +398,10 @@ const ACT = {
     S.sel.lieux = null;
     render();
   },
+  petg(d) {
+    S.petg = d.k;
+    fillDetail();
+  },
   theme(d) {
     setPref('theme', d.v);
     applyTheme(d.v);
