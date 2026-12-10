@@ -465,14 +465,18 @@ function planWxBand(days) {
   loadPrev();
   const ws = days.map(prevOf);
   if (!ws.some(Boolean))
-    return `<div class="pwx pwx-none">${wxIcon(2, 28)}<span>${PREV ? 'Météo pas encore annoncée pour cette semaine (prévisions à 16 jours).' : 'Météo de Lausanne en chargement…'}</span></div>`;
+    return `<div class="pwx pwx-none">${wxIcon(2, 28)}<span>${PREV ? `Météo de la semaine ${isoWeek(days[0])} pas encore annoncée (prévisions à 16 jours)` : 'Météo de Lausanne en chargement…'}</span></div>`;
   /* Une ligne discrète : jour, icône, températures, risque de pluie. Le choix des jours reste au responsable. */
-  return `<div class="pwx" aria-label="Météo de la semaine à Lausanne"><span class="pwx-l">Météo Lausanne</span>${days
+  const d0 = new Date(days[0] + 'T12:00:00'),
+    d1 = new Date(days[days.length - 1] + 'T12:00:00'),
+    per = `${d0.getDate()}${d0.getMonth() !== d1.getMonth() ? ' ' + MOIS[d0.getMonth()] : ''} – ${d1.getDate()} ${MOIS[d1.getMonth()]}`,
+    lab = `Météo semaine ${isoWeek(days[0])} · ${per}`;
+  return `<div class="pwx" aria-label="${esc(lab)} à Lausanne"><span class="pwx-l">${esc(lab)}</span>${days
     .map((d, i) => {
       const w = ws[i];
       return w
-        ? `<span class="pwx-d" title="${esc(WX_L[wxKind(w.code)])} · pluie ${w.pp} % (${w.mm} mm) · vent ${Math.round(w.wind)} km/h"><b>${DJ_L[i].slice(0, 3)}</b>${wxIcon(w.code, 20)}<span>${Math.round(w.max)}° <small>${Math.round(w.min)}°</small></span><small class="pwx-r">${w.pp} %</small></span>`
-        : `<span class="pwx-d off"><b>${DJ_L[i].slice(0, 3)}</b><small>—</small></span>`;
+        ? `<span class="pwx-d" title="${esc(WX_L[wxKind(w.code)])} · pluie ${w.pp} % (${w.mm} mm) · vent ${Math.round(w.wind)} km/h"><b>${DJ_L[i].slice(0, 3)} ${+days[i].slice(8)}</b>${wxIcon(w.code, 20)}<span>${Math.round(w.max)}° <small>${Math.round(w.min)}°</small></span><small class="pwx-r">${w.pp} %</small></span>`
+        : `<span class="pwx-d off"><b>${DJ_L[i].slice(0, 3)} ${+days[i].slice(8)}</b><small>—</small></span>`;
     })
     .join('')}</div>`;
 }
@@ -1546,6 +1550,7 @@ const PREFS = {
   accTeam: ['Mon équipe', v => (Array.isArray(v) ? v.map(id => persName(getPers(id) || {nom: '?'})).join(', ') : '')],
   planVue: ['Personnes visibles au planning', v => (v === 'all' ? 'Tout le monde' : v === 'team' ? 'Mon équipe' : String(v).slice(2))],
   pside: ['Liste « À planifier » du planning', v => (v ? 'Ouverte' : 'Fermée')],
+  theme: ['Apparence', v => ({light: 'Clair', dark: 'Sombre'})[v] || 'Comme l’ordinateur'],
   bienvenue: ['Message de bienvenue', () => 'Déjà vu']
 };
 OPT.prefs = () => {
@@ -1565,11 +1570,25 @@ OPT.prefs = () => {
 OPT.compte = () => {
   const c = OPT.connexion(),
     i = c.indexOf('<section class="opt-sec"><div class="head"><h2>Connexion</h2>');
-  return (i < 0 ? OPT.accueil() + c : c.slice(0, i) + OPT.accueil() + c.slice(i)) + OPT.prefs();
+  return (i < 0 ? OPT.accueil() + OPT.apparence() + c : c.slice(0, i) + OPT.accueil() + OPT.apparence() + c.slice(i)) + OPT.prefs();
 };
 /* Mon accueil : réglages personnels de la page d'accueil */
 OPT.accueil = () =>
   `<section class="opt-sec"><div class="head"><h2>Ma page d’accueil</h2></div><div class="pad"><div class="acc-plan">${accPlanSelect()}</div></div></section>`;
+/* Apparence : clair, sombre ou comme l'ordinateur (Windows, téléphone) */
+OPT.apparence = () => {
+  const v = pref('theme', 'auto');
+  return `<section class="opt-sec"><div class="head"><h2>Apparence</h2></div><div class="pad"><div class="seg theme-seg" role="radiogroup" aria-label="Apparence">${[
+    ['auto', 'Comme l’ordinateur'],
+    ['light', 'Clair'],
+    ['dark', 'Sombre']
+  ]
+    .map(
+      ([k, l]) =>
+        `<button class="btn${v === k ? ' on' : ''}" role="radio" aria-checked="${v === k}" data-act="theme" data-v="${k}">${l}</button>`
+    )
+    .join('')}</div></div></section>`;
+};
 OPT.lieux = () => {
   const salles = db.salles.filter(live).sort((a, b) => !!a.statut - !!b.statut || coll.compare(salleCode(a), salleCode(b))),
     sArch = db.salles.filter(x => x.arch);

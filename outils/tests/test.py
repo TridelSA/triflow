@@ -334,13 +334,13 @@ async def main():
         await pg.set_viewport_size({'width': 1300, 'height': 820})
         await pg.evaluate("""(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close());
           const s = db.salles[0].id;
-          tx(() => { for (const [id, ch] of [['et1', ['C41', 'A']], ['et2', ['C41', 'B']], ['et3', ['C43', 'C']], ['et4', ['C45', 'A']], ['et6', ['C41', 'C']], ['et5', ['A11', 'B']]]) db.lieux.push({id, salleId: s, chemin: ch});
+          tx(() => { for (const [id, ch] of [['et1', ['C41', 'A']], ['et2', ['C41', 'B']], ['et3', ['C43', 'C']], ['et4', ['C45', 'A']], ['et6', ['C41', 'C']], ['et5', ['A11', 'B']], ['et7', ['A', '12', 'Palette 1']], ['et8', ['A', '12', 'Palette 2']]]) db.lieux.push({id, salleId: s, chemin: ch});
             db.pieces[0].stock.push({lieuId: 'et3', qte: 2}); });
           S.view = 'lieux'; S.sel.lieux = null; S.etg = null; render(); })()"""); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("document.querySelectorAll('[data-hairline=etagere] svg path.caisse').length === 3 && document.querySelector('[data-hairline=etagere]').dataset.rows === '5' && JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).map(c => c.join()).join(' ') === '0,0,c,0,0,0 0,0,c,0,1,0 0,0,c,1,0,0.5 0,2,v,0,0,0 0,4,v,0,0,0'"), 'rangée C dessinée : 3 emplacements = 2 caisses empilées + 1 plus haut, 1 seul en haut = en vrac')
         ok(await pg.evaluate("etgLayout([{cr: 0}], 1)[0].k === 'p' && etgLayout([{cr: 0}, {cr: 1}], 2).every(x => x.k === 'c' && !x.st) && etgLayout([0, 1, 2, 3].map(cr => ({cr})), 2).filter(x => x.st).length === 2"), 'étage : 1 en bas = palette, 2 côte à côte, 4 = 2 × 2')
-        ok(await pg.evaluate("document.querySelectorAll('#list .eg-sh').length === 2 && document.querySelectorAll('#list .eg-c').length === 6 && document.querySelector('#list .eg-c.full').textContent.startsWith('Vrac') && !!document.querySelector('#list .eg-c.k-p')"), 'liste : rangées, étagères et étages dessinés avec les mêmes règles')
-        ok(await pg.evaluate("etgParse({chemin: ['C45', 'A']}).lv === 5 && etgParse({chemin: ['C45', 'A']}).row === 'C' && etgParse({chemin: ['A', '11', '1']}).sh === 10"), 'codes d’emplacement compris (C45A, A / 11 / 1)')
+        ok(await pg.evaluate("document.querySelectorAll('#list .eg-row').length === 2 && document.querySelectorAll('#list .eg-row.open').length === 1 && document.querySelectorAll('#list .eg-row.open .eg-sh').length === 1 && document.querySelectorAll('#list .eg-row.open .eg-c').length === 5 && document.querySelector('#list .eg-c.full').textContent.startsWith('Vrac') && document.querySelector('#list').scrollWidth <= document.querySelector('#list').clientWidth + 1"), 'liste en texte : rangées, la rangée dessinée ouverte, ses étages en pastilles, sans défilement de côté')
+        ok(await pg.evaluate("etgParse({chemin: ['C45', 'A']}).lv === 5 && etgParse({chemin: ['C45', 'A']}).row === 'C' && etgParse({chemin: ['A', '11', '1']}).sh === 10 && (p => p.row === 'A' && p.sh === 20 && p.lv === 2 && p.pal === 2 && p.cr === null)(etgParse({chemin: ['A', '22', 'Palette 2']})) && etgCode(etgParse({chemin: ['A', '22', 'Palette 2']})) === 'A22 · Palette 2'"), 'codes d’emplacement compris (C45A, A / 11 / 1, A / 22 / Palette 2)')
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere.png'))
         box = await pg.evaluate("(() => { const r = document.querySelector('[data-hairline=etagere]').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()")
         found = False
@@ -355,8 +355,10 @@ async def main():
         await pg.mouse.click(box[0] + box[2] * gx / 100, box[1] + box[3] * gy / 100); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("S.sel.lieux === 'et3'"), 'étagère : un clic ouvre l’emplacement')
         await pg.evaluate("S.sel.lieux = null; render()"); await pg.wait_for_timeout(100)
-        await pg.click('#list .eg-t'); await pg.wait_for_timeout(200)
-        ok(await pg.evaluate("document.querySelector('.etg-h b').textContent === 'Rangée A'"), 'liste : un clic sur une étagère montre sa rangée à droite')
+        await pg.click('#list .eg-rh'); await pg.wait_for_timeout(200)
+        ok(await pg.evaluate("document.querySelector('.etg-h b').textContent === 'Rangée A' && document.querySelector('#list .eg-row.open .eg-rh b').textContent === 'Rangée A'"), 'liste : un clic sur une rangée l’ouvre et la montre à droite')
+        ok(await pg.evaluate("(t => t.includes('Palette 1') && t.includes('Palette 2'))(document.querySelector('#list .eg-row.open').textContent) && (s => s.includes('0,1,p,0,2,0') && s.includes('0,1,p,1,2,0'))(JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).map(c => c.join()).join(' '))"), 'palettes numérotées : côte à côte sur leur étage')
+        if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere-palettes.png'))
         await pg.click('.etg-go'); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("document.querySelector('.etg-h b').textContent === 'Rangée C' && document.querySelectorAll('[data-hairline=etagere] > svg').length === 1"), 'rangée suivante, dessinée une seule fois')
         # Recherche dans Emplacements : la caisse trouvée sort, avec un repère jusqu'au sol
@@ -376,6 +378,16 @@ async def main():
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-piece-etagere.png'))
         await pg.evaluate("go('lieux'); S.sel.lieux = null; render()"); await pg.wait_for_timeout(200)
         await pg.evaluate("tx(() => { db.lieux = db.lieux.filter(l => !String(l.id).startsWith('et')); db.pieces[0].stock = db.pieces[0].stock.filter(x => x.lieuId !== 'et3'); }); render()")
+        # Apparence : fond sombre comme l'ordinateur, ou choisi dans Options (réglage du compte)
+        await pg.emulate_media(color_scheme='dark'); await pg.evaluate("go('accueil'); render()"); await pg.wait_for_timeout(300)
+        lum = "(() => { const m = getComputedStyle(document.body).backgroundColor.match(/\\d+/g).map(Number); return (m[0] + m[1] + m[2]) / 3; })()"
+        ok(await pg.evaluate(lum) < 80 and await pg.evaluate("!!document.querySelector('#sidefx')"), 'sombre : suit l’ordinateur, et la scène météo reste dans la barre de gauche')
+        if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-sombre.png'))
+        await pg.evaluate("go('options'); S.opt = 'compte'; render()"); await pg.wait_for_timeout(200)
+        await pg.click('[data-act=theme][data-v=light]'); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate(lum) > 200 and await pg.evaluate("pref('theme') === 'light' && document.documentElement.dataset.theme === 'light'"), 'Options : « Clair » force le fond clair, gardé dans le compte')
+        await pg.click('[data-act=theme][data-v=auto]'); await pg.emulate_media(color_scheme='light'); await pg.wait_for_timeout(200)
+        ok(await pg.evaluate("!document.documentElement.dataset.theme"), 'Options : « Comme l’ordinateur » rétabli')
         # Barre latérale : couleur selon le moment de la journée (ici le soleil « se couche » à 8h30, il est 9h30)
         await pg.set_viewport_size({'width': 1300, 'height': 820})
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('accueil'); window.__m = METEO; METEO = {...(METEO || {}), day: todayISO(), at: Date.now(), sunrise: '07:40', sunset: '08:30', isDay: 0}; sideTint(); meteoHero()"); await pg.wait_for_timeout(400)

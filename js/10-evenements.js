@@ -394,8 +394,13 @@ const ACT = {
     fillDetail();
   },
   'etg-show'(d) {
-    S.etg = d.k;
+    S.etg = document.querySelector('.eg-row.open .eg-rh')?.dataset.k === d.k && !S.sel.lieux ? '' : d.k; // recliquer = refermer
     S.sel.lieux = null;
+    render();
+  },
+  theme(d) {
+    setPref('theme', d.v);
+    applyTheme(d.v);
     render();
   },
   goto(d) {

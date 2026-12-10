@@ -2141,12 +2141,13 @@ const SIDE_SCENE = `<svg class="mtn" viewBox="0 0 240 120" preserveAspectRatio="
 function sideTint() {
   const hero = $('.app > .hero');
   if (!hero) return;
+  /* la scène (ciel, soleil, lune, météo) tourne aussi en mode sombre */
   const wide = matchMedia('(min-width:1024px)').matches,
-    dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    dark = false;
   let back = $('#sidefx'),
     front = $('#sidefx2');
   if (!wide || dark) {
-    for (const k of ['--side-bg', '--side-grad', '--ink', '--muted', '--sunk', '--line']) hero.style.removeProperty(k);
+    for (const k of ['--side-bg', '--side-grad', '--ink', '--muted', '--sunk', '--line', '--surface']) hero.style.removeProperty(k);
     back?.remove();
     front?.remove();
     return;
@@ -2196,11 +2197,19 @@ function sideTint() {
   hero.style.setProperty('--side-grad', `linear-gradient(180deg, ${c} 0%, ${c} 22%, ${mid} 62%, ${sky} 100%)`);
   const darkTxt = lumOf(c) < 0.55;
   if (darkTxt) {
+    hero.style.removeProperty('--surface');
     hero.style.setProperty('--ink', '#EEF1F6');
     hero.style.setProperty('--muted', 'rgba(238,241,246,.68)');
     hero.style.setProperty('--sunk', 'rgba(255,255,255,.09)');
     hero.style.setProperty('--line', 'rgba(255,255,255,.12)');
-  } else for (const k of ['--ink', '--muted', '--sunk', '--line']) hero.style.removeProperty(k);
+  } else if (isDark()) {
+    /* site en sombre mais barre claire (le jour) : texte foncé, comme en mode clair */
+    hero.style.setProperty('--ink', '#1E2328');
+    hero.style.setProperty('--muted', 'rgba(30,35,40,.62)');
+    hero.style.setProperty('--sunk', 'rgba(255,255,255,.55)');
+    hero.style.setProperty('--line', 'rgba(30,35,40,.12)');
+    hero.style.setProperty('--surface', '#FFFFFF');
+  } else for (const k of ['--ink', '--muted', '--sunk', '--line', '--surface']) hero.style.removeProperty(k);
   hero.dataset.tint = darkTxt ? 'sombre' : 'clair';
   /* Décor : étoiles la nuit par temps clair (moins s'il y a des nuages), nuages qui passent, pluie ou neige qui tombe */
   /* jour de beau temps : soleil doux en haut, rayons qui tournent lentement, oiseaux de temps en temps */
@@ -2248,6 +2257,7 @@ function sideTint() {
   back.dataset.dark = darkness > 0.6 ? '1' : '';
 }
 setInterval(() => sideTint(), 5 * 60e3);
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => sideTint());
 function headBand() {
   const sub = $('#hsub');
   if (sub) sub.textContent = PAGE_L[S.view] || 'Maintenance Tridel';
@@ -2266,6 +2276,10 @@ function headBand() {
     it('semaine', 'warn', 'Cette semaine', sem, sem > 1 ? 'travaux' : 'travail');
 }
 function render() {
+  if (db) {
+    const t = pref('theme', 'auto');
+    if (t !== applyTheme.v) applyTheme(t);
+  }
   contIdx = null;
   initPour();
   fabMenu();
@@ -2317,8 +2331,9 @@ function render() {
     same = main.dataset.view === S.view;
   main.dataset.view = S.view;
   const html =
-    (bk ? `<button class="btn small back-nav" data-act="nav-back">${icon('chev')}Retour ${esc(/^les /.test(bl) ? 'aux ' + bl.slice(4) : /^le /.test(bl) ? 'au ' + bl.slice(3) : 'à ' + bl)}</button>` : '') +
-    VIEWS[S.view].shell().replace('</header>', '</header>' + am);
+    (bk
+      ? `<button class="btn small back-nav" data-act="nav-back">${icon('chev')}Retour ${esc(/^les /.test(bl) ? 'aux ' + bl.slice(4) : /^le /.test(bl) ? 'au ' + bl.slice(3) : 'à ' + bl)}</button>`
+      : '') + VIEWS[S.view].shell().replace('</header>', '</header>' + am);
   /* même page : mise à jour ciblée (et petits mouvements) ; autre page : on repart de zéro */
   MORPH.anim = same && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (same) morph(main, html, '#list, #detail');

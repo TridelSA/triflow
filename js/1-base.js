@@ -1,4 +1,22 @@
 'use strict';
+/* Apparence : 'auto' (comme l'ordinateur), 'light' (clair), 'dark' (sombre). Réglage du compte (pref 'theme'),
+   copie locale pour l'afficher dès le démarrage. */
+function applyTheme(v) {
+  const r = document.documentElement;
+  if (v === 'light' || v === 'dark') r.dataset.theme = v;
+  else delete r.dataset.theme;
+  applyTheme.v = v || 'auto';
+  try {
+    localStorage.setItem('tf-theme', applyTheme.v);
+  } catch (e) {}
+}
+try {
+  applyTheme(localStorage.getItem('tf-theme'));
+} catch (e) {}
+const isDark = () => {
+  const t = document.documentElement.dataset.theme;
+  return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+};
 /* TriFlow — Base : outils, icônes, menus, migrations des données, chargement local. (Fichiers chargés dans l'ordre par index.html.) */
 /* =====================================================================
    TriFlow — prototype local (v2)

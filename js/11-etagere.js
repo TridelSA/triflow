@@ -166,15 +166,21 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
             it.grip = mk('path', {class: 'nf'}, s.g);
             it.tag = mk('path', {class: 'nf lo'}, s.g);
           } else if (q.k === 'p') {
-            it.x0 = X + SIDE;
-            it.x1 = X + W1 - SIDE;
+            // q.st = nombre de places de l'étage (palettes numérotées côte à côte), q.x = la place
+            const n = q.st || 1,
+              sw = (W1 - 2 * SIDE - (n - 1) * GAP) / n;
+            it.x0 = X + SIDE + q.x * (sw + GAP);
+            it.x1 = it.x0 + sw;
             it.z = z;
             it.h = 5;
             for (let b = 0; b < 4; b++) it.parts.push(solid(g)); // three blocks and the deck
             it.s = it.parts[3];
           } else {
-            it.x0 = X + SIDE + 6;
-            it.x1 = X + W1 - SIDE - 6;
+            const n = q.st || 1,
+              sw = (W1 - 2 * SIDE - (n - 1) * GAP) / n,
+              m = n > 1 ? 2 : 6;
+            it.x0 = X + SIDE + q.x * (sw + GAP) + m;
+            it.x1 = it.x0 + sw - 2 * m;
             it.z = z;
             it.h = 9;
             for (let b = 0; b < 3; b++) it.parts.push(solid(g)); // parts laid on the shelf, no crate
@@ -208,7 +214,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
         it.grip.setAttribute('d', poly(onFace(rrect(xc - 6, it.z + CH - 3.6, xc + 6, it.z + CH - 1.6, 1, 4), y1)));
         it.tag.setAttribute('d', poly(onFace(rrect(xc - 9, it.z + 1.6, xc + 9, it.z + 4.6, 0.8, 3), y1)));
       } else if (it.k === 'p') {
-        const bw = 9,
+        const bw = Math.min(9, (it.x1 - it.x0) / 4),
           xs = [it.x0, xc - bw / 2, it.x1 - bw];
         xs.forEach((bx, b) => {
           const [o, n] = rings(bx, y0, bx + bw, y1, 1, 0.6);
@@ -217,10 +223,12 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
         const [o, n] = rings(it.x0, y0, it.x1, y1, 1, 0.8);
         put(it.parts[3], prism(P, front, o, n, it.z + 3.4, it.z + 5));
       } else {
+        const w = it.x1 - it.x0,
+          f = t => it.x0 + t * w;
         const bits = [
-          [it.x0, y0 + 8, it.x0 + 16, y0 + 22, 7],
-          [xc - 9, y0 + 12, xc + 7, y1 - 6, 5],
-          [it.x1 - 18, y0 + 4, it.x1 - 4, y0 + 16, 9]
+          [f(0), y0 + 8, f(0.23), y0 + 22, 7],
+          [f(0.37), y0 + 12, f(0.6), y1 - 6, 5],
+          [f(0.74), y0 + 4, f(0.94), y0 + 16, 9]
         ];
         bits.forEach(([a, b, c2, e, h], k) => {
           const [o, n] = rings(a, b, c2, e, 2.5, 1);
@@ -335,18 +343,38 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
 })();
 
 /** Code d'emplacement → {row, sh, lv, cr} (« C45A », « A / 11 / 1 », « C45 »…), ou null. cr = null sans caisse. */
+/** Code Tridel d'un emplacement, lu sur son chemin : « C45A », « C45 / A », « A / 22 / Palette 2 »…
+ *  Rangée (lettre) + étagère (dizaine) + étage (unité), puis ce qui est posé dessus :
+ *  une lettre = caisse (cr), « Palette 2 » = palette numérotée (pal), autre texte = élément nommé (nm). */
 function etgParse(l) {
-  const s = pathOf(l)
-    .join('')
-    .replace(/[\s./-]/g, '');
-  const m = s.match(/^([A-Za-z])(\d)(\d)([A-Za-z]|\d)?/);
+  const parts = pathOf(l)
+    .map(x => String(x).trim())
+    .filter(Boolean);
+  let head = '',
+    i = 0;
+  while (i < parts.length && head.replace(/[\s./-]/g, '').length < 3) head += parts[i++];
+  const h = head.replace(/[\s./-]/g, ''),
+    m = h.match(/^([A-Za-z])(\d)(\d)(.*)$/);
   if (!m) return null;
-  const cr = m[4] ? (/\d/.test(m[4]) ? +m[4] - 1 : m[4].toLowerCase().charCodeAt(0) - 97) : null;
-  return {row: m[1].toUpperCase(), sh: +m[2] * 10, lv: +m[3], cr: cr == null ? null : Math.max(0, cr)};
+  const tail = [m[4], ...parts.slice(i)].join(' ').trim(),
+    base = {row: m[1].toUpperCase(), sh: +m[2] * 10, lv: +m[3], cr: null, pal: null, nm: ''};
+  let mm;
+  if (!tail) return base;
+  if (/^[A-Ha-h]$/.test(tail)) return {...base, cr: tail.toLowerCase().charCodeAt(0) - 97};
+  if (/^[1-8]$/.test(tail)) return {...base, cr: +tail - 1};
+  if ((mm = tail.match(/^pal(?:ette)?\.?\s*(\d*)$/i))) return {...base, pal: mm[1] ? +mm[1] : 1};
+  return {...base, nm: tail};
 }
-const etgCode = x => x.row + x.sh / 10 + x.lv + (x.cr == null ? '' : 'ABCDEFGH'[x.cr] || '');
-/** Ce qui se pose sur un étage, d'après le nombre d'emplacements (voir en tête du fichier). */
+/** Code court affiché : C45A, A22 · Palette 2, B31 · Moteurs. */
+const etgCode = x =>
+  x.row + x.sh / 10 + x.lv + (x.cr != null ? 'ABCDEFGH'[x.cr] || '' : x.pal != null ? ' · Palette ' + x.pal : x.nm ? ' · ' + x.nm : '');
+/** Ce qui se pose sur un étage, d'après le nombre d'emplacements (voir en tête du fichier).
+ *  Palettes numérotées ou éléments nommés : côte à côte, la largeur partagée (st = nombre de places). */
 function etgLayout(arr, lv) {
+  if (arr.some(x => x.pal != null || x.nm)) {
+    const a = [...arr].sort((p, q) => (p.pal ?? 99) - (q.pal ?? 99) || coll.compare(p.nm || '', q.nm || '')).slice(0, 4);
+    return a.map((x, i) => ({...x, k: x.pal != null ? 'p' : 'v', x: i, st: a.length, up: 0}));
+  }
   const a = [...arr].sort((p, q) => (p.cr ?? -1) - (q.cr ?? -1));
   if (a.length === 1) return [{...a[0], k: lv === 1 ? 'p' : 'v', x: 0, st: 0, up: 0}];
   if (a.length === 2) return a.map((x, i) => ({...x, k: 'c', x: i, st: 0, up: 0}));
@@ -358,7 +386,6 @@ function etgLayout(arr, lv) {
     ];
   return a.slice(0, 4).map((x, i) => ({...x, k: 'c', x: i % 2, st: Math.floor(i / 2), up: 0}));
 }
-/** Pièces rangées dans un emplacement (nombre de pièces différentes). */
 const etgN = l => contentsOf(l.id).filter(x => x.qte > 0).length;
 /** Rangées d'une liste d'emplacements : [{key, row, salle, units: [{sh, lvs: {lv: [..]}}]}], plus le reste. */
 function etgRows(ls) {
@@ -376,6 +403,13 @@ function etgRows(ls) {
     if (!R.units.has(c.sh)) R.units.set(c.sh, {sh: c.sh, lvs: {}});
     (R.units.get(c.sh).lvs[c.lv] ||= []).push({l, ...c});
   }
+  for (const R of by.values())
+    for (const u of R.units.values())
+      for (const [lv, arr] of Object.entries(u.lvs))
+        if (arr.length > 1 && arr.some(x => x.cr == null && x.pal == null && !x.nm)) {
+          rest.push(...arr.filter(x => x.cr == null && x.pal == null && !x.nm).map(x => x.l));
+          u.lvs[lv] = arr.filter(x => x.cr != null || x.pal != null || x.nm);
+        }
   const rows = [...by.values()]
     .map(R => ({...R, units: [...R.units.values()].sort((a, b) => a.sh - b.sh).slice(0, 8)}))
     .sort((a, b) => coll.compare(a.row, b.row));
@@ -410,7 +444,7 @@ function etgStage(R, focus, rest, cls = '') {
     for (const [lv, arr] of Object.entries(u.lvs))
       for (const x of etgLayout(arr, +lv)) {
         const n = etgN(x.l),
-          what = x.k === 'p' ? 'palette · ' : x.k === 'v' ? 'en vrac · ' : '';
+          what = x.pal != null || x.nm ? '' : x.k === 'p' ? 'palette · ' : x.k === 'v' ? 'en vrac · ' : '';
         items.push([ui, +lv - 1, x.k, x.x, x.st, x.up]);
         labels.push(`${etgCode(x)} · ${what}${n ? n + ' ' + plural(n, 'pièce', 'pièces') : 'vide'}`);
         ids.push(x.l.id);
@@ -478,33 +512,49 @@ function etgPieceHTML(p) {
     'small'
   )}</div>`;
 }
-/** Liste de gauche : rangées → étagères côte à côte → étages (haut en bas), dessinés avec les mêmes règles. Rend {html, rest}. */
+/** Liste de gauche, en texte : une ligne par rangée (cliquer = l'ouvrir et la voir dessinée à droite) ;
+ *  ouverte, une ligne par étagère et par étage (du haut vers le bas), avec ses emplacements en pastilles. Rend {html, rest}. */
 function etgListHTML(ls, selId) {
   const {rows, rest} = etgRows(ls);
   if (!rows.length) return {html: '', rest};
-  const cell = x => {
+  const chip = x => {
     const n = etgN(x.l),
-      pos =
+      txt =
         x.k === 'c'
-          ? `grid-column:${x.x + 1};grid-row:${x.up ? '1 / span 2' : 2 - x.st}`
+          ? 'Caisse ' + ('ABCDEFGH'[x.cr] || '')
           : x.k === 'p'
-            ? 'grid-column:1 / span 2;grid-row:2'
-            : 'grid-column:1 / span 2;grid-row:1 / span 2';
-    const txt = x.k === 'p' ? 'Palette' : x.k === 'v' ? 'Vrac' : 'ABCDEFGH'[x.cr] || '·';
-    return `<button class="eg-c k-${x.k} ${n ? 'full' : ''} ${selId === x.l.id ? 'sel' : ''}" style="${pos}" data-act="select" data-id="${x.l.id}" title="${esc(etgCode(x))}${n ? ' · ' + n + ' ' + plural(n, 'pièce', 'pièces') : ' · vide'}">${txt}${n ? `<small>${n}</small>` : ''}</button>`;
+            ? x.pal != null
+              ? 'Palette ' + x.pal
+              : 'Palette'
+            : x.nm || 'Vrac';
+    return `<button class="eg-c k-${x.k} ${n ? 'full' : ''} ${selId === x.l.id ? 'sel' : ''}" data-act="select" data-id="${x.l.id}" title="${esc(etgCode(x))} · ${n ? n + ' ' + plural(n, 'pièce', 'pièces') : 'vide'}">${esc(txt)}${n ? `<small>${n}</small>` : ''}</button>`;
   };
+  // ouverte : celle choisie, sinon celle qui a le plus de pièces (comme le dessin de droite)
+  const openKey = S.etg ?? rows.reduce((a, b) => (etgPieces(b) > etgPieces(a) ? b : a)).key;
   const html = rows
     .map(R => {
-      const cols = R.units
-        .map(u => {
-          const top = Math.max(...Object.keys(u.lvs).map(Number));
-          let body = '';
-          for (let lv = top; lv >= 1; lv--)
-            body += `<div class="eg-lv"><span class="eg-n">${lv}</span><div class="eg-g">${u.lvs[lv] ? etgLayout(u.lvs[lv], lv).map(cell).join('') : ''}</div></div>`;
-          return `<div class="eg-sh"><button class="eg-t ${S.etg === R.key && !selId ? 'on' : ''}" data-act="etg-show" data-k="${esc(R.key)}" title="Voir la rangée ${esc(R.row)}">${esc(R.row + u.sh)}</button>${body}</div>`;
-        })
-        .join('');
-      return `<div class="eg-row"><p class="eg-rh">Rangée ${esc(R.row)}</p><div class="eg-shs">${cols}</div></div>`;
+      const all = R.units.flatMap(u => Object.values(u.lvs).flat()),
+        open = rows.length === 1 || openKey === R.key || all.some(x => x.l.id === selId),
+        np = etgPieces(R);
+      const body = open
+        ? R.units
+            .map(u => {
+              const lvs = Object.keys(u.lvs)
+                .map(Number)
+                .filter(lv => u.lvs[lv].length)
+                .sort((a, b) => b - a);
+              return `<div class="eg-sh"><span class="eg-t">${esc(R.row + u.sh)}<small>étagère</small></span><div class="eg-lvs">${lvs
+                .map(
+                  lv =>
+                    `<div class="eg-lv"><span class="eg-n" title="Étage ${lv}">${lv}</span><div class="eg-g">${etgLayout(u.lvs[lv], lv)
+                      .map(chip)
+                      .join('')}</div></div>`
+                )
+                .join('')}</div></div>`;
+            })
+            .join('')
+        : '';
+      return `<div class="eg-row ${open ? 'open' : ''}"><button class="eg-rh" data-act="etg-show" data-k="${esc(R.key)}" aria-expanded="${open}">${icon('chev')}<b>Rangée ${esc(R.row)}</b><span>${R.units.length} ${plural(R.units.length, 'étagère', 'étagères')} · ${np} ${plural(np, 'pièce', 'pièces')}</span></button>${body ? `<div class="eg-shs">${body}</div>` : ''}</div>`;
     })
     .join('');
   return {html: `<div class="eg">${html}</div>`, rest};
