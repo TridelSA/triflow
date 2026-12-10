@@ -2553,3 +2553,8 @@ b,strong,th{font-weight:600}
 .eg-c.k-p{border-radius:2px;border-bottom:4px double var(--muted);background:#e9dfc9}.eg-c.k-p.full{background:#dccda9}
 .eg-c.k-v{background:none;border-style:dotted}
 @media (prefers-color-scheme:dark){.eg-c.k-p{background:#4a4236}.eg-c.k-p.full{background:#5c5240}}
+
+/* Fiche pièce : la rangée où elle est rangée, sa caisse sortie */
+.pv-etg{margin:8px 0 4px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;border:1px solid var(--line);border-radius:var(--r-md)}
+.pv-etg .hl-etagere.small{width:min(100%,340px)}
+.pv-etg .hl-read{font-size:var(--t-sm)}

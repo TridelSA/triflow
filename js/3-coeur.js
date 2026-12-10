@@ -2317,7 +2317,7 @@ function render() {
     same = main.dataset.view === S.view;
   main.dataset.view = S.view;
   const html =
-    (bk ? `<button class="btn small back-nav" data-act="nav-back">${icon('chev')}Retour à ${esc(bl)}</button>` : '') +
+    (bk ? `<button class="btn small back-nav" data-act="nav-back">${icon('chev')}Retour ${esc(/^les /.test(bl) ? 'aux ' + bl.slice(4) : /^le /.test(bl) ? 'au ' + bl.slice(3) : 'à ' + bl)}</button>` : '') +
     VIEWS[S.view].shell().replace('</header>', '</header>' + am);
   /* même page : mise à jour ciblée (et petits mouvements) ; autre page : on repart de zéro */
   MORPH.anim = same && !matchMedia('(prefers-reduced-motion: reduce)').matches;

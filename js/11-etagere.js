@@ -24,6 +24,11 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
    * data-items: [unit, shelf, kind, place, stack, raise] each, kind "c" crate,
    * "p" pallet, "v" loose; data-units, data-rows; names from data-labels.
    * Hit test: the front of each thing in its rest place, a fixed quad.
+   *
+   * The handle also has focus(list): those things slide out and stay out, each
+   * with a dashed drop to the floor and a dot, the way a search lands on its
+   * place; and show(i): one thing slides out a moment and goes back, when what
+   * it holds has changed.
    */
   const {
     Cam,
@@ -43,6 +48,8 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     mk,
     solid,
     put,
+    flatDot,
+    place,
     register,
     pointer,
     disposer
@@ -77,14 +84,19 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
 
   function mount({stage, svg, read}, value) {
     const bag = disposer();
-    let names = null,
-      list = null;
+    let list = null;
     try {
-      names = JSON.parse(stage.getAttribute('data-labels') || 'null');
       list = JSON.parse(stage.getAttribute('data-items') || 'null');
     } catch (e) {
-      names = list = null;
+      list = null;
     }
+    const nameOf = a => {
+      try {
+        return (JSON.parse(stage.getAttribute('data-labels') || 'null') || [])[a];
+      } catch (e) {
+        return null;
+      }
+    };
     if (!Array.isArray(list) || !list.length) list = DEMO;
     const num = (k, d) => {
       const v = Number(stage.getAttribute(k));
@@ -97,8 +109,8 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     const W = UNITS * W1 + (UNITS - 1) * SG,
       H = FOOT + ROWS * LV + PT,
       zl = r => FOOT + r * LV;
-    const S = Math.min(2.1, 290 / (0.354 * (W + D + 30) + 0.866 * H), 330 / (0.707 * (W + D + 30)));
-    const C = Cam(45, 0.5, S);
+    const SC = Math.min(2.1, 290 / (0.354 * (W + D + 30) + 0.866 * H), 330 / (0.707 * (W + D + 30)));
+    const C = Cam(45, 0.5, SC);
     fit(
       C,
       [
@@ -215,7 +227,25 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
           put(it.parts[k], prism(P, front, o, n, it.z, it.z + h));
         });
       }
+      if (it.pin) {
+        const top = P(xc, y1, it.z),
+          foot = P(xc, y1 + 6, 0);
+        it.pin.line.setAttribute('d', 'M' + top[0] + ' ' + top[1] + 'L' + foot[0] + ' ' + foot[1]);
+        place(it.pin.dot, foot);
+      }
     }
+    function pinOn(it, on) {
+      if (on && !it.pin) {
+        it.pin = {line: mk('path', {class: 'dash nf'}, pins), dot: flatDot(pins, C, 2.2, 'dot')};
+        it.last = -1;
+      }
+      if (!on && it.pin) {
+        it.pin.line.remove();
+        it.pin.dot.remove();
+        it.pin = null;
+      }
+    }
+    const pins = mk('g', {}, svg); // drawn last: the drops stand in front of everything
     const mark = (it, on) => {
       it.s.sil.classList.toggle('hi', on);
       if (it.grip) it.grip.classList.toggle('hi', on);
@@ -236,8 +266,15 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     };
     const hit = p => quads.findIndex(q => q && within(q, p));
 
+    let focus = null,
+      poke = null;
     const B = register(stage, (_dt, now) => {
       let moving = false;
+      if (poke && now >= poke.until) {
+        poke = null;
+        setActive(act, true);
+      }
+      if (poke) moving = true;
       for (const it of all) {
         draw(it, tval(it.d, now) + (it.below ? tval(it.below.d, now) : 0));
         if (!tdone(it.d, now)) moving = true;
@@ -247,19 +284,21 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     bag.add(B.unregister);
 
     let act = -1;
-    const caption = a =>
-      a < 0 ? 'rest' : names && names[a] ? String(names[a]) : items[a].u + 1 + '·' + (items[a].r + 1) + '·' + items[a].k;
+    const caption = a => (a < 0 ? 'rest' : nameOf(a) ? String(nameOf(a)) : items[a].u + 1 + '·' + (items[a].r + 1) + '·' + items[a].k);
     function setActive(a, force) {
       if (a === act && !force) return;
       const now = performance.now(),
-        from = items[a >= 0 ? a : act >= 0 ? act : MARK] || all[0];
+        lead = a >= 0 ? a : poke ? poke.i : act >= 0 ? act : focus && focus.size ? [...focus][0] : MARK;
+      const from = items[lead] || all[0];
       act = a;
+      const out = it => (a >= 0 ? it.i === a : poke ? it.i === poke.i : focus ? focus.has(it.i) : false);
       for (const it of all) {
         const far = Math.max(Math.abs(it.u * 2 + it.x - from.u * 2 - from.x), Math.abs(it.r - from.r));
-        tset(it.d, a < 0 ? AJAR(it) * clamp(pull / 16, 0.4, 1.4) : it.i === a ? pull : 0, now, far * 40);
-        mark(it, a < 0 ? it.i === MARK : it.i === a);
+        tset(it.d, out(it) ? pull : a < 0 && !focus && !poke ? AJAR(it) * clamp(pull / 16, 0.4, 1.4) : 0, now, far * 40);
+        mark(it, a < 0 && !focus && !poke ? it.i === MARK : out(it));
+        pinOn(it, !!focus && focus.has(it.i));
       }
-      read.textContent = caption(a);
+      read.textContent = a >= 0 ? caption(a) : poke ? caption(poke.i) : focus && focus.size === 1 ? caption([...focus][0]) : 'rest';
       B.wake();
     }
     if (all.length) setActive(-1, true);
@@ -270,6 +309,15 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     return {
       set: v => {
         pull = v;
+        setActive(act, true);
+      },
+      focus: ids => {
+        focus = ids && ids.length ? new Set(ids.filter(i => items[i])) : null;
+        setActive(act, true);
+      },
+      show: i => {
+        if (!items[i]) return;
+        poke = {i, until: performance.now() + 1600};
         setActive(act, true);
       },
       destroy: bag.dispose
@@ -333,24 +381,27 @@ function etgRows(ls) {
     .sort((a, b) => coll.compare(a.row, b.row));
   return {rows, rest};
 }
-function etagereHTML(text) {
-  const all = db.salles
+/** Toutes les rangées du magasin. */
+function etgAllRows() {
+  return db.salles
     .filter(live)
     .flatMap(s =>
       etgRows(db.lieux.filter(l => l.salleId === s.id && liveLieu(l) && !isStatut(l))).rows.map(R => ({...R, salle: salleCode(s)}))
     );
-  if (!all.length) return placeholder('shelf', text);
-  const pieces = R =>
-    R.units.reduce(
-      (a, u) =>
-        a +
-        Object.values(u.lvs)
-          .flat()
-          .reduce((b, x) => b + etgN(x.l), 0),
-      0
-    );
-  let R = all.find(x => x.key === S.etg);
-  if (!R) R = all.reduce((a, b) => (pieces(b) > pieces(a) ? b : a));
+}
+const etgPieces = R =>
+  R.units.reduce(
+    (a, u) =>
+      a +
+      Object.values(u.lvs)
+        .flat()
+        .reduce((b, x) => b + etgN(x.l), 0),
+    0
+  );
+/** Quantité totale rangée dans un emplacement (pour voir ce qui change). */
+const etgQty = id => contentsOf(id).reduce((a, x) => a + (+x.qte || 0), 0);
+/** Le dessin d'une rangée. focus = emplacements à sortir (recherche, pièce), rest = texte sous le dessin. */
+function etgStage(R, focus, rest, cls = '') {
   const rows = Math.max(3, ...R.units.flatMap(u => Object.keys(u.lvs).map(Number)));
   const items = [],
     labels = [],
@@ -365,13 +416,67 @@ function etagereHTML(text) {
         ids.push(x.l.id);
       }
   });
+  return `<div class="hl-etagere ${cls}" data-hairline="etagere" role="img" aria-label="Rangée ${esc(R.row)} : chaque caisse est un emplacement" data-units="${R.units.length}" data-rows="${rows}" data-items="${esc(JSON.stringify(items))}" data-labels="${esc(JSON.stringify(labels))}" data-ids="${esc(JSON.stringify(ids))}" data-focus="${esc(JSON.stringify((focus || []).filter(id => ids.includes(id))))}" data-rest="${esc(rest)}"></div><p class="hl-read" aria-live="polite">${esc(rest)}</p>`;
+}
+/** Emplacements d'une rangée qui répondent à la recherche (code, note, pièce rangée). */
+function etgMatch(R, q) {
+  if (!q) return [];
+  const w = qWords(q);
+  return R.units
+    .flatMap(u => Object.values(u.lvs).flat())
+    .filter(x => {
+      const t = norm(
+        `${etgCode(x)} ${lieuCode(x.l)} ${x.l.note || ''} ${contentsOf(x.l.id)
+          .map(c => c.p.designation + ' ' + c.p.ref)
+          .join(' ')}`
+      );
+      return w.every(m => t.includes(m));
+    })
+    .map(x => x.l.id);
+}
+function etagereHTML(text) {
+  const all = etgAllRows();
+  if (!all.length) return placeholder('shelf', text);
+  const q = S.q.lieux || '';
+  let R = all.find(x => x.key === S.etg),
+    hits = R ? etgMatch(R, q) : [];
+  if (q && !hits.length) {
+    const best = all.map(x => [x, etgMatch(x, q)]).sort((a, b) => b[1].length - a[1].length)[0];
+    if (best && best[1].length) [R, hits] = best;
+  }
+  if (!R) R = all.reduce((a, b) => (etgPieces(b) > etgPieces(a) ? b : a));
   const k = all.indexOf(R),
     nav = (d, lab) =>
       all.length > 1
         ? `<button class="btn icon-only etg-go${d < 0 ? ' prev' : ''}" data-act="etg" data-k="${esc(all[(k + d + all.length) % all.length].key)}" aria-label="${lab}">${icon('chev')}</button>`
         : '';
-  const np = pieces(R);
-  return `<div class="placeholder hl-wrap"><div class="etg-h">${nav(-1, 'Rangée précédente')}<div><b>Rangée ${esc(R.row)}</b><span>${esc(R.salle)} · ${R.units.length} ${plural(R.units.length, 'étagère', 'étagères')} · ${np} ${plural(np, 'pièce', 'pièces')}</span></div>${nav(1, 'Rangée suivante')}</div><div class="hl-etagere" data-hairline="etagere" role="img" aria-label="Rangée ${esc(R.row)} : chaque caisse est un emplacement" data-units="${R.units.length}" data-rows="${rows}" data-items="${esc(JSON.stringify(items))}" data-labels="${esc(JSON.stringify(labels))}" data-ids="${esc(JSON.stringify(ids))}"></div><p class="hl-read" aria-live="polite">${esc(text)}</p></div>`;
+  const np = etgPieces(R),
+    rest = q
+      ? hits.length
+        ? `${hits.length} ${plural(hits.length, 'emplacement trouvé', 'emplacements trouvés')} dans la rangée ${R.row}`
+        : 'Rien trouvé ici'
+      : text;
+  return `<div class="placeholder hl-wrap"><div class="etg-h">${nav(-1, 'Rangée précédente')}<div><b>Rangée ${esc(R.row)}</b><span>${esc(R.salle)} · ${R.units.length} ${plural(R.units.length, 'étagère', 'étagères')} · ${np} ${plural(np, 'pièce', 'pièces')}</span></div>${nav(1, 'Rangée suivante')}</div>${etgStage(R, hits, rest)}</div>`;
+}
+/** Fiche pièce : la rangée où elle est rangée, sa caisse sortie (ou rien si l'emplacement n'a pas de code d'étagère). */
+function etgPieceHTML(p) {
+  const mine = p.stock.filter(s => s.qte > 0).map(s => s.lieuId);
+  if (!mine.length) return '';
+  const R = etgAllRows().find(R =>
+    R.units.some(u =>
+      Object.values(u.lvs)
+        .flat()
+        .some(x => mine.includes(x.l.id))
+    )
+  );
+  if (!R) return '';
+  const here = R.units.flatMap(u => Object.values(u.lvs).flat()).filter(x => mine.includes(x.l.id));
+  return `<div class="pv-etg">${etgStage(
+    R,
+    here.map(x => x.l.id),
+    `Rangée ${R.row} · ${here.map(etgCode).join(', ')}`,
+    'small'
+  )}</div>`;
 }
 /** Liste de gauche : rangées → étagères côte à côte → étages (haut en bas), dessinés avec les mêmes règles. Rend {html, rest}. */
 function etgListHTML(ls, selId) {
@@ -411,9 +516,12 @@ function hlMount() {
   for (const stage of document.querySelectorAll('[data-hairline]')) {
     const fig = HL_FIGS[stage.dataset.hairline];
     if (!fig) continue;
-    const sig = stage.dataset.labels + stage.dataset.items + stage.dataset.rows + stage.dataset.units,
+    const sig = stage.dataset.ids + stage.dataset.items + stage.dataset.rows + stage.dataset.units,
       was = HL_ON.get(stage);
-    if (was && was.sig === sig) continue;
+    if (was && was.sig === sig) {
+      hlUpdate(stage, was);
+      continue;
+    }
     if (was) was.h.destroy();
     stage.querySelectorAll(':scope > svg').forEach(x => x.remove());
     HL.inject(document);
@@ -422,8 +530,11 @@ function hlMount() {
       first = out ? out.textContent : '';
     const read = {
       set textContent(v) {
+        if (v === 'rest') stage._hlNote = null;
         stage._hlIdx = JSON.parse(stage.dataset.labels || '[]').indexOf(v);
-        if (out) out.textContent = v === 'rest' || stage._hlIdx < 0 ? first : v;
+        if (out)
+          out.textContent =
+            v === 'rest' || stage._hlIdx < 0 ? stage.dataset.rest || first : stage._hlNote && stage._hlNote[0] === v ? stage._hlNote[1] : v;
         stage.style.cursor = stage._hlIdx >= 0 ? 'pointer' : '';
       },
       get textContent() {
@@ -435,6 +546,31 @@ function hlMount() {
         const id = JSON.parse(stage.dataset.ids || '[]')[stage._hlIdx];
         if (id) ACT.goto({view: 'lieux', id});
       });
-    HL_ON.set(stage, {h: fig.mount({stage, svg, read}, fig.range[1]), sig});
+    const m = {h: fig.mount({stage, svg, read}, fig.range[1]), sig, focus: '', q: null};
+    HL_ON.set(stage, m);
+    hlUpdate(stage, m);
   }
+}
+/** Après un nouvel affichage : caisses à sortir (recherche), et caisse qui bouge si son contenu a changé. */
+function hlUpdate(stage, m) {
+  const ids = JSON.parse(stage.dataset.ids || '[]'),
+    labels = JSON.parse(stage.dataset.labels || '[]');
+  if (m.h.focus && stage.dataset.focus !== m.focus) {
+    m.focus = stage.dataset.focus;
+    const f = JSON.parse(m.focus || '[]');
+    m.h.focus(f.map(id => ids.indexOf(id)).filter(i => i >= 0));
+  }
+  const q = ids.map(id => (id ? etgQty(id) : 0));
+  if (m.q && m.h.show) {
+    const i = q.findIndex((v, k) => v !== m.q[k]);
+    if (i >= 0) {
+      const dv = q[i] - m.q[i];
+      stage._hlNote = [
+        labels[i],
+        `${labels[i].split(' · ')[0]} · ${dv > 0 ? '+' : '−'}${Math.abs(dv)} ${dv > 0 ? 'rangé' : 'sorti'}${Math.abs(dv) > 1 ? 's' : ''}`
+      ];
+      m.h.show(i);
+    }
+  }
+  m.q = q;
 }

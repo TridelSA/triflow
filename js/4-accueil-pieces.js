@@ -532,6 +532,7 @@ VIEWS.pieces = {
                 .join('')}</div>`
             : '<p class="empty-line">Rangée nulle part pour l’instant</p>'
         }
+        ${etgPieceHTML(p)}
         ${out.length ? `<div class="pd-where out">${out.map(x => `<div class="pd-loc">${plate(getLieu(x.lieuId))}<span class="t">hors magasin</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span></div>`).join('')}</div>` : ''}
         <button class="link pv-add" data-act="add-place" data-id="${p.id}">${icon('plus')}Ranger aussi ailleurs</button></section>
       ${ks.length ? `<section class="pv-sec"><h3>Équipements</h3><div class="pv-kks">${ks.map(k => `<div class="pv-k">${kksTag(k)}<span>${esc(k.designation)}</span></div>`).join('')}</div></section>` : ''}

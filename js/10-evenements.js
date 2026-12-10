@@ -867,8 +867,22 @@ document.addEventListener('input', e => {
   } else if (k === 'pieces' || k === 'interventions' || k === 'taches') {
     /* frappe rapide : on attend la fin d'une rafale de lettres avant de refaire la liste */
     clearTimeout(fillList.t);
-    fillList.t = setTimeout(fillList, 90);
-  } else fillList();
+    fillList.t = setTimeout(() => {
+      fillList();
+      /* Pièces sur ordinateur : la fiche suit la recherche (et son étagère glisse vers la bonne caisse) */
+      if (k === 'pieces' && S.q.pieces && matchMedia('(min-width: 981px)').matches) {
+        const f = filteredPieces()[0];
+        if (f && f.id !== S.sel.pieces) {
+          S.sel.pieces = f.id;
+          fillDetail();
+          fillList();
+        }
+      }
+    }, 90);
+  } else {
+    fillList();
+    if (k === 'lieux' && !S.sel.lieux) fillDetail();
+  }
 });
 document.addEventListener('change', e => {
   const c = e.target.dataset?.change;

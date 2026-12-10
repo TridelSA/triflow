@@ -359,6 +359,22 @@ async def main():
         ok(await pg.evaluate("document.querySelector('.etg-h b').textContent === 'Rangée A'"), 'liste : un clic sur une étagère montre sa rangée à droite')
         await pg.click('.etg-go'); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("document.querySelector('.etg-h b').textContent === 'Rangée C' && document.querySelectorAll('[data-hairline=etagere] > svg').length === 1"), 'rangée suivante, dessinée une seule fois')
+        # Recherche dans Emplacements : la caisse trouvée sort, avec un repère jusqu'au sol
+        await pg.evaluate("S.sel.lieux = null; S.etg = null; render()"); await pg.wait_for_timeout(200)
+        await pg.fill('#q-lieux', 'contacteur'); await pg.wait_for_timeout(1000)
+        ok(await pg.evaluate("JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.focus).includes('et3') && document.querySelectorAll('[data-hairline=etagere] svg path.dash').length === 1 && /C43C/.test(document.querySelector('.hl-read').textContent)"), 'recherche : la caisse trouvée sort, avec un repère')
+        if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere-recherche.png'))
+        await pg.fill('#q-lieux', ''); await pg.wait_for_timeout(300)
+        # Pièce ajoutée dans une caisse affichée : elle sort et dit « +3 rangés »
+        await pg.evaluate("tx(() => { db.pieces[0].stock.find(x => x.lieuId === 'et3').qte += 3; }); render()"); await pg.wait_for_timeout(400)
+        ok(await pg.evaluate("/C43C · \\+3 rangés/.test(document.querySelector('.hl-read').textContent)"), 'stock changé : la caisse sort et dit +3 rangés')
+        if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere-ajout.png'))
+        await pg.wait_for_timeout(1900)
+        # Fiche pièce : sa rangée dessinée, sa caisse sortie
+        await pg.evaluate("go('pieces'); S.sel.pieces = db.pieces[0].id; render()"); await pg.wait_for_timeout(500)
+        ok(await pg.evaluate("!!document.querySelector('.pv-etg [data-hairline=etagere]') && JSON.parse(document.querySelector('.pv-etg [data-hairline]').dataset.focus).includes('et3') && /C43C/.test(document.querySelector('.pv-etg .hl-read').textContent)"), 'fiche pièce : son étagère, sa caisse sortie')
+        if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-piece-etagere.png'))
+        await pg.evaluate("go('lieux'); S.sel.lieux = null; render()"); await pg.wait_for_timeout(200)
         await pg.evaluate("tx(() => { db.lieux = db.lieux.filter(l => !String(l.id).startsWith('et')); db.pieces[0].stock = db.pieces[0].stock.filter(x => x.lieuId !== 'et3'); }); render()")
         # Barre latérale : couleur selon le moment de la journée (ici le soleil « se couche » à 8h30, il est 9h30)
         await pg.set_viewport_size({'width': 1300, 'height': 820})
