@@ -583,7 +583,7 @@ async function bootCloud() {
   if (linkErr) return loginForm('Ce lien n’est plus valable. Demandez-en un nouveau (« Mot de passe oublié ? ») ou connectez-vous.');
   if (!data.session) return loginForm();
   if (recov) return loginForm('', 'newpw');
-  if (/type=signup/.test(h)) setTimeout(() => toast('Adresse confirmée : bienvenue dans TriFlow !'), 800);
+  if (/type=signup/.test(h)) setTimeout(() => toast('Adresse confirmée : bienvenue dans TriFlow'), 800);
   startCloud();
 }
 /* quiet = retour du réseau : la page reste affichée pendant la mise à jour (pas d'écran de chargement) */
@@ -962,7 +962,7 @@ const HELP = [
       'Dans <b>Travaux</b>, appuyez sur <b>Nouveau rapport</b> (onglet « En cours »), ou cochez ✓ sur un travail.',
       'Remplissez <b>Quoi ?</b>, <b>Où ?</b> (le KKS) et <b>Ce qui a été fait</b> : le bouton micro permet de dicter.',
       'Intervenants : vous êtes déjà dedans ; tapez le nom d’un collègue ou d’une entreprise pour l’ajouter.',
-      'Pièces utilisées, type : dans « Plus de détails ». <b>Enregistrer</b>.'
+      'Pièces prises au magasin : cherchez-les dans le rapport, réglez la quantité avec − et +. <b>Enregistrer</b>.'
     ]
   ],
   [
@@ -970,8 +970,7 @@ const HELP = [
     'Faire un travail',
     [
       '<b>Travaux</b> a trois onglets : <b>À faire</b>, <b>En cours</b> (rapports pas finis) et <b>Fait</b>.',
-      'Cliquez sur <b>✓</b> au bout de la ligne : « Non, juste cocher » ou « Oui, faire un rapport ».',
-      'Pour ne plus être interrogé : cochez « Retenir mon choix », ou réglez « Un rapport quand c’est fait ? » dans le travail.',
+      'Cliquez sur <b>✓</b> au bout de la ligne : le rapport s’ouvre, déjà rempli. Complétez et enregistrez.',
       'Un travail qui revient passe tout seul à sa prochaine date.'
     ]
   ],
@@ -1078,7 +1077,7 @@ function maybeWelcome() {
     body: `<ol class="welcome">
     ${first}
     <li><b>Votre semaine</b> est sur l’accueil : ce que le planning vous a attribué, jour par jour.</li>
-    <li><b>C’est fait ?</b> Dans <b>Travaux</b>, cochez ✓ : TriFlow demande s’il faut un rapport. Pour sortir une pièce : le bouton <b>Scanner</b> (au centre en bas sur téléphone) ou la fiche de la pièce.</li>
+    <li><b>C’est fait ?</b> Dans <b>Travaux</b>, cochez ✓ : le rapport s’ouvre, déjà rempli. Pour sortir une pièce : le bouton <b>Scanner</b> (au centre en bas sur téléphone) ou la fiche de la pièce.</li>
     <li><b>Perdu ?</b> Le bouton <b>?</b> en haut ouvre l’aide, en quelques lignes.</li></ol>`,
     onSave() {},
     onOpen(f, dd) {

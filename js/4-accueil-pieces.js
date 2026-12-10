@@ -41,7 +41,7 @@ VIEWS.accueil = {
           ? `<ul class="bt-rows">${rows.join('')}${O.slice(0, Math.max(1, 6 - rows.length))
               .map(irow)
               .join('')}</ul>`
-          : '<p class="bt-empty">Rien d’urgent. Bravo !</p>'
+          : '<p class="bt-empty">Rien d’urgent</p>'
       }
       <div class="bt-foot"><button class="btn small" data-act="new-tache">${icon('plus')}Nouveau travail</button><button class="btn small" data-act="new-int">${icon('report')}Nouveau rapport</button></div></section>`;
     /* Pièces : chercher tout de suite, les derniers mouvements, les pièces les plus sorties ce mois-ci */
@@ -166,7 +166,7 @@ VIEWS.accueil = {
           ? `<button class="md-it task" data-act="goto" data-view="taches" data-id="${t.id}">${mdot(tMet(t))}${esc(t.titre)}</button>`
           : `<span class="md-it">${esc(x.text)}</span>`;
       };
-      myday = `<section class="myday"><div class="md-h"><div><p class="md-k">Ma journée</p><h2>Bonjour ${esc(mp.prenom || niceName(mp.nom || persName(mp)))}</h2></div><span class="md-btns"><button class="btn" data-act="signal">${icon('bell')}Signaler un problème</button><button class="md-scan no-desk" data-act="scan">${icon('scan')}<span>Scanner une pièce</span></button><button class="md-scan desk-only" data-act="quick-move" data-type="sortie">${icon('out')}<span>Sortir une pièce</span></button></span></div>
+      myday = `<section class="myday"><div class="md-h"><div><h2>Ma journée</h2></div><span class="md-btns"><button class="btn" data-act="signal">${icon('bell')}Signaler un problème</button><button class="md-scan no-desk" data-act="scan">${icon('scan')}<span>Scanner une pièce</span></button><button class="md-scan desk-only" data-act="quick-move" data-type="sortie">${icon('out')}<span>Sortir une pièce</span></button></span></div>
         <div class="md-plan"><span class="md-l">${icon('calendar')}Au planning</span>${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui.</span>'}</div>
         ${mrows.length ? `<ul class="bt-rows">${mrows.slice(0, 5).join('')}</ul>${mrows.length > 5 ? `<button class="link" data-act="pour-set-go" data-v="p:${me}">Voir mes ${mrows.length} travaux</button>` : ''}` : '<p class="bt-empty">Aucun travail urgent pour vous. </p>'}</section>
         <h2 class="ov-h">Vue d’ensemble</h2>`;
@@ -206,8 +206,8 @@ VIEWS.accueil = {
         ini = mp ? ((mp.prenom || '')[0] || '') + ((mp.nom || '')[0] || '') : '';
       return `<div class="mhome">
         <div class="mh-top"><img class="mh-logo" src="icon-192.png?v=202611162221" alt="TriFlow" width="34" height="34"><button class="mh-av" data-act="navplus" aria-label="Mon compte, options et aide" title="Options et aide">${esc(ini.toUpperCase() || '…')}</button></div>
-        <h1 class="mh-h">Bonjour${mp ? ' ' + esc(mp.prenom || niceName(mp.nom || persName(mp))) : ''}</h1>
-        <p class="mh-date">${DAYN[(dt.getDay() + 6) % 7]} ${dt.getDate()} ${MOIS_L[dt.getMonth()]} · semaine ${isoWeek(today)}</p>
+        <h1 class="mh-h">${DAYN[(dt.getDay() + 6) % 7]} ${dt.getDate()} ${MOIS_L[dt.getMonth()]}</h1>
+        <p class="mh-date">Semaine ${isoWeek(today)}</p>
         ${mp ? `<section class="mh-card"><p class="mh-lbl">Au planning aujourd’hui</p><div class="md-plan">${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui.</span>'}</div></section>` : ''}
         <p class="mh-lbl">${me ? 'Mes travaux' : 'Travaux urgents'}</p>
         ${rows.length || reps.length ? `<ul class="mh-card mh-list">${rows.slice(0, 6).join('')}${reps.map(rrow).join('')}</ul>${rows.length > 6 ? `<button class="mh-more" data-act="pour-set-go" data-v="${me ? 'p:' + me : ''}">Voir les ${rows.length} travaux ›</button>` : ''}` : `<div class="mh-card mh-ok">${icon('check')}<span>Rien d’urgent${me ? ' pour vous' : ''}.</span></div>`}
