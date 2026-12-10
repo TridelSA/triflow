@@ -2475,3 +2475,15 @@ dialog.dlg{border:1px solid var(--line)}
 .pv-row .pwx{margin:0 !important;border:0;padding:0 !important}
 .pwx-d{flex-direction:row !important}
 .pwx-d > *{grid-area:auto !important}
+/* Planning : quelque chose est écrit pour une personne qui est devenue indisponible (congé, rotation…) → hachures jaunes */
+.pc.pclash{outline:2px solid #E0A800 !important;outline-offset:-2px;
+  background:repeating-linear-gradient(135deg,rgba(251,220,23,.42) 0 7px,rgba(251,220,23,.12) 7px 14px) !important}
+.pc.pclash .pabs{color:#7A5A00;background:#FFF1B8}
+.pclash-bar{border-color:#E8C547 !important;background:#FFF8D6 !important}
+.pclash-bar > .ico,.pclash-bar b{color:#8A6300 !important}
+@media (prefers-color-scheme:dark){ .pc.pclash{background:repeating-linear-gradient(135deg,rgba(251,220,23,.25) 0 7px,rgba(251,220,23,.06) 7px 14px) !important} .pclash-bar{background:#3A3215 !important} }
+/* Ordinateur : lignes de métier fines (moins de hauteur perdue) */
+@media (min-width:761px){
+  .wkgrid tr.pg th{padding:3px 10px !important;font-size:.7rem !important;line-height:1.3;letter-spacing:.03em}
+  .wkgrid tr.pg th .mdot{width:7px;height:7px}
+}
