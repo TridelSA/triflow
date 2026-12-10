@@ -22,7 +22,7 @@ Pas d'outil de compilation : `index.html` (squelette) charge `css/triflow.css` p
 | Fichier | Contenu |
 |---|---|
 | `css/triflow.css` | Tous les styles. Couleurs dans `:root` et `prefers-color-scheme: dark`. Règles téléphone : `@media (max-width:760px)` (plusieurs blocs). |
-| `logo.svg` | Logo TriFlow (décembre 2026) : tuile vert Tridel, un « T » blanc dont le pied tourne en flèche (le flux du travail), ruban vert clair / jaune / orange / rouge en bas (avec le vert de la tuile : les cinq couleurs Tridel). Les icônes PNG en sont tirées par `python3 outils/logo.py` ; après un changement, mettre un nouveau `?v=` sur les icônes (index.html, manifest.json). |
+| `logo.svg` | Logo TriFlow (décembre 2026) : tuile vert Tridel en léger dégradé, engrenage blanc aux dents arrondies (la maintenance) avec au centre une flamme jaune → orange → rouge, les couleurs chaudes du logo Tridel (l'incinération). Les icônes PNG en sont tirées par `python3 outils/logo.py` ; après un changement, mettre un nouveau `?v=` sur les icônes (index.html, manifest.json). |
 | `sw.js` | Fonctionnement sans réseau (garde le site sur l'appareil). Ne jamais y mettre en cache la base Supabase. |
 | `js/qrcode.js` | Bibliothèque QR (ne pas modifier). |
 | `js/1-base.js` | Outils, **`morph()`** (mise à jour ciblée du HTML, utilisée par `render`), `ICONS`, `menu()`, migrations des données (`migrate`, drapeaux `d.meta.xxxV`). |
