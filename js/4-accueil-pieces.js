@@ -430,9 +430,9 @@ function filteredPieces() {
 /* État du stock d'une pièce : en stock / stock bas / épuisé, et petite jauge par rapport au minimum (le minimum est au milieu) */
 VIEWS.pieces = {
   shell:
-    () => `<header class="page-head"><h1>Pièces</h1><div class="tools">${searchBox('pieces', 'Rechercher une pièce…')}<button class="btn icon-only no-desk" data-act="scan" title="Scanner un QR code" aria-label="Scanner un QR code">${icon('scan')}</button><button class="btn primary" data-act="new-piece">${icon('plus')}Nouvelle pièce</button>
+    () => `<header class="page-head"><h1>Pièces</h1><div class="tools"><button class="btn primary" data-act="new-piece">${icon('plus')}Nouvelle pièce</button>
 <span class="head-tools">${toolBtn(['xl-pieces', 'Exporter en Excel', 'excel', {}])}${toolBtn(['labels-list', 'Imprimer les étiquettes QR', 'qr', {}])}${canDel() ? toolBtn(['dups', 'Trouver les doublons', 'merge', {}]) : ''}${toolBtn(archItem('pieces'))}</span></div></header>
-    <div class="split"><section class="pane" id="list"></section><section class="pane detail" id="detail"></section></div>`,
+    <div class="split psplit"><section class="pane plpane"><div class="pl-q">${searchBox('pieces', 'Rechercher une pièce…')}<button class="btn icon-only no-desk" data-act="scan" title="Scanner un QR code" aria-label="Scanner un QR code">${icon('scan')}</button></div><div id="list"></div></section><section class="pane detail" id="detail"></section></div>`,
   list() {
     const rows = filteredPieces();
     if (!db.pieces.length) return empty('Aucune pièce', '<p>Créez la première avec « Nouvelle pièce »</p>');
@@ -517,11 +517,11 @@ VIEWS.pieces = {
     ].join('');
     return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Liste des pièces</button>${archBanner('pieces', p)}
       <div class="pv-top"><div class="pv-id">${p.photos?.length ? `<span class="pv-ph">${photoImg(p.photos[0].path)}</span>` : ''}<div><h2 class="pd-title">${esc(p.designation)}</h2>
-        <p class="pv-meta"><span class="mono">${esc(p.ref)}</span>${p.fabricant ? ` · ${esc(p.fabricant)}` : ''}${p.refFab ? ` <span class="mono">${esc(p.refFab)}</span>` : ''}</p></div></div>
+        <p class="pv-meta"><span class="pv-ref" title="Code article">${icon('tag')}<span class="mono">${esc(p.ref)}</span></span>${p.fabricant ? ` · ${esc(p.fabricant)}` : ''}${p.refFab ? ` <span class="mono">${esc(p.refFab)}</span>` : ''}</p></div></div>
         <div class="pv-act"><button class="btn" data-act="edit-piece" data-id="${p.id}">${icon('edit')}Modifier</button><span class="head-tools">${tools}</span></div></div>
-      <div class="pv-stock"><div class="pv-q"><b>${num(dispo(p))}</b><span>${esc(p.unite)} en magasin</span></div><button class="btn primary" data-act="move" data-id="${p.id}" data-type="sortie">${icon('move')}Mouvement</button></div>
-      <div class="pd-mbar"><button class="btn big-out" data-act="quick-out" data-id="${p.id}">− Sortir</button><button class="btn big-in" data-act="quick-out" data-id="${p.id}">+ Entrer</button></div>
-      <section class="pv-sec"><h3>Où la trouver</h3>
+      <div class="pv-key">
+        <div class="pv-kq"><span class="pv-kl">En magasin</span><div class="pv-q"><b>${num(dispo(p))}</b><span>${esc(p.unite)}</span></div><button class="btn primary" data-act="move" data-id="${p.id}" data-type="sortie">${icon('move')}Mouvement</button></div>
+        <div class="pv-kw"><span class="pv-kl">Où la trouver</span>
         ${
           phys.length
             ? `<div class="pd-where">${phys
@@ -532,9 +532,10 @@ VIEWS.pieces = {
                 .join('')}</div>`
             : '<p class="empty-line">Rangée nulle part pour l’instant</p>'
         }
-        ${etgPieceHTML(p)}
         ${out.length ? `<div class="pd-where out">${out.map(x => `<div class="pd-loc">${plate(getLieu(x.lieuId))}<span class="t">hors magasin</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span></div>`).join('')}</div>` : ''}
-        <button class="link pv-add" data-act="add-place" data-id="${p.id}">${icon('plus')}Ranger aussi ailleurs</button></section>
+        <button class="link pv-add" data-act="add-place" data-id="${p.id}">${icon('plus')}Ranger aussi ailleurs</button></div>
+      </div>
+      <div class="pd-mbar"><button class="btn big-out" data-act="quick-out" data-id="${p.id}">− Sortir</button><button class="btn big-in" data-act="quick-out" data-id="${p.id}">+ Entrer</button></div>
       ${ks.length ? `<section class="pv-sec"><h3>Équipements</h3><div class="pv-kks">${ks.map(k => `<div class="pv-k">${kksTag(k)}<span>${esc(k.designation)}</span></div>`).join('')}</div></section>` : ''}
       ${
         true

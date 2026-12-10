@@ -492,26 +492,6 @@ function etagereHTML(text) {
       : text;
   return `<div class="placeholder hl-wrap"><div class="etg-h">${nav(-1, 'Rangée précédente')}<div><b>Rangée ${esc(R.row)}</b><span>${esc(R.salle)} · ${R.units.length} ${plural(R.units.length, 'étagère', 'étagères')} · ${np} ${plural(np, 'pièce', 'pièces')}</span></div>${nav(1, 'Rangée suivante')}</div>${etgStage(R, hits, rest)}</div>`;
 }
-/** Fiche pièce : la rangée où elle est rangée, sa caisse sortie (ou rien si l'emplacement n'a pas de code d'étagère). */
-function etgPieceHTML(p) {
-  const mine = p.stock.filter(s => s.qte > 0).map(s => s.lieuId);
-  if (!mine.length) return '';
-  const R = etgAllRows().find(R =>
-    R.units.some(u =>
-      Object.values(u.lvs)
-        .flat()
-        .some(x => mine.includes(x.l.id))
-    )
-  );
-  if (!R) return '';
-  const here = R.units.flatMap(u => Object.values(u.lvs).flat()).filter(x => mine.includes(x.l.id));
-  return `<div class="pv-etg">${etgStage(
-    R,
-    here.map(x => x.l.id),
-    `Rangée ${R.row} · ${here.map(etgCode).join(', ')}`,
-    'small'
-  )}</div>`;
-}
 /** Liste de gauche, en texte : une ligne par rangée (cliquer = l'ouvrir et la voir dessinée à droite) ;
  *  ouverte, une ligne par étagère et par étage (du haut vers le bas), avec ses emplacements en pastilles. Rend {html, rest}. */
 function etgListHTML(ls, selId) {

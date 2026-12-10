@@ -373,9 +373,6 @@ async def main():
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere-ajout.png'))
         await pg.wait_for_timeout(1900)
         # Fiche pièce : sa rangée dessinée, sa caisse sortie
-        await pg.evaluate("go('pieces'); S.sel.pieces = db.pieces[0].id; render()"); await pg.wait_for_timeout(500)
-        ok(await pg.evaluate("!!document.querySelector('.pv-etg [data-hairline=etagere]') && JSON.parse(document.querySelector('.pv-etg [data-hairline]').dataset.focus).includes('et3') && /C43C/.test(document.querySelector('.pv-etg .hl-read').textContent)"), 'fiche pièce : son étagère, sa caisse sortie')
-        if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-piece-etagere.png'))
         await pg.evaluate("go('lieux'); S.sel.lieux = null; render()"); await pg.wait_for_timeout(200)
         await pg.evaluate("tx(() => { db.lieux = db.lieux.filter(l => !String(l.id).startsWith('et')); db.pieces[0].stock = db.pieces[0].stock.filter(x => x.lieuId !== 'et3'); }); render()")
         # Apparence : fond sombre comme l'ordinateur, ou choisi dans Options (réglage du compte)

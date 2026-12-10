@@ -2577,9 +2577,6 @@ b,strong,th{font-weight:600}
 /* Liste des emplacements : rangées → étagères côte à côte → étages (haut en bas) → caisses 2 × 2, comme au magasin */
 
 /* Fiche pièce : la rangée où elle est rangée, sa caisse sortie */
-.pv-etg{margin:8px 0 4px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;border:1px solid var(--line);border-radius:var(--r-md)}
-.pv-etg .hl-etagere.small{width:min(100%,340px)}
-.pv-etg .hl-read{font-size:var(--t-sm)}
 
 /* Page Emplacements : liste resserrée à gauche, l'étagère prend la place à droite et remplit son cadre */
 @media (min-width:981px){
@@ -2621,3 +2618,29 @@ b,strong,th{font-weight:600}
 .eg-c.sel{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .eg-c.k-v{border-style:dashed}
 @media (max-width:760px){.eg-c{min-height:36px}.eg-shs{padding-left:8px}}
+
+/* Pièces : recherche en tête de la liste, liste resserrée, fiche plus large ; l'essentiel (quantité + où) dans un cadre */
+.plpane{display:flex;flex-direction:column}
+.pl-q{display:flex;gap:8px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}
+.pl-q .search{flex:1;min-width:0;width:auto;max-width:none}
+.plpane > #list{flex:1;min-height:0}
+@media (min-width:981px){
+  .split.psplit{grid-template-columns:minmax(320px,.8fr) minmax(0,1.2fr)}
+  #main > .split.psplit > .plpane{overflow:hidden}
+  .plpane > #list{overflow:auto}
+}
+@media (max-width:760px){ .split.has-sel .plpane{display:none} .split.has-sel #list{display:block} }
+.pv-ref{display:inline-flex;align-items:center;gap:4px}
+.pv-ref .ico{width:14px;height:14px;color:var(--muted)}
+.pv-key{display:grid;grid-template-columns:minmax(150px,.6fr) minmax(0,1.4fr);border:1px solid var(--line);border-radius:var(--r-lg);margin:4px 0 8px}
+.pv-key > div{padding:16px;min-width:0}
+.pv-kq{display:flex;flex-direction:column;align-items:flex-start;gap:12px;border-right:1px solid var(--line)}
+.pv-kl{display:block;margin-bottom:8px;font-size:var(--t-sm);font-weight:500;color:var(--muted)}
+.pv-kq .pv-kl{margin:0}
+.pv-kq .pv-q b{font-size:2.8rem}
+.pv-kq .pv-q span{margin-left:6px}
+.pv-kq .btn.primary{margin-top:auto}
+.pv-kw .pd-where{display:flex;flex-direction:column;gap:8px}
+.pv-kw .pv-add{margin-top:8px}
+@media (max-width:760px){ .pv-key{grid-template-columns:1fr} .pv-kq{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between} .pv-kq .pv-kl{width:100%} .pv-kq .btn.primary{margin:0} }
+@media (min-width:761px){ .pv-top{flex-direction:row;align-items:flex-start;justify-content:space-between} .pv-act{align-self:flex-start} }
