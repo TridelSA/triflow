@@ -155,11 +155,13 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
         block(g, X, -POST, X + POST, 0, 0, H, 0.8, 0.5);
       }
       for (let r = 0; r < ROWS; r++) {
-        const z = zl(r);
-        block(g, X, -D, X + W1, 0, z - PT, z, 1, 0.8);
         const here = list
           .map((q, i) => ({i, k: q[2], x: q[3], st: q[4], up: q[5] || 0}))
           .filter((q, i) => list[i][0] === u && list[i][1] === r);
+        // palettes CFF tout en bas d'un rayon : posées par terre, sans tablette
+        const floor = !ARM && r === 0 && here.length && here.every(q => q.k === 'p');
+        const z = floor ? 0 : zl(r);
+        if (!floor) block(g, X, -D, X + W1, 0, z - PT, z, 1, 0.8);
         here.sort((a, b) => a.x - b.x || a.st - b.st);
         for (const q of here) {
           const it = {i: q.i, u, r, k: q.k, x: q.x, st: q.st, d: tween(0), last: -1, parts: []};
