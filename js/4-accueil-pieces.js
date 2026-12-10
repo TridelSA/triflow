@@ -899,7 +899,7 @@ VIEWS.lieux = {
   detail() {
     const l = getLieu(S.sel.lieux);
     if (l && !liveLieu(l)) return archBanner(l.arch ? 'lieux' : 'salles', l.arch ? l : getSalle(l.salleId));
-    if (!l) return casierHTML('Choisissez un emplacement');
+    if (!l) return etagereHTML('Choisissez un emplacement');
     const s = getSalle(l.salleId),
       items = contentsOf(l.id);
     const parts = [

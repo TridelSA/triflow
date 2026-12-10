@@ -389,6 +389,10 @@ const ACT = {
     fillDetail();
     scrollDetail();
   },
+  etg(d) {
+    S.etg = d.k;
+    fillDetail();
+  },
   goto(d) {
     if (d.view !== S.view || S.sel[d.view] !== d.id) {
       S.back.push({
