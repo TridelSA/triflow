@@ -205,7 +205,7 @@ VIEWS.accueil = {
       const dt = new Date(today + 'T12:00:00'),
         ini = mp ? ((mp.prenom || '')[0] || '') + ((mp.nom || '')[0] || '') : '';
       return `<div class="mhome">
-        <div class="mh-top"><img class="mh-logo" src="icon-192.png?v=202611162221" alt="TriFlow" width="34" height="34"><button class="mh-av" data-act="navplus" aria-label="Mon compte, options et aide" title="Options et aide">${esc(ini.toUpperCase() || '…')}</button></div>
+        <div class="mh-top"><img class="mh-logo" src="icon-192.png?v=202612102046" alt="TriFlow" width="34" height="34"><button class="mh-av" data-act="navplus" aria-label="Mon compte, options et aide" title="Options et aide">${esc(ini.toUpperCase() || '…')}</button></div>
         <h1 class="mh-h">${DAYN[(dt.getDay() + 6) % 7]} ${dt.getDate()} ${MOIS_L[dt.getMonth()]}</h1>
         <p class="mh-date">Semaine ${isoWeek(today)}</p>
         ${motHTML('mh-mot')}

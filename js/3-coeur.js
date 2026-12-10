@@ -2275,6 +2275,16 @@ function headBand() {
     `<span class="hb-i hb-day">${meteoHTML()}${DAYN[(dt.getDay() + 6) % 7]} ${dt.getDate()} ${MOIS_L[dt.getMonth()]} <span class="muted">· sem. ${isoWeek(today)}</span></span>` +
     it('retard', 'bad', 'En retard', ret, ret > 1 ? 'travaux' : 'travail') +
     it('semaine', 'warn', 'Cette semaine', sem, sem > 1 ? 'travaux' : 'travail');
+  /* Barre de gauche (ordinateur) : la date et les deux compteurs y remplacent le bandeau du haut */
+  const sd = $('#sideday');
+  if (sd)
+    sd.innerHTML = `<p class="sd-d">${DAYN[(dt.getDay() + 6) % 7]} ${dt.getDate()} ${MOIS_L[dt.getMonth()]}</p><p class="sd-w">Semaine ${isoWeek(today)}</p><div class="sd-c"><button class="sd-i ${ret ? 'bad' : ''}" data-act="hband" data-f="retard"><b>${ret}</b>en retard</button><button class="sd-i ${sem ? 'warn' : ''}" data-act="hband" data-f="semaine"><b>${sem}</b>cette semaine</button></div>`;
+  const nb = $('#nb-taches');
+  if (nb) {
+    nb.hidden = !ret;
+    nb.textContent = ret > 99 ? '99+' : ret;
+    nb.title = `${ret} en retard`;
+  }
 }
 function render() {
   if (db) {
