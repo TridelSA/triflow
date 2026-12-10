@@ -122,6 +122,30 @@ const ACT = {
     go('taches');
   },
   wsys: () => sysPickDialog(),
+  uz(d, el) {
+    const u = USINE.find(x => x.z === (el.closest('[data-uz]') || el).dataset.uz);
+    if (!u) return;
+    if ($('#kiosk')) kioskClose();
+    S.wsys = u.p.join(',');
+    S.pour = '';
+    S.tf = '';
+    S.back = [];
+    go('taches');
+  },
+  'ret-go'(d) {
+    S.tf = d.f;
+    S.pour = '';
+    S.wsys = '';
+    S.back = [];
+    go('taches');
+  },
+  mot: () => motDialog(),
+  kiosk: () => kioskOpen(),
+  'kiosk-close': () => kioskClose(),
+  'kiosk-go'(d) {
+    HOME.kp = +d.i;
+    kioskPaint();
+  },
   'wsys-clear'() {
     S.wsys = '';
     fillList();
@@ -815,6 +839,16 @@ document.addEventListener('click', e => {
     toast(x.message, 'bad');
   }
 });
+/* L'usine de l'accueil : survoler une partie dit ses travaux */
+const uzRead = e => {
+  const g = e.target.closest && e.target.closest('[data-uz]'),
+    out = $('.uz-read');
+  if (!g || !out) return;
+  const u = USINE.find(x => x.z === g.dataset.uz);
+  if (u) out.textContent = uzLine(u, uzCounts()[u.z]);
+};
+document.addEventListener('mouseover', uzRead);
+document.addEventListener('focusin', uzRead);
 document.addEventListener('input', e => {
   if (!e.target.matches('[data-jq]')) return;
   clearTimeout(jrnRefresh.t);
@@ -824,10 +858,11 @@ document.addEventListener('input', e => {
   }, 300);
 });
 document.addEventListener('keydown', e => {
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('tr[data-act]')) {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('tr[data-act], g[data-act]')) {
     e.preventDefault();
-    e.target.click();
+    ACT[e.target.dataset.act]?.(e.target.dataset, e.target);
   }
+  if (e.key === 'Escape' && $('#kiosk')) kioskClose();
   if (e.key === '/' && !e.target.closest('input,textarea,select,dialog')) {
     e.preventDefault();
     const q = document.querySelector('.page-head input[type=search]');

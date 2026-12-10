@@ -395,7 +395,7 @@ async function loadPrev() {
     try {
       localStorage.setItem('tf-prev', JSON.stringify(PREV));
     } catch (e) {}
-    if (S.view === 'planning') render();
+    if (S.view === 'planning' || S.view === 'accueil') render();
   } catch (e) {
   } finally {
     prevBusy = false;
@@ -622,7 +622,6 @@ function planCheckDialog() {
     days = Array.from({length: 5}, (_, i) => isoAdd(mon, i)),
     ppl = planPeople(),
     conge = planPeople.conge || [];
-  const late = planSideTasks(days, ppl).filter(t => pKey(t, days[0], days[4]) === 'retard');
   const wk = planSideTasks(days, ppl).filter(t => pKey(t, days[0], days[4]) === 'semaine');
   const abs = planClashes(days[0], isoAdd(mon, 6));
   const empty = ppl.filter(
@@ -645,7 +644,6 @@ function planCheckDialog() {
     saveLabel: `${icon('printer')}Imprimer A3`,
     body: `<div class="pcheck">
       ${row(!abs.length, 'bad', abs.length ? `${nbs(abs.length, 'chose prévue', 'choses prévues')} pour une personne absente` : 'Personne d’absent n’a de travail prévu', abs.length ? `<p>${abs.slice(0, 8).map(clashTxt).join('<br>')}</p>` : '')}
-      ${row(!late.length, 'bad', late.length ? `${late.length} travail${late.length > 1 ? 'x' : ''} en retard pas encore placé${late.length > 1 ? 's' : ''}` : 'Aucun travail en retard oublié', late.length ? `<ul>${titles(late)}</ul>` : '')}
       ${row(!wk.length, 'warn', wk.length ? `${wk.length} travail${wk.length > 1 ? 'x' : ''} prévu${wk.length > 1 ? 's' : ''} cette semaine, pas encore placé${wk.length > 1 ? 's' : ''}` : 'Les travaux de la semaine sont placés', wk.length ? `<ul>${titles(wk)}</ul>` : '')}
       ${row(!empty.length, 'warn', empty.length ? `${empty.length} personne${empty.length > 1 ? 's' : ''} disponible${empty.length > 1 ? 's' : ''} sans rien de prévu` : 'Tout le monde a quelque chose de prévu', empty.length ? `<p>${names(empty)}</p>` : '')}
       ${conge.length ? row(true, '', `Pas disponibles cette semaine : ${conge.length}`, `<p>${names(conge)}</p>`) : ''}</div>

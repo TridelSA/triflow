@@ -384,6 +384,7 @@ const CLOUD = {
       clearTimeout(this.jt);
       this.jt = setTimeout(() => {
         if ($('[data-jrn]')) jrnRefresh();
+        filRefresh();
       }, 400);
       return;
     }

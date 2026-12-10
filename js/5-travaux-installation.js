@@ -89,7 +89,7 @@ const intText = i =>
 const wsysOk = kid => {
   if (!S.wsys) return true;
   const k = getKks(kid);
-  return !!k && sysEff(k.code).startsWith(S.wsys);
+  return !!k && S.wsys.split(',').some(w => sysEff(k.code).startsWith(w));
 };
 function baseTaches() {
   const w = qWords(S.q.taches);
@@ -112,7 +112,7 @@ function filteredTaches() {
 }
 /* Pastille « Par installation » (ou le système choisi, avec × pour l'enlever) */
 const wsysChip = () =>
-  `<span class="fm fm-btn ${S.wsys ? 'set' : ''}"><button type="button" class="fm-b" data-act="wsys"><span class="fm-l">Installation</span><b class="fm-v">${S.wsys ? `${esc(S.wsys)}<span class="ws-n"> · ${esc(sysName(S.wsys))}</span>` : 'Toute l’usine'}</b>${icon('chev')}</button>${S.wsys ? `<button type="button" class="fm-x" data-act="wsys-clear" aria-label="Retirer le filtre d’installation">×</button>` : ''}</span>`;
+  `<span class="fm fm-btn ${S.wsys ? 'set' : ''}"><button type="button" class="fm-b" data-act="wsys"><span class="fm-l">Installation</span><b class="fm-v">${S.wsys ? (uzOf(S.wsys) ? esc(uzOf(S.wsys).n) : `${esc(S.wsys)}<span class="ws-n"> · ${esc(sysName(S.wsys))}</span>`) : 'Toute l’usine'}</b>${icon('chev')}</button>${S.wsys ? `<button type="button" class="fm-x" data-act="wsys-clear" aria-label="Retirer le filtre d’installation">×</button>` : ''}</span>`;
 /* Choisir une partie de l'installation : on descend dans l'arborescence KKS (comme Options › Installation),
    avec le nombre de travaux (ou de rapports) dans chaque branche */
 function sysPickDialog() {
@@ -128,7 +128,7 @@ function sysPickDialog() {
     for (const p of new Set([c[0], c.slice(0, 2), c])) cnt.set(p, (cnt.get(p) || 0) + 1);
   }
   const what = S.view === 'taches' ? ['travail', 'travaux'] : ['rapport', 'rapports'];
-  let cur = S.wsys || '';
+  let cur = S.wsys && !S.wsys.includes(',') ? S.wsys : '';
   const d = dialog({
     title: 'Par installation',
     saveLabel: 'Fermer',

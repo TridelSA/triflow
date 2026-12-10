@@ -328,6 +328,7 @@ const JRN = {
       if (x.merge || this.last.has(x.key)) this.last.set(x.key, {id: x.id, rev: x.rev + 1, data: x.data, t: now});
     }
     if ($('[data-jrn]')) jrnRefresh();
+    filRefresh();
   },
   async query({ref = '', col = '', who = '', q = '', limit = 100, offset = 0} = {}) {
     if (!CLOUD.sb) return [];
@@ -2358,6 +2359,7 @@ function render() {
   document.body.classList.toggle('placing', S.view === 'planning' && !!S.ppick);
   if (S.view === 'planning') planSuggest(S.ppick);
   if (!$('#detail') && $('[data-jrn]')) jrnRefresh();
+  homeAfter();
   if (gs) {
     const g2 = $('.wkgrid-wrap');
     if (g2) {

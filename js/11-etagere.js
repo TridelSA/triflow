@@ -67,7 +67,8 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     FOOT = 4,
     SG = 1.5;
   const W1 = 2 * SIDE + 2 * CW + GAP;
-  const PCH = 8; // hauteur du cadre de palette CFF (une planche)
+  const PCH = 9, // hauteur d'un cadre de palette CFF (une planche)
+    PB = 6.5; // palette : dés + plateau (deux cadres posés dessus)
   const DEMO = [
     [0, 0, 'p', 0, 0, 0],
     [0, 1, 'c', 0, 0, 0],
@@ -181,9 +182,12 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
             it.x0 = X + SIDE + q.x * (sw + GAP);
             it.x1 = it.x0 + sw;
             it.z = z;
-            it.h = 5 + PCH;
+            it.h = PB + 2 * PCH;
             for (let b = 0; b < 4; b++) it.parts.push(solid(g)); // three blocks and the deck
-            // cadre de palette CFF : quatre planches posées sur le plateau, charnières aux coins
+            // deux cadres de palette CFF empilés sur le plateau, charnières aux coins
+            const f0 = solid(g);
+            f0.sil.classList.add('cadre');
+            it.parts.push(f0);
             const f = solid(g);
             f.sil.classList.add('cadre');
             it.parts.push(f);
@@ -234,19 +238,22 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
           xs = [it.x0, xc - bw / 2, it.x1 - bw];
         xs.forEach((bx, b) => {
           const [o, n] = rings(bx, y0, bx + bw, y1, 1, 0.6);
-          put(it.parts[b], prism(P, front, o, n, it.z, it.z + 3.4));
+          put(it.parts[b], prism(P, front, o, n, it.z, it.z + PB - 2));
         });
         const [o, n] = rings(it.x0, y0, it.x1, y1, 1, 0.8);
-        put(it.parts[3], prism(P, front, o, n, it.z + 3.4, it.z + 5));
+        put(it.parts[3], prism(P, front, o, n, it.z + PB - 2, it.z + PB));
         const [fo, fn] = rings(it.x0 + 0.6, y0 + 0.6, it.x1 - 0.6, y1 - 0.6, 1, 0.8),
-          z1 = it.z + 5 + PCH;
-        put(it.parts[4], prism(P, front, fo, fn, it.z + 5, z1));
+          zm = it.z + PB + PCH,
+          z1 = zm + PCH;
+        put(it.parts[4], prism(P, front, fo, fn, it.z + PB, zm));
+        put(it.parts[5], prism(P, front, fo, fn, zm, z1));
         it.frameIn.setAttribute('d', poly(ringAt(P, fn, z1)));
-        const hz = it.z + 5 + PCH / 2,
-          w = Math.min(3, (it.x1 - it.x0) / 10);
+        const w = Math.min(3, (it.x1 - it.x0) / 10);
         it.hinge.setAttribute(
           'd',
-          [it.x0 + 1.4, it.x1 - 1.4 - w].map(hx => poly(onFace(rrect(hx, hz - 1.6, hx + w, hz + 1.6, 0.5, 2), y1 - 0.6))).join('')
+          [it.z + PB + PCH / 2, zm + PCH / 2]
+            .flatMap(hz => [it.x0 + 1.4, it.x1 - 1.4 - w].map(hx => poly(onFace(rrect(hx, hz - 1.8, hx + w, hz + 1.8, 0.5, 2), y1 - 0.6))))
+            .join('')
         );
       } else {
         const w = it.x1 - it.x0,

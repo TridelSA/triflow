@@ -35,7 +35,7 @@ VIEWS.accueil = {
       `<li class="info"><button class="br-l" data-act="goto" data-view="interventions" data-id="${i.id}"><i class="d"></i><span class="t">${esc(i.titre || 'Rapport sans titre')}</span><span class="kk">${esc(i.num)}</span></button><span class="br-r"><span class="chip info">En cours</span></span></li>`;
     const rows = [...ret.map(t => trow(t, 'bad')), ...sem.map(t => trow(t, 'warn')), ...hau.map(t => trow(t, 'hi'))].slice(0, 5);
     const travaux = `<section class="btile bt-w">${head('taches', 'check', 'Travaux', 'w')}
-      <div class="bt-n"><b class="${ret.length ? 'bad' : ''}">${ret.length}</b><span>en retard · <strong class="${sem.length ? 'warn' : ''}">${sem.length}</strong> cette semaine · <strong>${O.length}</strong> ${plural(O.length, 'rapport en cours', 'rapports en cours')}</span></div>
+      <div class="bt-n"><b class="cu ${ret.length ? 'bad' : ''}" data-n="${ret.length}">${ret.length}</b><span>en retard · <strong class="${sem.length ? 'warn' : ''}">${sem.length}</strong> cette semaine · <strong>${O.length}</strong> ${plural(O.length, 'rapport en cours', 'rapports en cours')}</span></div>${homeRetard(T)}
       ${
         rows.length || O.length
           ? `<ul class="bt-rows">${rows.join('')}${O.slice(0, Math.max(1, 6 - rows.length))
@@ -133,7 +133,7 @@ VIEWS.accueil = {
       ${
         done.length
           ? `<ul class="bt-rows br-list">${done
-              .slice(0, 12)
+              .slice(0, 5)
               .map(
                 i =>
                   `<li><button class="br-l" data-act="goto" data-view="interventions" data-id="${i.id}"><span class="kk">${esc(i.num)}</span><span class="t">${esc(i.titre || 'Sans titre')}</span></button><span class="br-r muted">${fmtD(i.date)}</span></li>`
@@ -166,11 +166,11 @@ VIEWS.accueil = {
           ? `<button class="md-it task" data-act="goto" data-view="taches" data-id="${t.id}">${mdot(tMet(t))}${esc(t.titre)}</button>`
           : `<span class="md-it">${esc(x.text)}</span>`;
       };
-      myday = `<section class="myday"><div class="md-h"><div><h2>Ma journée</h2></div><span class="md-btns"><button class="btn" data-act="signal">${icon('bell')}Signaler un problème</button><button class="md-scan no-desk" data-act="scan">${icon('scan')}<span>Scanner une pièce</span></button><button class="md-scan desk-only" data-act="quick-move" data-type="sortie">${icon('out')}<span>Sortir une pièce</span></button></span></div>
-        <div class="md-plan"><span class="md-l">${icon('calendar')}Au planning</span>${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui</span>'}</div>
-        ${mrows.length ? `<ul class="bt-rows">${mrows.slice(0, 5).join('')}</ul>${mrows.length > 5 ? `<button class="link" data-act="pour-set-go" data-v="p:${me}">Voir mes ${mrows.length} travaux</button>` : ''}` : '<p class="bt-empty">Aucun travail urgent pour vous. </p>'}</section>
-        <h2 class="ov-h">Vue d’ensemble</h2>`;
-    }
+      myday = `<section class="myday"><div class="md-h"><div class="md-t"><h2>Ma journée</h2>${wxToday()}</div><span class="md-btns"><button class="btn" data-act="signal">${icon('bell')}Signaler un problème</button><button class="md-scan no-desk" data-act="scan">${icon('scan')}<span>Scanner une pièce</span></button><button class="md-scan desk-only" data-act="quick-move" data-type="sortie">${icon('out')}<span>Sortir une pièce</span></button></span></div>
+        ${motHTML()}<div class="md-plan"><span class="md-l">${icon('calendar')}Au planning</span>${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui</span>'}</div>
+        ${mrows.length ? `<ul class="bt-rows">${mrows.slice(0, 5).join('')}</ul>${mrows.length > 5 ? `<button class="link" data-act="pour-set-go" data-v="p:${me}">Voir mes ${mrows.length} travaux</button>` : ''}` : '<p class="bt-empty">Aucun travail urgent pour vous</p>'}</section>`;
+    } else
+      myday = `<section class="myday"><div class="md-h"><div class="md-t"><h2>Aujourd’hui</h2>${wxToday()}</div><span class="md-btns"><button class="btn" data-act="signal">${icon('bell')}Signaler un problème</button></span></div>${motHTML()}</section>`;
     /* Téléphone : « Ma journée » épurée (le reste est dans la barre du bas) */
     const mhome = (() => {
       const all = me ? T.filter(t => forWho(t, 'p:' + me)) : T;
@@ -208,14 +208,17 @@ VIEWS.accueil = {
         <div class="mh-top"><img class="mh-logo" src="icon-192.png?v=202611162221" alt="TriFlow" width="34" height="34"><button class="mh-av" data-act="navplus" aria-label="Mon compte, options et aide" title="Options et aide">${esc(ini.toUpperCase() || '…')}</button></div>
         <h1 class="mh-h">${DAYN[(dt.getDay() + 6) % 7]} ${dt.getDate()} ${MOIS_L[dt.getMonth()]}</h1>
         <p class="mh-date">Semaine ${isoWeek(today)}</p>
+        ${motHTML('mh-mot')}
         ${mp ? `<section class="mh-card"><p class="mh-lbl">Au planning aujourd’hui</p><div class="md-plan">${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui</span>'}</div></section>` : ''}
         <p class="mh-lbl">${me ? 'Mes travaux' : 'Travaux urgents'}</p>
         ${rows.length || reps.length ? `<ul class="mh-card mh-list">${rows.slice(0, 6).join('')}${reps.map(rrow).join('')}</ul>${rows.length > 6 ? `<button class="mh-more" data-act="pour-set-go" data-v="${me ? 'p:' + me : ''}">Voir les ${rows.length} travaux ›</button>` : ''}` : `<div class="mh-card mh-ok">${icon('check')}<span>Rien d’urgent${me ? ' pour vous' : ''}.</span></div>`}
         <button class="mh-card mh-signal" data-act="signal">${icon('bell')}<span>Signaler un problème</span></button>
       </div>`;
     })();
+    const dt0 = new Date(today + 'T12:00:00');
+    const hhead = `<header class="page-head home-head"><div><h1>${DAYN[(dt0.getDay() + 6) % 7]} ${dt0.getDate()} ${MOIS_L[dt0.getMonth()]}</h1><p class="hh-sub">Semaine ${isoWeek(today)}</p></div><div class="tools"><span class="head-tools">${niveau() >= 1 && !motNow() ? toolBtn(['mot', 'Écrire le mot du jour', 'edit', {}]) : ''}${toolBtn(['kiosk', 'Écran d’atelier (plein écran pour la télé)', 'tv', {}])}</span></div></header>`;
     return `${db.meta.demo ? `<div class="notice"><p><strong>Données d'exemple.</strong> Elles sont fictives et servent à essayer l'outil.</p><button class="btn" data-act="clear-demo">Effacer les exemples</button></div>` : ''}
-    ${mhome}${myday}<div class="bento ${canDel() ? 'cadre' : ''}">${travaux}${pieces}${planning}${rapports}${options}</div>`;
+    ${mhome}${hhead}${myday}${homeStats(T)}<div class="hgrid"><div class="hcol">${homeUsine()}${travaux}${homePrev(T)}</div><div class="hcol">${homeMagasin()}${homeFil()}${planning}${rapports}</div></div>`;
   },
   list: () => '',
   detail: () => ''
