@@ -426,8 +426,6 @@ const WX_L = {
   neige: 'Neige',
   orage: 'Orage'
 };
-/* Bon jour pour travailler dehors : peu de risque de pluie, pas d'orage ni de neige, pas trop de vent */
-const wxGood = w => w && w.pp < 35 && !['pluie', 'neige', 'orage'].includes(wxKind(w.code)) && w.wind < 45 && w.max > -2;
 /* Petite icône dessinée (soleil, nuage, pluie, neige, orage, brouillard) */
 function wxIcon(code, sz = 40) {
   const k = wxKind(code),
@@ -468,21 +466,16 @@ function planWxBand(days) {
   const ws = days.map(prevOf);
   if (!ws.some(Boolean))
     return `<div class="pwx pwx-none">${wxIcon(2, 28)}<span>${PREV ? 'Météo pas encore annoncée pour cette semaine (prévisions à 16 jours).' : 'Météo de Lausanne en chargement…'}</span></div>`;
-  const good = days.filter((d, i) => wxGood(ws[i]));
-  return `<div class="pwx" aria-label="Météo de la semaine à Lausanne"><div class="pwx-h"><b>Météo à Lausanne</b><span>${good.length ? `Bons jours pour dehors : <strong>${good.map(d => DJ_L[days.indexOf(d)].toLowerCase()).join(', ')}</strong>` : 'Pas de jour vraiment sec annoncé'}</span></div><div class="pwx-days">${days
+  /* Une ligne discrète : jour, icône, températures, risque de pluie. Le choix des jours reste au responsable. */
+  return `<div class="pwx" aria-label="Météo de la semaine à Lausanne"><span class="pwx-l">Météo Lausanne</span>${days
     .map((d, i) => {
       const w = ws[i];
-      if (!w) return `<div class="pwx-d off"><b>${DJ_L[i]}</b><span class="muted">pas encore annoncé</span></div>`;
-      return `<div class="pwx-d ${wxGood(w) ? 'good' : ''}" title="${esc(WX_L[wxKind(w.code)])} · pluie ${w.pp} % (${w.mm} mm) · vent ${Math.round(w.wind)} km/h"><b>${DJ_L[i]} <small>${+d.slice(8)}</small></b>${wxIcon(w.code, 44)}<span class="pwx-t"><strong>${Math.round(w.max)}°</strong> ${Math.round(w.min)}°</span><span class="pwx-r">${icon('drop')}${w.pp} %</span>${wxGood(w) ? '<span class="pwx-ok">Idéal dehors</span>' : `<span class="pwx-k">${esc(WX_L[wxKind(w.code)])}</span>`}</div>`;
+      return w
+        ? `<span class="pwx-d" title="${esc(WX_L[wxKind(w.code)])} · pluie ${w.pp} % (${w.mm} mm) · vent ${Math.round(w.wind)} km/h"><b>${DJ_L[i].slice(0, 3)}</b>${wxIcon(w.code, 20)}<span>${Math.round(w.max)}° <small>${Math.round(w.min)}°</small></span><small class="pwx-r">${w.pp} %</small></span>`
+        : `<span class="pwx-d off"><b>${DJ_L[i].slice(0, 3)}</b><small>—</small></span>`;
     })
-    .join('')}</div></div>`;
+    .join('')}</div>`;
 }
-/* Pastille d'initiales, couleur du métier */
-const persAv = p => {
-  const n = persName(p).split(/\s+/),
-    ini = ((n[0] || '')[0] || '') + ((n[1] || '')[0] || '');
-  return `<i class="pav m-${metOf(p.groupe) || 'none'}" aria-hidden="true">${esc(ini.toUpperCase() || '?')}</i>`;
-};
 function planCell(who, iso, p) {
   const items = db.plan.filter(x => x.who === who && x.date === iso),
     pr = p ? presOf(p, iso) : null,
@@ -538,7 +531,7 @@ VIEWS.planning = {
       }
       if (eq && eq !== lastEq && lastEq !== null) rows += `<tr class="peq"><td colspan="${nd + 1}"></td></tr>`;
       lastEq = eq || lastEq;
-      rows += `<tr class="${p.id === me ? 'me' : ''}"><th class="pn">${persAv(p)}<span class="pn-t">${esc(persName(p))}${eq ? `<small>Éq. ${eq}</small>` : ''}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
+      rows += `<tr class="${p.id === me ? 'me' : ''}"><th class="pn"><span class="pn-t">${esc(persName(p))}${eq ? `<small>Éq. ${eq}</small>` : ''}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
     }
     rows +=
       `<tr class="pg"><th colspan="${nd + 1}">Général</th></tr>` +
@@ -546,7 +539,7 @@ VIEWS.planning = {
         ([w, t, ic]) =>
           `<tr class="prow2"><th class="pn">${icon(ic)}${t}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(w, d, null)}</td>`).join('')}</tr>`
       ).join('');
-    const mobile = `<div class="pdays">${days.map((d, i) => `<button class="pday ${i === mday ? 'on' : ''} ${d === today ? 'today' : ''} ${wxGood(prevOf(d)) ? 'good' : ''}" data-act="pday" data-i="${i}"><b>${DAYS[i]}</b><span>${+d.slice(8)}</span>${prevOf(d) ? `<em>${wxIcon(prevOf(d).code, 22)}${Math.round(prevOf(d).max)}°</em>` : ''}</button>`).join('')}</div>
+    const mobile = `<div class="pdays">${days.map((d, i) => `<button class="pday ${i === mday ? 'on' : ''} ${d === today ? 'today' : ''} " data-act="pday" data-i="${i}"><b>${DAYS[i]}</b><span>${+d.slice(8)}</span>${prevOf(d) ? `<em>${wxIcon(prevOf(d).code, 22)}${Math.round(prevOf(d).max)}°</em>` : ''}</button>`).join('')}</div>
       <div class="pmlist">${(() => {
         const d = days[mday];
         let h = '',
@@ -557,7 +550,7 @@ VIEWS.planning = {
             h += `<div class="pmg">${mdot(metOf(g))}${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}</div>`;
             lg = g;
           }
-          h += `<div class="pmr ${p.id === me ? 'me' : ''}"><span class="pn">${persAv(p)}<span class="pn-t">${esc(persName(p))}</span></span>${planCell(p.id, d, p)}</div>`;
+          h += `<div class="pmr ${p.id === me ? 'me' : ''}"><span class="pn"><span class="pn-t">${esc(persName(p))}</span></span>${planCell(p.id, d, p)}</div>`;
         }
         h +=
           '<div class="pmg">Général</div>' +
@@ -577,7 +570,7 @@ VIEWS.planning = {
             : '';
         })()}
         <span class="head-tools">${toolBtn(['plan-hide', 'Masquer des personnes (pour tous)', 'person', {}])}</span></div></header>
-      ${planVueChips()}${planWxBand(days.slice(0, 5))}
+      <div class="pv-row">${planVueChips()}${planWxBand(days.slice(0, 5))}</div>
       ${P && !P.loading && !P.byNom.size ? '<p class="hint ptip">Présences indisponibles (Planning Tridel non joignable).</p>' : ''}
       ${(() => {
         const l = planClashes(days[0], days[nd - 1]);

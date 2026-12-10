@@ -2459,3 +2459,19 @@ dialog.dlg{border:1px solid var(--line)}
   .pwx-days{display:none}
 }
 .wkgrid thead .pth-wx{display:none}
+/* Météo du planning : une seule ligne discrète (sans avis « idéal » : le responsable choisit) */
+.pwx{display:flex !important;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:6px 12px !important;margin:0 0 10px !important;background:transparent !important;border:1px solid var(--line);border-radius:12px;font-size:.84rem;color:var(--muted)}
+.pwx-l{font-weight:650;color:var(--muted);margin-right:2px}
+.pwx-d{display:inline-flex !important;align-items:center;gap:5px;padding:0 !important;border:0 !important;background:none !important;border-radius:0;cursor:default}
+.pwx-d b{font-weight:650;color:var(--ink);font-size:.84rem}
+.pwx-d .wxi{width:20px;height:20px}
+.pwx-d small{color:var(--muted)}
+.pwx-d .pwx-r{color:#3D8BD9}
+.pwx-d.off{opacity:.55}
+.pday.good{box-shadow:none !important}
+@media (max-width:760px){ .pwx{display:none !important} }
+.pv-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 12px}
+.pv-row .fbar.pvue{padding:0}
+.pv-row .pwx{margin:0 !important;border:0;padding:0 !important}
+.pwx-d{flex-direction:row !important}
+.pwx-d > *{grid-area:auto !important}
