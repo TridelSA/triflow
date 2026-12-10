@@ -2370,3 +2370,92 @@ dialog.dlg{border:1px solid var(--line)}
 .pedit .pe-aic{font-size:.85rem;color:var(--muted)}
 /* Fiche : l'ancien code AIC en petit */
 .pd-fiche .aic-dt,.pd-fiche .aic-dd{font-size:.82rem;color:var(--muted)}
+/* =====================================================================
+   PLANNING QUI DONNE ENVIE : météo de la semaine, pastilles d'initiales, cases aérées
+   ===================================================================== */
+.pwx{border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,#F3F8FD,var(--surface) 70%);padding:12px 14px;margin:0 0 14px}
+.pwx-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 0 10px}
+.pwx-h b{font-size:1rem}
+.pwx-h span{color:var(--muted);font-size:.9rem}
+.pwx-h strong{color:var(--ok)}
+.pwx-days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.pwx-d{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:14px;background:var(--surface);border:1px solid var(--line);text-align:center;cursor:default}
+.pwx-d b{font-size:.86rem}
+.pwx-d b small{color:var(--muted);font-weight:600}
+.pwx-d .wxi{margin:2px 0}
+.pwx-t{font-size:.92rem}
+.pwx-t strong{font-size:1.15rem}
+.pwx-r{display:inline-flex;align-items:center;gap:3px;font-size:.8rem;color:#3D8BD9}
+.pwx-r .ico{width:12px;height:12px}
+.pwx-ok{margin-top:3px;font-size:.74rem;font-weight:700;color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:2px 8px}
+.pwx-k{margin-top:3px;font-size:.74rem;color:var(--muted)}
+.pwx-d.good{border-color:color-mix(in srgb,var(--ok) 45%,var(--line));background:linear-gradient(180deg,#F1FAF4,var(--surface))}
+.pwx-d.off{opacity:.6}
+.pwx-none{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.9rem}
+.pth-wx{display:flex;align-items:center;justify-content:center;gap:3px;margin-top:2px;font-size:.78rem;color:var(--muted)}
+.pth-wx b{color:var(--ink);font-weight:650}
+@media (prefers-color-scheme:dark){ .pwx{background:var(--surface)} .pwx-d.good{background:var(--surface)} }
+/* pastilles d'initiales (couleur du métier) */
+.pav{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;font-style:normal;font-size:.7rem;font-weight:800;color:#fff;background:#8A968F;letter-spacing:.02em}
+.pav.m-elec{background:var(--m-elec)}.pav.m-auto{background:var(--m-auto)}.pav.m-meca{background:var(--m-meca)}.pav.m-intend{background:var(--m-intend)}.pav.m-chauf{background:var(--m-chauf)}.pav.m-cadre{background:var(--m-cadre)}
+.wkgrid th.pn{display:flex;align-items:center;gap:10px}
+.pn-t{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+.pn-t small{font-weight:500;color:var(--muted)}
+.pmr .pn{display:flex;align-items:center;gap:10px}
+/* cases et travaux */
+.wkgrid td{transition:background-color .12s}
+.wkgrid td:hover{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.wkgrid tr.pg th{background:transparent !important;font-size:.8rem;color:var(--muted);padding-top:14px !important}
+.wkgrid .pit,.pmlist .pit{border-radius:10px !important;border:0 !important;background:var(--plate) !important;box-shadow:inset 3px 0 0 #D9C48A}
+.wkgrid .pit.task,.pmlist .pit.task{background:var(--accent-soft) !important;color:var(--ink) !important;box-shadow:inset 3px 0 0 var(--accent)}
+.pday em{display:flex;align-items:center;justify-content:center;gap:2px;font-style:normal;font-size:.72rem;margin-top:2px}
+.pday.good:not(.on){box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--ok) 55%,transparent)}
+@media (max-width:760px){
+  .pwx{padding:10px;border-radius:14px}
+  .pwx-days{grid-template-columns:repeat(5,minmax(64px,1fr));overflow-x:auto}
+  .pwx-d{padding:8px 4px}
+  .pwx-d .wxi{width:34px;height:34px}
+  .pwx-k,.pwx-r{font-size:.7rem}
+  .pmr{border-radius:14px;padding:8px 10px}
+}
+/* =====================================================================
+   TRAVAUX : des cartes lisibles — barre de couleur selon l'urgence, gros bouton « C'est fait »
+   ===================================================================== */
+.tbl tr.trow > td:first-child{box-shadow:inset 4px 0 0 var(--tk,transparent)}
+.tbl tr.tk-retard,.tbl tr.tk-vieux{--tk:var(--bad)}
+.tbl tr.tk-semaine{--tk:var(--warn)}
+.tbl tr.tk-asap{--tk:var(--accent)}
+.tbl tr.tk-run{--tk:var(--info)}
+.tbl tr.trow td{padding-top:14px !important;padding-bottom:14px !important}
+.tbl tr.trow .des{font-size:1rem;font-weight:600}
+.tbl tr.trow .tick{width:44px;height:44px;border-width:2px;border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent)}
+.tbl tr.trow .tick:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tbl tr.trow:hover td{background:color-mix(in srgb,var(--accent) 4%,transparent)}
+@media (max-width:760px){
+  /* en-tête compact : recherche + bouton rond « + » ; les petites icônes restent sur ordinateur */
+  body[data-view=taches] .page-head .head-tools,body[data-view=interventions] .page-head .head-tools{display:none}
+  body[data-view=taches] .page-head .tools,body[data-view=interventions] .page-head .tools{flex-wrap:nowrap;gap:8px}
+  body[data-view=taches] .page-head .btn.primary,body[data-view=interventions] .page-head .btn.primary{flex:none;width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;font-size:0;gap:0}
+  body[data-view=taches] .page-head .btn.primary .ico,body[data-view=interventions] .page-head .btn.primary .ico{width:24px;height:24px}
+  .fbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .fbar::-webkit-scrollbar{display:none}
+  .fbar .fm{flex:none}
+  .tbl tr.trow .des{font-size:1.02rem}
+}
+/* Bande météo compacte : icône à gauche, températures et pluie à droite */
+.pwx{padding:10px 12px;margin-bottom:12px}
+.pwx-h{margin-bottom:8px}
+.pwx-d{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"b b" "i t" "i r";column-gap:8px;row-gap:1px;align-items:center;text-align:left;padding:8px 10px}
+.pwx-d > b{grid-area:b}
+.pwx-d > .wxi{grid-area:i;width:36px;height:36px;margin:0}
+.pwx-d > .pwx-t{grid-area:t}
+.pwx-d > .pwx-r{grid-area:r}
+.pwx-d > .pwx-ok,.pwx-d > .pwx-k{display:none}
+.pwx-d.good > b::after{content:' · idéal dehors';font-size:.72rem;font-weight:700;color:var(--ok)}
+.pwx-d.off{display:flex;flex-direction:column;justify-content:center}
+@media (max-width:760px){
+  .pwx{padding:8px 12px}
+  .pwx-h{margin:0;font-size:.88rem}
+  .pwx-days{display:none}
+}
+.wkgrid thead .pth-wx{display:none}

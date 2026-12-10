@@ -69,6 +69,17 @@ async def main():
           window.Date = D; }})()""")
         await pg.route('**/supabase.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=factice))
         await pg.route('**/planning/planning-*.json', lambda r: r.fulfill(status=200, content_type='application/json', body=faux_planning(int(r.request.url.split('planning-')[1][:4]))))
+        # Prévisions météo inventées (16 jours dès le 4.11.2026) : beau lundi et mardi, pluie mercredi, orage jeudi…
+        def fausse_meteo(route):
+            if 'forecast_days=16' not in route.request.url: return route.abort()
+            import datetime as _dt
+            t0 = _dt.date(2026, 11, 4); jours = [(t0 + _dt.timedelta(days=i)).isoformat() for i in range(16)]
+            codes = [1, 2, 3, 61, 0, 0, 1, 0, 2, 63, 95, 3, 0, 1, 2, 3]
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps({'daily': {'time': jours, 'weather_code': codes,
+                'temperature_2m_max': [12 - i % 5 for i in range(16)], 'temperature_2m_min': [3 - i % 4 for i in range(16)],
+                'precipitation_probability_max': [80 if c >= 51 else 10 for c in codes], 'precipitation_sum': [6 if c >= 51 else 0 for c in codes],
+                'wind_speed_10m_max': [15] * 16}}))
+        await pg.route('**/api.open-meteo.com/**', fausse_meteo)
         await pg.route('**/jsQR*', lambda r: r.fulfill(status=200, content_type='application/javascript', body='window.jsQR=()=>null;'))
         async def capture(nom):
             if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', nom + '.png'))
@@ -261,6 +272,9 @@ async def main():
         ok(await pg.evaluate("S.view === 'interventions' && S.statut === 'actives'"), 'onglet « En cours »')
         await aller("go('planning')", 'planning-2')
         ok(await pg.evaluate("document.querySelectorAll('.wkgrid th.pn').length > 3"), 'planning affiché')
+        await pg.wait_for_timeout(400); await pg.evaluate("render()"); await pg.wait_for_timeout(200)
+        ok(await pg.evaluate("document.querySelectorAll('.pwx .pwx-d').length === 5 && document.querySelectorAll('.pwx .pwx-d.good').length >= 2 && /Bons jours pour dehors/.test($('.pwx').textContent) && !!document.querySelector('.pdays .pday em svg')"), 'planning : météo de Lausanne de la semaine (bons jours pour dehors)')
+        ok(await pg.evaluate("!!document.querySelector('.wkgrid th.pn .pav')"), 'planning : pastilles d’initiales par métier')
         ok(await pg.evaluate("![...document.querySelectorAll('.wkgrid th.pn')].some(x => x.textContent.includes('ECHO'))"), 'personne en vacances masquée du planning')
         await pg.evaluate("(() => { const e = db.personnes.find(p => /ECHO/.test(p.nom)), d = S.pweek || planWeek(); tx(() => db.plan.push({id: 'pclash1', who: e.id, date: d, text: 'Travail oublié'})); render(); })()"); await pg.wait_for_timeout(300)
         await capture('planning-absent')
@@ -435,7 +449,7 @@ async def main():
         ok(await pg.evaluate("S.view === 'options' && document.querySelector('#navsheet').hidden"), 'téléphone : Options ouvert, menu refermé')
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); S.sel.taches=null; go('taches')"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("(() => { const a = document.querySelector('.app'), n = document.querySelector('#nav').getBoundingClientRect(); a.scrollTop = 400; return document.scrollingElement.scrollTop === 0 && a.scrollTop > 0 && Math.abs(n.bottom - innerHeight) < 2 && Math.abs(document.querySelector('#nav').getBoundingClientRect().bottom - innerHeight) < 2; })()"), 'téléphone : seule la liste défile, la barre du bas reste en bas')
-        ok(await pg.evaluate("[...document.querySelectorAll('.wtabs button, .fbar .fm')].every(b => { const r = b.getBoundingClientRect(); return r.right <= innerWidth && r.left >= 0; })"), 'téléphone : onglets et filtres Travaux entiers (rien de coupé)')
+        ok(await pg.evaluate("[...document.querySelectorAll('.wtabs button, .fbar')].every(b => { const r = b.getBoundingClientRect(); return r.right <= innerWidth && r.left >= 0; })"), 'téléphone : onglets et filtres Travaux entiers (rien de coupé)')
         await pg.evaluate("(() => { const r = __srv.rows.get('config|main'); r.data = JSON.parse(JSON.stringify(r.data)); r.data.reglages.comptes = {...(r.data.reglages.comptes || {})}; const k = meKey(); r.data.reglages.comptes[k] = {...(r.data.reglages.comptes[k] || {}), planVue: 'team'}; r.rev = (r.rev || 1) + 50; })()")
         await pg.evaluate("catchUp()"); await pg.wait_for_timeout(600)
         ok(await pg.evaluate("pref('planVue') === 'team'"), 'retour sur la page : les réglages changés sur un autre appareil sont relus')

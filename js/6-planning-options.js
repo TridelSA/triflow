@@ -361,6 +361,128 @@ const clashTxt = o => {
   const t = o.x.tacheId ? get('taches', o.x.tacheId) : null;
   return `${esc(persName(getPers(o.x.who)))} · ${DAYN[(new Date(o.x.date + 'T12:00:00').getDay() + 6) % 7] || ''} ${fmtD(o.x.date)} (${esc((PCODE[o.c] || [o.c])[0])}) : ${esc(t ? t.titre : o.x.text || '')}`;
 };
+/* ---------- Météo de la semaine (Lausanne) : pour choisir les bons jours pour les travaux dehors ---------- */
+let PREV = null,
+  prevBusy = false;
+async function loadPrev() {
+  if (prevBusy || (PREV && Date.now() - PREV.at < 3 * 3600e3)) return;
+  try {
+    const c = JSON.parse(localStorage.getItem('tf-prev') || 'null');
+    if (c && Date.now() - c.at < 3 * 3600e3) {
+      PREV = c;
+      return;
+    }
+  } catch (e) {}
+  prevBusy = true;
+  try {
+    const r = await fetch(
+      'https://api.open-meteo.com/v1/forecast?latitude=46.52&longitude=6.63&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max&timezone=Europe%2FZurich&forecast_days=16'
+    );
+    const j = await r.json(),
+      D = j.daily,
+      days = {};
+    D.time.forEach((t, i) => {
+      days[t] = {
+        code: D.weather_code[i],
+        max: D.temperature_2m_max[i],
+        min: D.temperature_2m_min[i],
+        pp: D.precipitation_probability_max[i],
+        mm: D.precipitation_sum[i],
+        wind: D.wind_speed_10m_max[i]
+      };
+    });
+    PREV = {at: Date.now(), days};
+    try {
+      localStorage.setItem('tf-prev', JSON.stringify(PREV));
+    } catch (e) {}
+    if (S.view === 'planning') render();
+  } catch (e) {
+  } finally {
+    prevBusy = false;
+  }
+}
+const prevOf = iso => PREV?.days?.[iso] || null;
+/* Type de temps d'après le code météo (WMO) */
+const wxKind = c =>
+  c >= 95
+    ? 'orage'
+    : (c >= 71 && c <= 77) || c === 85 || c === 86
+      ? 'neige'
+      : c >= 51
+        ? 'pluie'
+        : c >= 45
+          ? 'brouillard'
+          : c >= 3
+            ? 'couvert'
+            : c >= 1
+              ? 'eclaircies'
+              : 'soleil';
+const WX_L = {
+  soleil: 'Ensoleillé',
+  eclaircies: 'Éclaircies',
+  couvert: 'Couvert',
+  brouillard: 'Brouillard',
+  pluie: 'Pluie',
+  neige: 'Neige',
+  orage: 'Orage'
+};
+/* Bon jour pour travailler dehors : peu de risque de pluie, pas d'orage ni de neige, pas trop de vent */
+const wxGood = w => w && w.pp < 35 && !['pluie', 'neige', 'orage'].includes(wxKind(w.code)) && w.wind < 45 && w.max > -2;
+/* Petite icône dessinée (soleil, nuage, pluie, neige, orage, brouillard) */
+function wxIcon(code, sz = 40) {
+  const k = wxKind(code),
+    sun =
+      '<g><circle cx="20" cy="18" r="8" fill="#FFC93C"/><g stroke="#FFC93C" stroke-width="2.4" stroke-linecap="round">' +
+      [0, 45, 90, 135, 180, 225, 270, 315]
+        .map(a => {
+          const r = (a * Math.PI) / 180;
+          return `<line x1="${(20 + Math.cos(r) * 11.5).toFixed(1)}" y1="${(18 + Math.sin(r) * 11.5).toFixed(1)}" x2="${(20 + Math.cos(r) * 14.5).toFixed(1)}" y2="${(18 + Math.sin(r) * 14.5).toFixed(1)}"/>`;
+        })
+        .join('') +
+      '</g></g>',
+    cloud = (x, y, f = '#E9EEF4', st = '#C9D3DE') =>
+      `<g transform="translate(${x} ${y})"><path d="M8 24h20a7 7 0 0 0 0-14 9 9 0 0 0-17-2A7 7 0 0 0 8 24z" fill="${f}" stroke="${st}" stroke-width="1.2"/></g>`;
+  let b = '';
+  if (k === 'soleil') b = sun;
+  else if (k === 'eclaircies') b = `<g transform="translate(-4 -3) scale(.8)">${sun}</g>` + cloud(4, 8, '#FFFFFF');
+  else if (k === 'couvert') b = cloud(-2, 2, '#DCE3EA') + cloud(5, 7, '#EEF2F6');
+  else if (k === 'brouillard')
+    b =
+      cloud(2, 0, '#E3E8ED') +
+      '<g stroke="#AAB6C2" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="30" x2="34" y2="30"/><line x1="10" y1="35" x2="30" y2="35"/></g>';
+  else if (k === 'pluie')
+    b =
+      cloud(2, -1, '#D5DEE8') +
+      '<g stroke="#3D8BD9" stroke-width="2.4" stroke-linecap="round"><line x1="13" y1="28" x2="11" y2="34"/><line x1="20" y1="28" x2="18" y2="34"/><line x1="27" y1="28" x2="25" y2="34"/></g>';
+  else if (k === 'neige')
+    b =
+      cloud(2, -1, '#E6ECF2') +
+      '<g fill="#7FA9D6"><circle cx="12" cy="31" r="2"/><circle cx="20" cy="34" r="2"/><circle cx="28" cy="31" r="2"/></g>';
+  else b = cloud(2, -1, '#C2CCD7') + '<path d="M21 25l-5 8h4l-2 6 7-9h-4l3-5z" fill="#FFB300"/>';
+  return `<svg class="wxi" viewBox="0 0 40 40" width="${sz}" height="${sz}" aria-hidden="true">${b}</svg>`;
+}
+const DJ_L = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+/* Bande « Météo de la semaine » au-dessus du planning */
+function planWxBand(days) {
+  loadPrev();
+  const ws = days.map(prevOf);
+  if (!ws.some(Boolean))
+    return `<div class="pwx pwx-none">${wxIcon(2, 28)}<span>${PREV ? 'Météo pas encore annoncée pour cette semaine (prévisions à 16 jours).' : 'Météo de Lausanne en chargement…'}</span></div>`;
+  const good = days.filter((d, i) => wxGood(ws[i]));
+  return `<div class="pwx" aria-label="Météo de la semaine à Lausanne"><div class="pwx-h"><b>Météo à Lausanne</b><span>${good.length ? `Bons jours pour dehors : <strong>${good.map(d => DJ_L[days.indexOf(d)].toLowerCase()).join(', ')}</strong>` : 'Pas de jour vraiment sec annoncé'}</span></div><div class="pwx-days">${days
+    .map((d, i) => {
+      const w = ws[i];
+      if (!w) return `<div class="pwx-d off"><b>${DJ_L[i]}</b><span class="muted">pas encore annoncé</span></div>`;
+      return `<div class="pwx-d ${wxGood(w) ? 'good' : ''}" title="${esc(WX_L[wxKind(w.code)])} · pluie ${w.pp} % (${w.mm} mm) · vent ${Math.round(w.wind)} km/h"><b>${DJ_L[i]} <small>${+d.slice(8)}</small></b>${wxIcon(w.code, 44)}<span class="pwx-t"><strong>${Math.round(w.max)}°</strong> ${Math.round(w.min)}°</span><span class="pwx-r">${icon('drop')}${w.pp} %</span>${wxGood(w) ? '<span class="pwx-ok">Idéal dehors</span>' : `<span class="pwx-k">${esc(WX_L[wxKind(w.code)])}</span>`}</div>`;
+    })
+    .join('')}</div></div>`;
+}
+/* Pastille d'initiales, couleur du métier */
+const persAv = p => {
+  const n = persName(p).split(/\s+/),
+    ini = ((n[0] || '')[0] || '') + ((n[1] || '')[0] || '');
+  return `<i class="pav m-${metOf(p.groupe) || 'none'}" aria-hidden="true">${esc(ini.toUpperCase() || '?')}</i>`;
+};
 function planCell(who, iso, p) {
   const items = db.plan.filter(x => x.who === who && x.date === iso),
     pr = p ? presOf(p, iso) : null,
@@ -416,7 +538,7 @@ VIEWS.planning = {
       }
       if (eq && eq !== lastEq && lastEq !== null) rows += `<tr class="peq"><td colspan="${nd + 1}"></td></tr>`;
       lastEq = eq || lastEq;
-      rows += `<tr class="${p.id === me ? 'me' : ''}"><th class="pn">${esc(persName(p))}${eq ? `<small>Éq. ${eq}</small>` : ''}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
+      rows += `<tr class="${p.id === me ? 'me' : ''}"><th class="pn">${persAv(p)}<span class="pn-t">${esc(persName(p))}${eq ? `<small>Éq. ${eq}</small>` : ''}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
     }
     rows +=
       `<tr class="pg"><th colspan="${nd + 1}">Général</th></tr>` +
@@ -424,7 +546,7 @@ VIEWS.planning = {
         ([w, t, ic]) =>
           `<tr class="prow2"><th class="pn">${icon(ic)}${t}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(w, d, null)}</td>`).join('')}</tr>`
       ).join('');
-    const mobile = `<div class="pdays">${days.map((d, i) => `<button class="pday ${i === mday ? 'on' : ''} ${d === today ? 'today' : ''}" data-act="pday" data-i="${i}"><b>${DAYS[i]}</b><span>${+d.slice(8)}</span></button>`).join('')}</div>
+    const mobile = `<div class="pdays">${days.map((d, i) => `<button class="pday ${i === mday ? 'on' : ''} ${d === today ? 'today' : ''} ${wxGood(prevOf(d)) ? 'good' : ''}" data-act="pday" data-i="${i}"><b>${DAYS[i]}</b><span>${+d.slice(8)}</span>${prevOf(d) ? `<em>${wxIcon(prevOf(d).code, 22)}${Math.round(prevOf(d).max)}°</em>` : ''}</button>`).join('')}</div>
       <div class="pmlist">${(() => {
         const d = days[mday];
         let h = '',
@@ -435,7 +557,7 @@ VIEWS.planning = {
             h += `<div class="pmg">${mdot(metOf(g))}${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}</div>`;
             lg = g;
           }
-          h += `<div class="pmr ${p.id === me ? 'me' : ''}"><span class="pn">${esc(persName(p))}</span>${planCell(p.id, d, p)}</div>`;
+          h += `<div class="pmr ${p.id === me ? 'me' : ''}"><span class="pn">${persAv(p)}<span class="pn-t">${esc(persName(p))}</span></span>${planCell(p.id, d, p)}</div>`;
         }
         h +=
           '<div class="pmg">Général</div>' +
@@ -455,7 +577,7 @@ VIEWS.planning = {
             : '';
         })()}
         <span class="head-tools">${toolBtn(['plan-hide', 'Masquer des personnes (pour tous)', 'person', {}])}</span></div></header>
-      ${planVueChips()}
+      ${planVueChips()}${planWxBand(days.slice(0, 5))}
       ${P && !P.loading && !P.byNom.size ? '<p class="hint ptip">Présences indisponibles (Planning Tridel non joignable).</p>' : ''}
       ${(() => {
         const l = planClashes(days[0], days[nd - 1]);
@@ -466,7 +588,7 @@ VIEWS.planning = {
               .join('<br>')}${l.length > 6 ? `<br>et ${nbs(l.length - 6, 'autre', 'autres')}` : ''}</span></div></div>`
           : '';
       })()}
-      <div class="pwrap ${S.pside ? '' : 'noside'}"><div class="wkgrid-wrap"><table class="wkgrid"><thead><tr><th></th>${days.map((d, i) => `<th class="${d === today ? 'today' : ''}">${DAYN[i]}<small>${+d.slice(8)}.${d.slice(5, 7)}</small></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${S.pside ? planSideHTML(days, ppl) : ''}</div>
+      <div class="pwrap ${S.pside ? '' : 'noside'}"><div class="wkgrid-wrap"><table class="wkgrid"><thead><tr><th></th>${days.map((d, i) => `<th class="${d === today ? 'today' : ''}">${DAYN[i]}<small>${+d.slice(8)}.${d.slice(5, 7)}</small>${prevOf(d) ? `<span class="pth-wx" title="${esc(WX_L[wxKind(prevOf(d).code)])} · pluie ${prevOf(d).pp} %">${wxIcon(prevOf(d).code, 22)}<b>${Math.round(prevOf(d).max)}°</b></span>` : ''}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${S.pside ? planSideHTML(days, ppl) : ''}</div>
       ${
         conge.length
           ? `<p class="hint pconge">${icon('calendar')}Pas disponibles cette semaine : ${conge
