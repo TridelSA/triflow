@@ -14,8 +14,9 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
    * reader and the others go back, staggered outwards from it. Its place goes to
    * the read-out. The slider is how far a crate slides out, in world units.
    *
-   * Levels and crates per level come from data-rows and data-cols on the stage
-   * (4 and 5 by default), the read-out names from data-labels.
+   * Crates are flat, four places per shelf, and one can sit on another. Where
+   * they are comes from data-crates on the stage, [level, place, stack] each,
+   * with data-rows levels; the read-out names from data-labels.
    * Hit test: the front of each crate in its rest place, a fixed quad.
    */
   const {
@@ -42,16 +43,38 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     disposer
   } = HL;
 
-  const CW = 20,
+  const COLS = 4,
+    CW = 25,
     GAP = 2.5,
     SIDE = 3,
     CD = 30,
-    CH = 13,
+    CH = 7,
     LV = 21,
     PT = 2,
     POST = 2.2,
     D = 34,
     FOOT = 4;
+  // default cabinet: [level, slot, stack] per crate, some crates set one on another
+  const DEMO = [
+    [0, 0, 0],
+    [0, 1, 0],
+    [0, 1, 1],
+    [0, 2, 0],
+    [0, 3, 0],
+    [1, 0, 0],
+    [1, 0, 1],
+    [1, 1, 0],
+    [1, 2, 0],
+    [2, 0, 0],
+    [2, 1, 0],
+    [2, 2, 0],
+    [2, 2, 1],
+    [2, 3, 0],
+    [3, 0, 0],
+    [3, 1, 0],
+    [3, 3, 0],
+    [3, 3, 1]
+  ];
 
   function mount({stage, svg, read}, value) {
     const bag = disposer();
@@ -59,20 +82,22 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
       const v = Number(stage.getAttribute(k));
       return Number.isFinite(v) && v > 0 ? v : d;
     };
-    const ROWS = clamp(Math.round(attr('data-rows', 4)), 1, 7),
-      COLS = clamp(Math.round(attr('data-cols', 5)), 1, 8);
-    let names = null;
+    let names = null,
+      list = null;
     try {
       names = JSON.parse(stage.getAttribute('data-labels') || 'null');
+      list = JSON.parse(stage.getAttribute('data-crates') || 'null');
     } catch (e) {
-      names = null;
+      names = list = null;
     }
+    if (!Array.isArray(list) || !list.length) list = DEMO;
+    const ROWS = clamp(Math.round(attr('data-rows', 1 + Math.max(...list.map(q => q[0])))), 1, 7);
     let pull = value;
 
     const W = SIDE * 2 + COLS * CW + (COLS - 1) * GAP,
       H = FOOT + ROWS * LV + PT;
     const zl = r => FOOT + r * LV; // top of shelf r
-    const S = Math.min(2.1, 268 / (0.354 * (W + D + 30) + 0.866 * H), 300 / (0.707 * (W + D + 30)));
+    const S = Math.min(2.1, 290 / (0.354 * (W + D + 30) + 0.866 * H), 300 / (0.707 * (W + D + 30)));
     const C = Cam(45, 0.5, S);
     fit(
       C,
@@ -102,7 +127,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
 
     // crates, bottom shelf first; each: rest place, tween, its paths
     const AJAR = i => [0, 2, 0, 0, 5, 0, 0, 1, 0, 3, 0, 0, 0][(i * 7 + 3) % 13];
-    const MARK = Math.min(ROWS * COLS - 1, COLS + 2);
+
     const cs = [];
     for (let r = 0; r < ROWS; r++) {
       const z = zl(r);
@@ -111,19 +136,24 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
       post(W - POST, -D, z - (r ? LV - PT : FOOT), z + LV - PT);
       block(g, 0, -D, W, 0, z - PT, z, 1, 0.8); // the shelf
       post(0, -POST, z - (r ? LV - PT : FOOT), z + LV - PT);
-      for (let c = 0; c < COLS; c++) {
-        const i = r * COLS + c,
-          x0 = SIDE + c * (CW + GAP);
+      const here = list.map((q, i) => ({i, c: q[1], st: q[2]})).filter((q, i) => list[i][0] === r && q.c < COLS && q.st < 2);
+      here.sort((a, b) => a.c - b.c || a.st - b.st);
+      for (const q of here) {
+        const x0 = SIDE + q.c * (CW + GAP);
         const s = solid(g);
         s.sil.classList.add('caisse');
         const inside = mk('path', {class: 'lo caisse-in'}, s.g);
         const grip = mk('path', {class: 'nf'}, s.g),
           tag = mk('path', {class: 'nf lo'}, s.g);
-        cs.push({i, r, c, x0, z, s, inside, grip, tag, d: tween(AJAR(i)), last: -1});
+        cs[q.i] = {i: q.i, r, c: q.c, st: q.st, x0, z: z + q.st * CH, s, inside, grip, tag, d: tween(AJAR(q.i)), last: -1};
       }
       post(W - POST, -POST, z - (r ? LV - PT : FOOT), z + LV - PT);
     }
     block(g, 0, -D, W, 0, H - PT, H, 1, 0.8); // the top shelf
+    const all = cs.filter(Boolean);
+    // a crate set on another rides with it when the one below slides out
+    for (const k of all) k.below = k.st ? all.find(b => b.r === k.r && b.c === k.c && b.st === k.st - 1) || null : null;
+    const MARK = all[Math.min(all.length - 1, 6)].i;
 
     const onFace = (ring, y) => ring.map(q => P(q.u, y, q.v));
     function draw(k, d) {
@@ -136,8 +166,8 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
       put(k.s, prism(P, front, o, n, k.z, k.z + CH));
       k.inside.setAttribute('d', poly(ringAt(P, n, k.z + CH)));
       const xc = k.x0 + CW / 2;
-      k.grip.setAttribute('d', poly(onFace(rrect(xc - 4.5, k.z + CH - 5, xc + 4.5, k.z + CH - 2.5, 1.2, 4), y1)));
-      k.tag.setAttribute('d', poly(onFace(rrect(xc - 6, k.z + 2.5, xc + 6, k.z + 6.5, 0.8, 3), y1)));
+      k.grip.setAttribute('d', poly(onFace(rrect(xc - 4.5, k.z + CH - 2.8, xc + 4.5, k.z + CH - 1.2, 0.8, 4), y1)));
+      k.tag.setAttribute('d', poly(onFace(rrect(xc - 6, k.z + 1.2, xc + 6, k.z + 3.4, 0.6, 3), y1)));
     }
     const mark = (k, on) => {
       k.s.sil.classList.toggle('hi', on);
@@ -145,7 +175,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     };
     mark(cs[MARK], true);
 
-    const quads = cs.map(k => [P(k.x0, -2, k.z), P(k.x0 + CW, -2, k.z), P(k.x0 + CW, -2, k.z + CH), P(k.x0, -2, k.z + CH)]);
+    const quads = cs.map(k => (k ? [P(k.x0, -2, k.z), P(k.x0 + CW, -2, k.z), P(k.x0 + CW, -2, k.z + CH), P(k.x0, -2, k.z + CH)] : null));
     const within = (q, [x, y]) => {
       let s = 0;
       for (let j = 0; j < 4; j++) {
@@ -155,12 +185,12 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
       }
       return Math.abs(s) === 4;
     };
-    const hit = p => quads.findIndex(q => within(q, p));
+    const hit = p => quads.findIndex(q => q && within(q, p));
 
     const B = register(stage, (_dt, now) => {
       let moving = false;
-      for (const k of cs) {
-        draw(k, tval(k.d, now));
+      for (const k of all) {
+        draw(k, tval(k.d, now) + (k.below ? tval(k.below.d, now) : 0));
         if (!tdone(k.d, now)) moving = true;
       }
       return moving;
@@ -168,15 +198,16 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     bag.add(B.unregister);
 
     let act = -1;
-    const caption = a => (a < 0 ? 'rest' : names && names[a] ? String(names[a]) : cs[a].r + 1 + '·' + 'abcdefgh'[cs[a].c]);
+    const caption = a =>
+      a < 0 ? 'rest' : names && names[a] ? String(names[a]) : cs[a].r + 1 + '·' + 'abcd'[cs[a].c] + (cs[a].st ? '+' : '');
     function setActive(a, force) {
       if (a === act && !force) return;
       const now = performance.now(),
         from = cs[a >= 0 ? a : act >= 0 ? act : MARK];
       act = a;
-      for (const k of cs) {
+      for (const k of all) {
         const far = Math.max(Math.abs(k.c - from.c), Math.abs(k.r - from.r));
-        tset(k.d, a < 0 ? AJAR(k.i) * clamp(pull / 24, 0.4, 1.4) : k.i === a ? pull : 0, now, far * 40);
+        tset(k.d, a < 0 ? AJAR(k.i) * clamp(pull / 16, 0.4, 1.4) : k.i === a ? pull : 0, now, far * 40);
         mark(k, a < 0 ? k.i === MARK : k.i === a);
       }
       read.textContent = caption(a);
@@ -199,7 +230,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     name: 'etagere',
     means: 'A shelving unit with crates on each shelf: the crate under the pointer slides out and the others go back.',
     rules: [1, 2, 5, 6],
-    range: [14, 24, 32],
+    range: [10, 16, 22],
     tour: [[160, 200], [220, 120], [260, 190], null],
     mount
   });
@@ -238,13 +269,13 @@ function etagereHTML(text) {
   if (!all.length) return placeholder('shelf', text);
   let e = all.find(x => x.key === S.etg);
   if (!e) e = all.reduce((a, b) => (b.pieces > a.pieces ? b : a));
-  const rows = Math.min(7, Math.max(3, ...e.items.map(x => x.lv))),
-    cols = Math.min(8, Math.max(3, ...e.items.map(x => x.cr + 1)));
-  const labels = Array(rows * cols).fill(null),
-    ids = Array(rows * cols).fill(null);
-  for (const x of e.items) {
-    if (x.lv > rows) continue;
-    const i = (x.lv - 1) * cols + x.cr;
+  const rows = Math.min(7, Math.max(3, ...e.items.map(x => x.lv)));
+  const labels = [],
+    ids = [],
+    crates = [];
+  // quatre places par étage ; la 5e caisse se pose sur la 1re, la 6e sur la 2e…
+  for (const x of e.items.filter(x => x.lv <= rows && x.cr < 8).sort((a, b) => a.lv - b.lv || a.cr - b.cr)) {
+    const i = crates.push([x.lv - 1, x.cr % 4, Math.floor(x.cr / 4)]) - 1;
     labels[i] =
       `${e.name.slice(0, 1)}${e.name.slice(1, 2)}${x.lv}${'ABCDEFGH'[x.cr]} · ${x.n ? x.n + ' ' + plural(x.n, 'pièce', 'pièces') : 'vide'}`;
     ids[i] = x.l.id;
@@ -254,7 +285,7 @@ function etagereHTML(text) {
       all.length > 1
         ? `<button class="btn icon-only etg-go${d < 0 ? ' prev' : ''}" data-act="etg" data-k="${esc(all[(k + d + all.length) % all.length].key)}" aria-label="${lab}">${icon('chev')}</button>`
         : '';
-  return `<div class="placeholder hl-wrap"><div class="etg-h">${nav(-1, 'chev', 'Étagère précédente')}<div><b>Étagère ${esc(e.name)}</b><span>${esc(e.salle)} · ${rows} étages · ${e.pieces} ${plural(e.pieces, 'pièce', 'pièces')}</span></div>${nav(1, 'chev', 'Étagère suivante')}</div><div class="hl-etagere" data-hairline="etagere" role="img" aria-label="Étagère ${esc(e.name)} : chaque caisse est un emplacement" data-rows="${rows}" data-cols="${cols}" data-labels="${esc(JSON.stringify(labels))}" data-ids="${esc(JSON.stringify(ids))}"></div><p class="hl-read" aria-live="polite">${esc(text)}</p></div>`;
+  return `<div class="placeholder hl-wrap"><div class="etg-h">${nav(-1, 'chev', 'Étagère précédente')}<div><b>Étagère ${esc(e.name)}</b><span>${esc(e.salle)} · ${rows} étages · ${e.pieces} ${plural(e.pieces, 'pièce', 'pièces')}</span></div>${nav(1, 'chev', 'Étagère suivante')}</div><div class="hl-etagere" data-hairline="etagere" role="img" aria-label="Étagère ${esc(e.name)} : chaque caisse est un emplacement" data-rows="${rows}" data-crates="${esc(JSON.stringify(crates))}" data-labels="${esc(JSON.stringify(labels))}" data-ids="${esc(JSON.stringify(ids))}"></div><p class="hl-read" aria-live="polite">${esc(text)}</p></div>`;
 }
 /** Monte les figures présentes dans la page ; redessine si l'étagère a changé ; démonte celles qui ont disparu. */
 function hlMount() {
@@ -263,7 +294,7 @@ function hlMount() {
   for (const stage of document.querySelectorAll('[data-hairline]')) {
     const fig = HL_FIGS[stage.dataset.hairline];
     if (!fig) continue;
-    const sig = stage.dataset.labels + stage.dataset.rows + stage.dataset.cols,
+    const sig = stage.dataset.labels + stage.dataset.rows + stage.dataset.crates,
       was = HL_ON.get(stage);
     if (was && was.sig === sig) continue;
     if (was) was.h.destroy();
@@ -275,7 +306,7 @@ function hlMount() {
     const read = {
       set textContent(v) {
         stage._hlIdx = JSON.parse(stage.dataset.labels || '[]').indexOf(v);
-        if (out) out.textContent = v === 'rest' ? first : stage._hlIdx < 0 ? 'Pas d’emplacement ici' : v;
+        if (out) out.textContent = v === 'rest' ? first : stage._hlIdx < 0 ? '' : v;
         stage.style.cursor = stage._hlIdx >= 0 ? 'pointer' : '';
       },
       get textContent() {

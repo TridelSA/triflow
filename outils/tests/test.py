@@ -334,10 +334,10 @@ async def main():
         await pg.set_viewport_size({'width': 1300, 'height': 820})
         await pg.evaluate("""(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close());
           const s = db.salles[0].id;
-          tx(() => { for (const [id, ch] of [['et1', ['C41', 'A']], ['et2', ['C41', 'B']], ['et3', ['C43', 'C']], ['et4', ['C45', 'A']], ['et5', ['A11', 'E']]]) db.lieux.push({id, salleId: s, chemin: ch});
+          tx(() => { for (const [id, ch] of [['et1', ['C41', 'A']], ['et2', ['C41', 'B']], ['et3', ['C43', 'C']], ['et4', ['C45', 'A']], ['et6', ['C41', 'E']], ['et5', ['A11', 'E']]]) db.lieux.push({id, salleId: s, chemin: ch});
             db.pieces[0].stock.push({lieuId: 'et3', qte: 2}); });
           S.view = 'lieux'; S.sel.lieux = null; S.etg = null; render(); })()"""); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("document.querySelectorAll('[data-hairline=etagere] svg path.caisse').length === 5 * 3"), 'étagère C40 dessinée : 5 étages, 3 caisses par étage')
+        ok(await pg.evaluate("document.querySelectorAll('[data-hairline=etagere] svg path.caisse').length === 5 && document.querySelector('[data-hairline=etagere]').dataset.rows === '5' && JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.crates).some(c => c.join() === '0,0,1')"), 'étagère C40 dessinée : 5 étages, une caisse par emplacement, la 5e posée sur la 1re')
         ok(await pg.evaluate("etgParse({chemin: ['C45', 'A']}).lv === 5 && etgParse({chemin: ['C45', 'A']}).row === 'C' && etgParse({chemin: ['A', '11', '1']}).sh === 10"), 'codes d’emplacement compris (C45A, A / 11 / 1)')
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere.png'))
         box = await pg.evaluate("(() => { const r = document.querySelector('[data-hairline=etagere]').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()")
