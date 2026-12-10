@@ -2362,3 +2362,11 @@ dialog.dlg{border:1px solid var(--line)}
 /* Onglets Installation · Codes AIC */
 .inst-tabs{margin:0 0 14px;max-width:460px}
 .aic-n{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:.82rem;color:var(--muted);white-space:nowrap}
+/* Fenêtre « Modifier la pièce » : code article et unité sur une ligne ; l'ancien code AIC rangé en bas, discret */
+.pedit .pe-ids{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:-2px 0 14px}
+.pedit .pe-ids .pe-code{margin:0 0 10px}
+.pedit .pe-u{width:150px;margin:0;font-size:.85rem;color:var(--muted)}
+.pedit .pe-u input{min-height:42px}
+.pedit .pe-aic{font-size:.85rem;color:var(--muted)}
+/* Fiche : l'ancien code AIC en petit */
+.pd-fiche .aic-dt,.pd-fiche .aic-dd{font-size:.82rem;color:var(--muted)}

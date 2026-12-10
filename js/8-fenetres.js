@@ -148,12 +148,7 @@ function pieceDialog(p, kksId) {
     wide: true,
     cls: 'tdlg pedit',
     body: `<input class="t-title" name="designation" value="${esc(v.designation)}" required placeholder="Nom de la pièce, ex. Roulement à billes 6205-2RS" aria-label="Nom de la pièce" autocomplete="off">
-      <div class="grid2 pe-ids"><p class="pe-code">Code article <b class="mono">${esc(v.ref)}</b><input type="hidden" name="ref" value="${esc(v.ref)}"></p><label>Code AIC<input name="aic" value="${esc(v.aic || '')}" placeholder="ex. 21 HL C1" autocomplete="off"></label></div>
-      <div class="fgrp"><span class="fl">${icon('tag')}Unité</span><div class="pills" role="radiogroup" aria-label="Unité">${[
-        ...new Set([...db.listes.unites, v.unite || 'pce'])
-      ]
-        .map(u => sp('unite', u, esc(u), v.unite || 'pce'))
-        .join('')}</div></div>
+      <div class="pe-ids"><p class="pe-code">Code article <b class="mono">${esc(v.ref)}</b><input type="hidden" name="ref" value="${esc(v.ref)}"></p><label class="pe-u">Unité<input name="unite" list="pe-unites" value="${esc(v.unite || 'pce')}" autocomplete="off" placeholder="pce"><datalist id="pe-unites">${[...new Set([...db.listes.unites, v.unite || 'pce'])].map(u => `<option value="${esc(u)}"></option>`).join('')}</datalist></label></div>
       <div class="fgrp"><span class="fl">${icon('plant')}Équipements où elle est montée</span>
         <div class="chips pe-k" data-kchips></div>
         <div class="pe-kin"><input data-kin placeholder="Ajouter un équipement : code KKS ou nom" aria-label="Ajouter un équipement" autocomplete="off"><button type="button" class="btn" data-kadd hidden>${icon('plus')}Ajouter</button></div>
@@ -163,10 +158,11 @@ function pieceDialog(p, kksId) {
         <div data-fabs>${(v.fabs || []).map(x => fabRowHTML(x)).join('')}</div>
         <button type="button" class="btn ghost small" data-fabadd>${icon('plus')}Autre fabricant</button></div>
       ${isNew ? `<div class="fgrp"><span class="fl">${icon('shelf')}Où la ranger</span><div class="grid2"><label>Emplacement<input name="lieu" list="dl-lieux" placeholder="ex. E1.11 C45 A" autocomplete="off"></label><label>Quantité<input name="qte" type="number" min="0" step="any"></label></div></div>` : ''}
-      <details class="more" ${v.notes || (v.fournisseur && v.fournisseur !== v.fabricant) ? 'open' : ''}><summary>${icon('chev')}Fournisseur et notes</summary>
+      <details class="more"><summary>${icon('chev')}Fournisseur, notes et ancienne référence</summary>
         <label class="toggle"><input type="checkbox" name="fsame" ${!v.fournisseur || v.fournisseur === v.fabricant ? 'checked' : ''}> Fournisseur identique au fabricant</label>
         <div class="grid2" data-four><label>Fournisseur<input name="fournisseur" list="dl-marques" value="${esc(v.fournisseur && v.fournisseur !== v.fabricant ? v.fournisseur : '')}" autocomplete="off" placeholder="ex. distributeur, grossiste"></label></div>
-        <label>Notes<textarea name="notes" rows="3">${esc(v.notes)}</textarea></label></details>`,
+        <label>Notes<textarea name="notes" rows="3">${esc(v.notes)}</textarea></label>
+        <label class="pe-aic">Ancien code AIC <span class="muted">(anciennes pièces, aide certains fournisseurs)</span><input name="aic" value="${esc(v.aic || '')}" autocomplete="off"></label></details>`,
     onOpen(f, d) {
       combo($('[data-kin]', d), {
         items: kksItems,
@@ -255,12 +251,12 @@ function pieceDialog(p, kksId) {
         designation,
         fabricant: val(f, 'fabricant'),
         aic: val(f, 'aic'),
+        unite: val(f, 'unite') || 'pce',
         fabs: $$('.fab-row', d)
           .map(r => ({m: $('[name=fabM]', r).value.trim(), r: $('[name=fabR]', r).value.trim()}))
           .filter(x => x.m),
         refFab: val(f, 'refFab'),
         fournisseur: f.elements.fsame.checked ? val(f, 'fabricant') : val(f, 'fournisseur'),
-        unite: val(f, 'unite'),
         notes: val(f, 'notes'),
         kks: [...d._kks]
       };

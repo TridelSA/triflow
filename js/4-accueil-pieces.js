@@ -439,7 +439,7 @@ VIEWS.pieces = {
 
     const chips = S.arch.pieces
       ? ''
-      : `<div class="fbar">${fbtn('Emplacement', S.ploc ? esc(S.ploc) : 'Tous', 'ploc', S.ploc ? 'ploc-clear' : '')}${fbtn('Code AIC', S.paic ? esc(S.paicL || S.paic) : 'Tous', 'paic', S.paic ? 'paic-clear' : '')}</div>`;
+      : `<div class="fbar">${fbtn('Emplacement', S.ploc ? esc(S.ploc) : 'Tous', 'ploc', S.ploc ? 'ploc-clear' : '')}${S.paic ? fbtn('Code AIC', esc(S.paicL || S.paic), 'paic', 'paic-clear') : ''}</div>`;
     if (!rows.length)
       return (
         chips +
@@ -546,9 +546,13 @@ VIEWS.pieces = {
           )
           .join('')}
         ${p.fournisseur && p.fournisseur !== p.fabricant ? `<dt>Fournisseur</dt><dd>${esc(p.fournisseur)}</dd>` : ''}
+
+        <dt>Unité</dt><dd>${esc(p.unite || '—')}</dd>
+        ${(p.fours || []).filter(n => n !== p.fournisseur && n !== p.fabricant).length ? `<dt>Aussi cités</dt><dd>${esc(p.fours.filter(n => n !== p.fournisseur && n !== p.fabricant).join(', '))}</dd>` : ''}
+        ${noteRows.map(([k, v]) => (k ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : `<dd class="full">${esc(v)}</dd>`)).join('')}
         ${
           p.aic
-            ? `<dt>Code AIC</dt><dd>${aicList(p)
+            ? `<dt class="aic-dt">Ancien code AIC</dt><dd class="aic-dd">${aicList(p)
                 .map(c => {
                   const x = aicIndex().m.get(aicNorm(c)),
                     n = x ? x.ids.length - 1 : 0;
@@ -556,10 +560,7 @@ VIEWS.pieces = {
                 })
                 .join('')}</dd>`
             : ''
-        }
-        <dt>Unité</dt><dd>${esc(p.unite || '—')}</dd>
-        ${(p.fours || []).filter(n => n !== p.fournisseur && n !== p.fabricant).length ? `<dt>Aussi cités</dt><dd>${esc(p.fours.filter(n => n !== p.fournisseur && n !== p.fabricant).join(', '))}</dd>` : ''}
-        ${noteRows.map(([k, v]) => (k ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : `<dd class="full">${esc(v)}</dd>`)).join('')}</dl></section>`
+        }</dl></section>`
           : ''
       }
       <section class="pv-sec"><h3>Photos</h3>${photoStrip(p.photos, {col: 'pieces', id: p.id})}</section>

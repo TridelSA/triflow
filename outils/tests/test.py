@@ -355,12 +355,13 @@ async def main():
         ok(await pg.evaluate("""(() => { const d = {meta: {}, listes: {unites: [], groupes: [], fournisseurs: []}, reglages: {}, pieces: [{id: 'a1', ref: '5', designation: 'Moteur ventilateur 21 HL C1', notes: 'N° / repère : 10 PU 1\\nAttribut 1 : 400 V\\nRemarques : à garder', stock: [], kks: []}], salles: [], lieux: [], kks: [], taches: [], interventions: [], mouvements: [], histo: [], personnes: [], plan: []};
           try { migrate(d); } catch (e) {} const p = d.pieces[0]; return p.aic === '10 PU 1, 21 HL C1' && p.designation === 'Moteur ventilateur' && !/10 PU 1/.test(p.notes) && /Attribut 1 : 400 V/.test(p.notes); })()"""), 'codes AIC extraits des notes et de la désignation, rangés dans « Code AIC »')
         await pg.evaluate("tx(() => { getPiece('p1').notes = 'Attribut 1 : 24 V\\nAttribut 2 : 3 pôles\\nApplication : armoire'; getPiece('p1').aic = '21 HL C1'; }); go('pieces','p1')"); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("/Caractéristiques/.test($('#detail').textContent) && /24 V · 3 pôles/.test($('#detail').textContent) && /Code AIC/.test($('#detail').textContent) && /Utilisation/.test($('#detail').textContent) && !/Attribut 1/.test($('#detail').textContent)"), 'fiche pièce : notes CareOffice regroupées en quelques lignes claires')
+        ok(await pg.evaluate("/Caractéristiques/.test($('#detail').textContent) && /24 V · 3 pôles/.test($('#detail').textContent) && /Ancien code AIC/.test($('#detail').textContent) && /Utilisation/.test($('#detail').textContent) && !/Attribut 1/.test($('#detail').textContent)"), 'fiche pièce : notes CareOffice regroupées en quelques lignes claires')
         # Pièces rassemblées par code AIC
         await pg.evaluate("tx(() => { db.pieces.push({id:'p7', ref:'90007', designation:'Fusible test', fabricant:'', unite:'pce', notes:'', aic:'21HL C1', kks:[], stock:[]}); getKks('k1').aic = '21 HL C1'; }); go('pieces','p1')"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("/1 autre pièce/.test($('#detail').textContent) && !!$('#detail .aic-row .kks, #detail .aic-row [data-act]')"), 'fiche pièce : code AIC cliquable, autres pièces et équipement du même code')
         await pg.click('#detail .aic-b'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("S.paic === '21HLC1' && filteredPieces().map(p => p.id).sort().join() === 'p1,p7' && !!document.querySelector('.fm.set [data-act=paic]')"), 'pièces rassemblées par code AIC (espaces ignorés)')
+        ok(await pg.evaluate("(S.paic = '', fillList(), !document.querySelector('[data-act=paic]')) && (S.paic = '21HLC1', fillList(), true)"), 'Pièces : pas de menu « Code AIC » tant qu’aucun code n’est choisi')
         await pg.click('[data-act=paic]'); await pg.wait_for_timeout(300); await capture('dialogue-aic')
         ok(await pg.evaluate("document.querySelectorAll('dialog[open] [data-aicpick]').length === 1"), 'liste des codes AIC avec leurs pièces')
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); tx(() => { getInt('i1').travaux = 'Joint remplacé sur 21 HL C1'; }); go('aic', '21HLC1')"); await pg.wait_for_timeout(400)
@@ -377,8 +378,8 @@ async def main():
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('pieces','p1')"); await pg.wait_for_timeout(300)
         await pg.click('#detail .pv-act [data-act=edit-piece]'); await pg.wait_for_timeout(300)
         await capture('dialogue-piece')
-        ok(await pg.evaluate("!!document.querySelector('dialog[open] input[name=unite][value=pce]') && !!document.querySelector('dialog[open] [data-kin]') && document.querySelectorAll('dialog[open] [data-kchips] .c, dialog[open] [data-kchips] > *').length >= 1"), 'pièce : Modifier ouvre une fenêtre claire (unité, équipements, fabricants)')
-        await pg.click('dialog[open] .sp:has(input[name=unite][value=m])'); await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("document.querySelector('dialog[open] input[name=unite]')?.value === 'pce' && !document.querySelector('dialog[open] .pills input[name=unite]') && !!document.querySelector('dialog[open] [data-kin]') && document.querySelectorAll('dialog[open] [data-kchips] .c, dialog[open] [data-kchips] > *').length >= 1"), 'pièce : Modifier ouvre une fenêtre claire (unité, équipements, fabricants)')
+        await pg.fill('dialog[open] input[name=unite]', 'm'); await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("getPiece('p1').unite === 'm' && (tx(() => { getPiece('p1').unite = 'pce'; }), true)"), 'pièce : unité changée depuis la fenêtre')
         # Plusieurs fabricants pour une pièce
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); pieceDialog(getPiece('p1'))"); await pg.wait_for_timeout(200)
