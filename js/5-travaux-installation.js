@@ -16,10 +16,10 @@ function wtabs() {
 }
 function travauxShell() {
   const t = S.view === 'taches';
-  return `<header class="page-head"><h1>Travaux</h1><div class="tools">${searchBox(t ? 'taches' : 'interventions', t ? 'Rechercher un travail…' : 'Rechercher un rapport…')}
+  return `<header class="page-head"><h1>Travaux</h1><div class="tools">
     ${t ? `<button class="btn primary" data-act="new-tache">${icon('plus')}Nouveau travail</button>` : `<button class="btn primary" data-act="new-int">${icon('plus')}Nouveau rapport</button>`}
     <span class="head-tools">${(t ? [['signal', 'Signaler un problème', 'bell', {}], ['print-taches', 'Imprimer la liste', 'printer', {}], ['xl-taches', 'Exporter en Excel', 'excel', {}], archItem('taches')] : [['xl-ints', 'Exporter en Excel', 'excel', {}], archItem('interventions')]).map(x => toolBtn(x)).join('')}</span></div></header>
-    <div class="split"><section class="pane" id="list"></section><section class="pane detail" id="detail"></section></div>`;
+    ${listPane(t ? 'taches' : 'interventions', t ? 'Rechercher un travail…' : 'Rechercher un rapport…', wtabs())}`;
 }
 const doneOn = (t, d) => db.interventions.some(i => i.tacheId === t.id && i.date === d) || (t.faits || []).some(f => f.date === d);
 /* « C'est fait » : chaque travail fait = un rapport (tout le monde peut le remplir et le terminer) */
@@ -206,7 +206,7 @@ function tacheRow(t, withSel = true) {
 VIEWS.taches = {
   shell: travauxShell,
   list() {
-    const head = wtabs();
+    const head = '';
     if (!db.taches.length)
       return (
         head +
@@ -266,7 +266,7 @@ VIEWS.taches = {
   },
   detail() {
     const t = get('taches', S.sel.taches);
-    if (!t) return placeholder('check', 'Choisissez un travail.');
+    if (!t) return placeholder('check', 'Choisissez un travail');
     const k = getKks(t.kksId),
       run = openRun(t),
       last = [...db.interventions.filter(i => i.tacheId === t.id && live(i)).map(i => i.date), ...(t.faits || []).map(f => f.date)]
@@ -562,7 +562,7 @@ function faitsSans() {
 VIEWS.interventions = {
   shell: travauxShell,
   list() {
-    const head = wtabs(),
+    const head = '',
       openOnly = S.statut === 'actives' && !S.arch.interventions;
     const all = [...filteredInts(), ...(S.arch.interventions || openOnly ? [] : faitsSans())].sort(
       (a, b) => b.date.localeCompare(a.date) || String(b.num).localeCompare(String(a.num))
@@ -678,7 +678,7 @@ VIEWS.interventions = {
       return h;
     }
     const i = getInt(sid);
-    if (!i) return placeholder('report', 'Choisissez un élément de la liste.');
+    if (!i) return placeholder('report', 'Choisissez un élément de la liste');
     const k = kInfo(i),
       T = tInfo(i);
     const names = intPers(i)
@@ -798,7 +798,7 @@ function kksGroups(rows) {
 }
 const kksSort = (a, b) => coll.compare(a.code.replace(/^\d+/, ''), b.code.replace(/^\d+/, '')) || coll.compare(a.code, b.code);
 VIEWS.kks = {
-  shell: () => `<header class="page-head"><h1>Installation</h1><div class="tools">${searchBox('kks', 'KKS, AIC ou équipement…')}
+  shell: () => `<header class="page-head"><h1>Installation</h1><div class="tools">
     ${menu(
       [
         ['new-kks', 'Un seul équipement', 'plus', {}],
@@ -808,7 +808,7 @@ VIEWS.kks = {
       'plus',
       'primary'
     )}<span class="head-tools">${toolBtn(['xl-kks', 'Exporter en Excel', 'excel', {}])}${toolBtn(archItem('kks'))}</span></div></header>
-    ${instTabs()}<div class="split tsplit"><section class="pane" id="list"></section><section class="pane detail" id="detail"></section></div>`,
+    ${listPane('kks', 'KKS, AIC ou équipement…', instTabs())}`,
   list() {
     if (!db.kks.length) return empty('Aucun équipement', '<p>Ajoutez-les avec « Coller une liste »</p>');
     if (S.arch.kks) {
@@ -885,7 +885,7 @@ VIEWS.kks = {
         return `${crumb}<div class="sys-head"><h3><b class="code">${S.sys === '?' ? '' : cur}</b>${S.sys === '?' ? 'Sans système' : esc(sysName(cur))}</h3><span class="cnt">${rows.length} équip.</span></div>
           ${rows.length ? (rows.length > 12 && S.sys !== '?' ? kksGroups(rows) : kksRows(rows)) : '<p class="empty-line" style="padding:16px 0">Aucun équipement</p>'}`;
       }
-      if (!cur) return placeholder('plant', 'Choisissez un système.');
+      if (!cur) return placeholder('plant', 'Choisissez un système');
       const kids = [...new Set([...cnt.keys()].filter(c => c !== '?' && c.startsWith(cur)).map(c => c.slice(0, cur.length + 1)))].sort();
       return `${crumb}${cur ? `<div class="sys-head"><h3><b class="code">${cur}</b>${esc(sysName(cur))}</h3><span class="cnt">${n(cur)} équip.</span></div>` : ''}
         <div class="sys-kids">${kids.map(c => `<button class="sys-kid" data-act="sys-sel" data-sys="${c}"><b class="code">${c}</b><span class="t">${esc(sysName(c)) || '<span class="muted">Sans nom</span>'}</span><span class="cnt">${n(c)}</span>${icon('chev')}</button>`).join('')}</div>`;

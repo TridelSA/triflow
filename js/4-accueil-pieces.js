@@ -301,9 +301,8 @@ function aicAll() {
   return idx.m;
 }
 VIEWS.aic = {
-  shell:
-    () => `<header class="page-head"><h1>Codes AIC</h1><div class="tools">${searchBox('aic', 'Code AIC, équipement, pièce…')}</div></header>
-    ${instTabs()}<div class="split"><section class="pane" id="list"></section><section class="pane detail" id="detail"></section></div>`,
+  shell: () => `<header class="page-head"><h1>Codes AIC</h1></header>
+    ${listPane('aic', 'Code AIC, équipement, pièce…', instTabs())}`,
   list() {
     const w = qWords(S.q.aic);
     const rows = [...aicAll()]
@@ -325,7 +324,7 @@ VIEWS.aic = {
   },
   detail() {
     const x = S.sel.aic && aicAll().get(S.sel.aic);
-    if (!x) return placeholder('tag', 'Choisissez un code AIC.');
+    if (!x) return placeholder('tag', 'Choisissez un code AIC');
     const ps = x.ids.map(getPiece).filter(Boolean),
       ints = x.ints
         .map(getInt)
@@ -432,7 +431,7 @@ VIEWS.pieces = {
   shell:
     () => `<header class="page-head"><h1>Pièces</h1><div class="tools"><button class="btn primary" data-act="new-piece">${icon('plus')}Nouvelle pièce</button>
 <span class="head-tools">${toolBtn(['xl-pieces', 'Exporter en Excel', 'excel', {}])}${toolBtn(['labels-list', 'Imprimer les étiquettes QR', 'qr', {}])}${canDel() ? toolBtn(['dups', 'Trouver les doublons', 'merge', {}]) : ''}${toolBtn(archItem('pieces'))}</span></div></header>
-    <div class="split psplit"><section class="pane plpane"><div class="pl-q">${searchBox('pieces', 'Rechercher une pièce…')}<button class="btn icon-only no-desk" data-act="scan" title="Scanner un QR code" aria-label="Scanner un QR code">${icon('scan')}</button></div><div id="list"></div></section><section class="pane detail" id="detail"></section></div>`,
+    ${listPane('pieces', 'Rechercher une pièce…', '', `<button class="btn icon-only no-desk" data-act="scan" title="Scanner un QR code" aria-label="Scanner un QR code">${icon('scan')}</button>`)}`,
   list() {
     const rows = filteredPieces();
     if (!db.pieces.length) return empty('Aucune pièce', '<p>Créez la première avec « Nouvelle pièce »</p>');
@@ -476,7 +475,7 @@ VIEWS.pieces = {
   },
   detail() {
     const p = getPiece(S.sel.pieces);
-    if (!p) return placeholder('box', 'Choisissez une pièce.');
+    if (!p) return placeholder('box', 'Choisissez une pièce');
     const lines = sortedStock(p),
       phys = lines.filter(x => !isStatut(getLieu(x.lieuId))),
       out = horsMag(p);
@@ -852,8 +851,8 @@ function lieuTree(ls, act, selId) {
 }
 VIEWS.lieux = {
   shell:
-    () => `<header class="page-head"><h1>Emplacements</h1><div class="tools">${searchBox('lieux', 'Filtrer : code, salle ou pièce rangée…')}${menu([['new-lieu', 'Nouvel emplacement', 'plus', {}], ['new-salle', 'Nouveau local', 'plus', {}], ['gen-series', 'Plusieurs emplacements d’un coup', 'list', {}], '-', ['arch-view', S.arch.lieux ? 'Revenir à la liste' : 'Voir les archives', 'archive', {v: 'lieux'}]])}</div></header>
-    <div class="split lsplit"><section class="pane" id="list"></section><section class="pane detail" id="detail"></section></div>`,
+    () => `<header class="page-head"><h1>Emplacements</h1><div class="tools"><button class="btn primary" data-act="new-lieu">${icon('plus')}Nouvel emplacement</button><span class="head-tools">${toolBtn(['new-salle', 'Nouveau local', 'home', {}])}${toolBtn(['gen-series', 'Plusieurs emplacements d’un coup', 'list', {}])}${toolBtn(archItem('lieux'))}</span></div></header>
+    ${listPane('lieux', 'Code, salle ou pièce rangée…').replace('split psplit', 'split psplit lsplit')}`,
   list() {
     if (!db.salles.length)
       return empty('Aucun emplacement défini', '<p>Les salles et emplacements se créent dans Options › Emplacements.</p>');

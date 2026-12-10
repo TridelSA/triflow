@@ -2481,6 +2481,9 @@ const empty = (title, text) => `<div class="empty">${EMPTY_ART}<strong>${title}<
 const placeholder = (ic, text) => `<div class="placeholder">${EMPTY_ART}<p>${text}</p></div>`;
 const tabs = (list, cur) =>
   `<div class="tabs" role="tablist">${list.map(([k, label, n]) => `<button role="tab" aria-selected="${k === cur}" data-act="tab" data-tab="${k}">${label}${n != null ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div>`;
+/* Panneau de liste commun à toutes les pages « liste + fiche » : onglets éventuels, recherche, puis la liste */
+const listPane = (key, ph, top = '', extra = '') =>
+  `<div class="split psplit"><section class="pane plpane">${top}<div class="pl-q">${searchBox(key, ph)}${extra}</div><div id="list"></div></section><section class="pane detail" id="detail"></section></div>`;
 const searchBox = (key, ph) =>
   `<input type="search" class="search" id="q-${key}" data-search="${key}" placeholder="${ph}" value="${esc(S.q[key])}" aria-label="${ph}">`;
 function intTable(list, noK = false) {

@@ -2580,7 +2580,7 @@ b,strong,th{font-weight:600}
 
 /* Page Emplacements : liste resserrée à gauche, l'étagère prend la place à droite et remplit son cadre */
 @media (min-width:981px){
-  .split.lsplit{grid-template-columns:minmax(300px,.75fr) minmax(0,1.25fr)}
+  .split.lsplit{grid-template-columns:minmax(320px,.8fr) minmax(0,1.2fr)}
   .lsplit #detail > .hl-wrap{min-height:100%;justify-content:center;padding:24px}
   .lsplit .hl-etagere{width:min(100%,760px,calc((100vh - 300px) * 1.25))}
   .lsplit .etg-h b{font-size:var(--t-xl)}
@@ -2644,3 +2644,15 @@ b,strong,th{font-weight:600}
 .pv-kw .pv-add{margin-top:8px}
 @media (max-width:760px){ .pv-key{grid-template-columns:1fr} .pv-kq{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between} .pv-kq .pv-kl{width:100%} .pv-kq .btn.primary{margin:0} }
 @media (min-width:761px){ .pv-top{flex-direction:row;align-items:flex-start;justify-content:space-between} .pv-act{align-self:flex-start} }
+/* Onglets en tête du panneau de liste (Travaux, Installation) */
+.plpane > .ttabs{flex:none}
+.plpane > .inst-tabs{margin:0;max-width:none}
+.plpane > .pl-q{flex:none}
+/* Téléphone, pages « liste + fiche » : le titre et le bouton rond « + » sur la même ligne ; les petites icônes restent sur ordinateur */
+@media (max-width:760px){
+  body:is([data-view=taches],[data-view=interventions],[data-view=pieces],[data-view=lieux],[data-view=kks],[data-view=aic]) .page-head{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:12px}
+  body:is([data-view=taches],[data-view=interventions],[data-view=pieces],[data-view=lieux],[data-view=kks],[data-view=aic]) .page-head .tools{flex:none;width:auto;flex-wrap:nowrap;gap:8px;margin:0}
+  body:is([data-view=pieces],[data-view=lieux],[data-view=kks],[data-view=aic]) .page-head .head-tools{display:none}
+  body:is([data-view=pieces],[data-view=lieux],[data-view=kks]) .page-head .btn.primary{flex:none;width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;font-size:0;gap:0}
+  body:is([data-view=pieces],[data-view=lieux],[data-view=kks]) .page-head .btn.primary .ico{width:24px;height:24px}
+}
