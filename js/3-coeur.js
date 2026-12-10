@@ -2404,9 +2404,10 @@ function fillDetail() {
     let h = VIEWS[S.view].detail();
     if (['pieces', 'taches', 'interventions', 'kks'].includes(S.view) && sid && !/class="placeholder/.test(h))
       h += jrnBlock(String(sid).replace(/^t:/, ''));
-    morph(el, h, '[data-jrn]');
+    morph(el, h, '[data-jrn], [data-hairline]');
   }
   if ($('[data-jrn]')) jrnRefresh();
+  hlMount();
   const hadSel = !!$('#main .split.has-sel');
   $('#main .split')?.classList.toggle(
     'has-sel',

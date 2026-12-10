@@ -2520,3 +2520,8 @@ b,strong,th{font-weight:600}
 /* compteurs des cartes d'accueil : texte discret, pas de pastille */
 .bt-badge{background:none !important;border:0 !important;box-shadow:none !important;padding:0 !important;color:var(--muted) !important;font-family:var(--f-mono);font-weight:500;font-variant-numeric:tabular-nums}
 .bt-badge b{font-weight:500;color:var(--muted)}
+
+/* Casier (figure Hairline) : page Emplacements, rien de choisi. Traits aux couleurs de TriFlow, le noir doux pour le tiroir choisi. */
+.hl-wrap{max-width:none;padding:24px 16px}
+.hl-casier{width:min(100%,520px);--hairline-plate:var(--surface);--hairline-hi:var(--ink);--hairline-edge:var(--muted);--hairline-mid:color-mix(in srgb,var(--muted) 45%,var(--surface));--hairline-lo:var(--line)}
+.hl-read{margin:0;min-height:1.5em;font-family:var(--f-mono);font-size:var(--t-md);color:var(--muted);font-variant-numeric:tabular-nums}

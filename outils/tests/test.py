@@ -330,6 +330,28 @@ async def main():
           return [Math.round(ms), n]; })()""")
         print('     recherche 6000 pièces :', t[0], 'ms pour 6 frappes,', t[1], 'résultats')
         ok(t[0] < 1500 and t[1] > 0, 'recherche de pièces rapide (6000 pièces, plusieurs mots)')
+        # Casier (figure Hairline) : page Emplacements sans choix, un tiroir = un emplacement, clic = l'ouvre
+        await pg.set_viewport_size({'width': 1300, 'height': 820})
+        await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); S.view = 'lieux'; S.sel.lieux = null; render()"); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("document.querySelectorAll('[data-hairline=casier] svg path').length > 20"), 'casier dessiné dans Emplacements')
+        if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-casier.png'))
+        t = await pg.evaluate("""(() => { const st = document.querySelector('[data-hairline=casier]'), i = JSON.parse(st.dataset.labels).findIndex(Boolean); return i; })()""")
+        ok(t >= 0, 'casier : au moins un emplacement dans un tiroir')
+        box = await pg.evaluate("(() => { const r = document.querySelector('[data-hairline=casier]').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()")
+        found = False
+        for gy in range(30, 75, 3):
+            for gx in range(25, 75, 3):
+                await pg.mouse.move(box[0] + box[2] * gx / 100, box[1] + box[3] * gy / 100)
+                if 'pièce' in (await pg.inner_text('.hl-read')): found = True; break
+            if found: break
+        await pg.wait_for_timeout(900)
+        ok(found, 'casier : le tiroir survolé dit son emplacement')
+        if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-casier-survol.png'))
+        await pg.mouse.click(box[0] + box[2] * gx / 100, box[1] + box[3] * gy / 100); await pg.wait_for_timeout(200)
+        ok(await pg.evaluate("!!S.sel.lieux"), 'casier : un clic ouvre l’emplacement')
+        await pg.evaluate("S.sel.lieux = null; render()"); await pg.wait_for_timeout(100)
+        await pg.evaluate("render()"); await pg.wait_for_timeout(100)
+        ok(await pg.evaluate("document.querySelectorAll('[data-hairline=casier] > svg').length === 1"), 'casier : pas dessiné deux fois après un nouvel affichage')
         # Barre latérale : couleur selon le moment de la journée (ici le soleil « se couche » à 8h30, il est 9h30)
         await pg.set_viewport_size({'width': 1300, 'height': 820})
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('accueil'); window.__m = METEO; METEO = {...(METEO || {}), day: todayISO(), at: Date.now(), sunrise: '07:40', sunset: '08:30', isDay: 0}; sideTint(); meteoHero()"); await pg.wait_for_timeout(400)
