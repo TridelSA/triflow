@@ -32,7 +32,7 @@ function doTache(t, opts = {}) {
 function doneHTML(t) {
   const reps = db.interventions.filter(i => i.tacheId === t.id && live(i)),
     fs = t.faits || [];
-  if (!reps.length && !fs.length) return '<p class="empty-line">Pas encore fait.</p>';
+  if (!reps.length && !fs.length) return '<p class="empty-line">Pas encore fait</p>';
   const names = ids =>
     (ids || [])
       .map(id => getPers(id))
@@ -251,8 +251,8 @@ VIEWS.taches = {
           : empty(
               'Rien à faire',
               S.pour || S.tf
-                ? `<p>Aucun travail pour cette sélection.</p><button class="btn" data-act="pour-set" data-v="">Tout voir</button>`
-                : `<p>Tout est à jour.</p><button class="btn" data-act="new-tache">${icon('plus')}Nouveau travail</button>`
+                ? `<p>Aucun travail pour cette sélection</p><button class="btn" data-act="pour-set" data-v="">Tout voir</button>`
+                : `<p>Tout est à jour</p><button class="btn" data-act="new-tache">${icon('plus')}Nouveau travail</button>`
             ))
       );
     const grp = {},
@@ -527,7 +527,7 @@ function tachesSheetHTML() {
               return `<tr><td><span class="box"></span></td><td><strong>${esc(t.titre)}</strong>${t.description ? `<br><span style="font-size:8.5pt">${esc(t.description)}</span>` : ''}</td><td class="mono">${k ? esc(k.code) : ''}</td><td>${esc(assignLabel(t.assign))}</td><td>${fmtD(t.prochaine)}${daysTo(t.prochaine) < 0 ? ' (retard)' : ''}</td></tr>`;
             })
             .join('')}</tbody></table>`
-        : '<p>Aucune tâche en retard ou prévue dans les 7 jours.</p>'
+        : '<p>Aucune tâche en retard ou prévue dans les 7 jours</p>'
     }
     <footer class="rpt-foot">Tâches en retard et des 7 prochains jours · imprimé le ${fmtDT(new Date().toISOString())} · TriFlow</footer></article>`;
 }
@@ -584,11 +584,11 @@ VIEWS.interventions = {
         (openOnly
           ? empty(
               'Rien en cours',
-              `<p>Tous les rapports sont terminés.</p><button class="btn" data-act="new-int">${icon('report')}Nouveau rapport</button>`
+              `<p>Tous les rapports sont terminés</p><button class="btn" data-act="new-int">${icon('report')}Nouveau rapport</button>`
             )
           : empty(
               'Rien de fait pour l’instant',
-              `<p>Les rapports terminés et les travaux cochés arrivent ici.</p><button class="btn" data-act="new-int">${icon('report')}Nouveau rapport</button>`
+              `<p>Les rapports terminés et les travaux cochés arrivent ici</p><button class="btn" data-act="new-int">${icon('report')}Nouveau rapport</button>`
             ))
       );
     }
@@ -810,7 +810,7 @@ VIEWS.kks = {
     )}<span class="head-tools">${toolBtn(['xl-kks', 'Exporter en Excel', 'excel', {}])}${toolBtn(archItem('kks'))}</span></div></header>
     ${instTabs()}<div class="split tsplit"><section class="pane" id="list"></section><section class="pane detail" id="detail"></section></div>`,
   list() {
-    if (!db.kks.length) return empty('Aucun équipement', '<p>Ajoutez-les avec « Coller une liste ».</p>');
+    if (!db.kks.length) return empty('Aucun équipement', '<p>Ajoutez-les avec « Coller une liste »</p>');
     if (S.arch.kks) {
       const ar = db.kks.filter(k => k.arch).sort(kksSort);
       return ar.length
@@ -883,7 +883,7 @@ VIEWS.kks = {
       if (S.sys === '?' || cur.length === 3) {
         const rows = db.kks.filter(x => live(x) && (S.sys === '?' ? !sysEff(x.code) : sysEff(x.code) === S.sys)).sort(kksSort);
         return `${crumb}<div class="sys-head"><h3><b class="code">${S.sys === '?' ? '' : cur}</b>${S.sys === '?' ? 'Sans système' : esc(sysName(cur))}</h3><span class="cnt">${rows.length} équip.</span></div>
-          ${rows.length ? (rows.length > 12 && S.sys !== '?' ? kksGroups(rows) : kksRows(rows)) : '<p class="empty-line" style="padding:16px 0">Aucun équipement.</p>'}`;
+          ${rows.length ? (rows.length > 12 && S.sys !== '?' ? kksGroups(rows) : kksRows(rows)) : '<p class="empty-line" style="padding:16px 0">Aucun équipement</p>'}`;
       }
       if (!cur) return placeholder('plant', 'Choisissez un système.');
       const kids = [...new Set([...cnt.keys()].filter(c => c !== '?' && c.startsWith(cur)).map(c => c.slice(0, cur.length + 1)))].sort();
@@ -906,7 +906,7 @@ VIEWS.kks = {
       <div class="kacts"><button class="btn primary" data-act="new-int" data-kks="${k.id}">${icon('report')}Nouveau rapport</button><button class="btn" data-act="new-tache" data-kks="${k.id}">${icon('check')}Nouveau travail</button></div>
       ${ts.length ? `<section class="pd-sec"><h3>${icon('repeat')}Tâches</h3><div class="tbl-wrap"><table class="tbl compact"><tbody>${ts.map(t => tacheRow(t, false)).join('')}</tbody></table></div></section>` : ''}
 
-      <section class="pd-sec"><h3>${icon('report')}Rapports <span class="muted">${ints.length || ''}</span></h3>${ints.length ? intTable(allI ? ints : ints.slice(0, 6), true) + (ints.length > 6 ? `<button class="link" data-act="k-all" data-id="${k.id}">${allI ? 'Réduire' : `Voir les ${ints.length} rapports`}</button>` : '') : '<p class="empty-line">Aucun rapport sur cet équipement.</p>'}</section>
+      <section class="pd-sec"><h3>${icon('report')}Rapports <span class="muted">${ints.length || ''}</span></h3>${ints.length ? intTable(allI ? ints : ints.slice(0, 6), true) + (ints.length > 6 ? `<button class="link" data-act="k-all" data-id="${k.id}">${allI ? 'Réduire' : `Voir les ${ints.length} rapports`}</button>` : '') : '<p class="empty-line">Aucun rapport sur cet équipement</p>'}</section>
       <section class="pd-sec"><h3>${icon('box')}Pièces de rechange <span class="muted">${ps.length || ''}</span></h3>
         ${
           ps.length
@@ -916,7 +916,7 @@ VIEWS.kks = {
                   return `<div class="kp"><button class="four-p" data-act="goto" data-view="pieces" data-id="${p.id}"><span class="pid">${esc(p.ref)}</span><span class="t">${esc(p.designation)}</span>${mp ? plate(mp, false) : ''}<span class="q">${num(dispo(p))} <small>${esc(p.unite)}</small></span></button><button class="icon-btn" data-act="unlink-kks" data-piece="${p.id}" data-id="${k.id}" aria-label="Retirer ${esc(p.ref)}" title="Retirer le lien">×</button></div>`;
                 })
                 .join('')}</div>`
-            : '<p class="empty-line">Aucune pièce liée.</p>'
+            : '<p class="empty-line">Aucune pièce liée</p>'
         }
         <form class="inline-form" data-form="link-piece" data-kks="${k.id}"><input name="piece" list="dl-pieces" placeholder="Lier une pièce (ID ou désignation)" aria-label="Pièce à lier" autocomplete="off"><button class="btn">Lier</button></form></section>`;
   }
@@ -935,7 +935,7 @@ function demandeHTML(t) {
   return `<div class="dem-box"><p><b>Demande à valider</b> · signalée par ${esc(by ? persName(by) : 'quelqu’un')} le ${fmtD(t.demande.at.slice(0, 10))}.</p>${
     canValidate(t) && !t.arch
       ? `<div class="dem-act"><button class="btn primary" data-act="dem-ok" data-id="${t.id}">${icon('check')}Accepter</button><button class="btn" data-act="arch" data-col="taches" data-id="${t.id}">Refuser</button></div>`
-      : '<p class="muted">En attente du responsable du métier.</p>'
+      : '<p class="muted">En attente du responsable du métier</p>'
   }</div>`;
 }
 function signalDialog() {

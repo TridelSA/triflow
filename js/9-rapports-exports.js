@@ -148,7 +148,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
         people.length
           ? `<div class="chips" data-psel></div>
         <input data-padd placeholder="Tapez un nom : personne ou entreprise externe…" aria-label="Ajouter un intervenant" autocomplete="off">`
-          : '<p class="hint">Aucune personne enregistrée.</p>'
+          : '<p class="hint">Aucune personne enregistrée</p>'
       }</fieldset>
       ${(() => {
         const pts = v.points?.length ? v.points : (T?.points || []).map(t => ({t, ok: false}));
@@ -158,7 +158,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
       })()}
       <fieldset class="pl-box"><legend>${icon('box')}Pièces prises au magasin</legend><div class="pl-sugg" hidden></div><div class="plines"></div>
         <div class="pl-search"><span class="pl-lupe">${icon('search')}</span><input class="pl-find" type="search" placeholder="Ajouter une pièce : nom, code article ou KKS" aria-label="Ajouter une pièce" autocomplete="off"><div class="pl-res" hidden></div></div>
-        <p class="hint">Retirées du stock à l’enregistrement.</p></fieldset>
+        <p class="hint">Retirées du stock à l’enregistrement</p></fieldset>
       <details class="more" ${!isNew && (v.constat || (v.photos || []).length) ? 'open' : ''}><summary>${icon('chev')}Plus de détails <span class="muted">constat, photos</span></summary>
       <label>Constat / demande<span class="dict-wrap"><textarea name="constat" rows="3">${esc(v.constat)}</textarea>${HAS_DICT ? `<button type="button" class="dict" data-dict="constat" title="Dicter" aria-label="Dicter le texte">${icon('mic')}</button>` : ''}</span></label>
       <fieldset><legend>Photos</legend><div data-phwrap>${photoStrip(v.photos || [], {}, true)}</div></fieldset>
@@ -228,7 +228,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
                 x =>
                   `<span class="c">${esc(persName(x))}${x.groupe ? ` <small class="muted">${esc(x.groupe)}</small>` : ''}<button type="button" class="icon-btn" data-prm="${x.id}" aria-label="Retirer ${esc(persName(x))}">×</button></span>`
               )
-              .join('') || '<span class="muted">Aucun intervenant choisi.</span>';
+              .join('') || '<span class="muted">Aucun intervenant choisi</span>';
         };
         const drawGrid = () => {
           if (!grid) return;
@@ -408,7 +408,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
                 return `<button type="button" class="pl-hit" data-pick="${p.id}"><span class="pl-hd"><b>${esc(p.designation)}</b><small>${esc(p.ref)}${mp ? ' · ' + esc(lieuCode(mp)) : ''}</small></span><span class="pl-hq ${dispo(p) > 0 ? '' : 'zero'}">${num(dispo(p))} <small>${esc(p.unite || '')}</small></span>${icon('plus')}</button>`;
               })
               .join('')
-          : '<p class="pl-none">Aucune pièce trouvée.</p>';
+          : '<p class="pl-none">Aucune pièce trouvée</p>';
       };
       let resT = 0;
       find.addEventListener('input', () => {
@@ -581,9 +581,9 @@ function pieceSheetHTML(p) {
               return `<tr><td class="mono"><strong>${esc(lieuCode(l))}</strong>${nm ? ` <span style="font-family:sans-serif;color:#555">· ${esc(nm)}</span>` : ''}</td><td class="n">${num(x.qte)} ${esc(p.unite)}</td></tr>`;
             })
             .join('')}</tbody></table>`
-        : '<p>Rangée nulle part.</p>'
+        : '<p>Rangée nulle part</p>'
     }
-    <h2>Repères KKS (montée sur)</h2>${ks.length ? `<table class="rpt-tbl"><thead><tr><th>Code KKS</th><th>Équipement</th></tr></thead><tbody>${ks.map(k => `<tr><td class="mono"><strong>${esc(k.code)}</strong></td><td>${esc(k.designation)}</td></tr>`).join('')}</tbody></table>` : '<p>Aucun repère lié.</p>'}
+    <h2>Repères KKS (montée sur)</h2>${ks.length ? `<table class="rpt-tbl"><thead><tr><th>Code KKS</th><th>Équipement</th></tr></thead><tbody>${ks.map(k => `<tr><td class="mono"><strong>${esc(k.code)}</strong></td><td>${esc(k.designation)}</td></tr>`).join('')}</tbody></table>` : '<p>Aucun repère lié</p>'}
     ${p.notes ? `<h2>Notes</h2><div class="rpt-box" style="min-height:0">${esc(p.notes)}</div>` : ''}
     ${
       ints.length
@@ -620,7 +620,7 @@ function reportHTML(i) {
               return `<tr><td class="mono">${esc(s.ref)}</td><td>${esc(s.designation)}</td><td class="mono">${esc(s.lieu)}</td><td class="n">${num(x.qte)} ${esc(s.unite || '')}</td></tr>`;
             })
             .join('')}</tbody></table>`
-        : '<p>Aucune pièce consommée.</p>'
+        : '<p>Aucune pièce consommée</p>'
     }
     <div class="rpt-sign"><div><span>Intervenants</span><div class="sigbox"></div><small>Nom, date, signature</small></div><div><span>Responsable</span><div class="sigbox"></div><small>Nom, date, visa</small></div></div>
     <footer class="rpt-foot">Imprimé le ${fmtDT(new Date().toISOString())} · TriFlow</footer></article>`;

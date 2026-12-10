@@ -1069,7 +1069,7 @@ function maybeWelcome() {
     all = me && NOFILTER_GRP.includes(me.groupe || '');
   const first = me
     ? `<li><b>Vous êtes reconnu : ${esc(persName(me))}${me.groupe ? ` · ${esc(me.groupe)}` : ''}.</b> ${all ? 'Vous voyez les tâches et rapports de tout le monde.' : `L’accueil, les tâches et les rapports sont filtrés sur vous${me.groupe ? ` et votre groupe (${esc(me.groupe)})` : ''} ; « Voir tout le monde » enlève le filtre.`} <button type="button" class="link" data-w-me>Ce n’est pas vous ?</button></li>`
-    : `<li><b>Dites-nous qui vous êtes.</b> Vous verrez vos tâches et celles de votre groupe. <button type="button" class="btn small primary" data-w-me>${icon('person')}Choisir mon nom</button></li>`;
+    : `<li><b>Dites-nous qui vous êtes</b> Vous verrez vos tâches et celles de votre groupe. <button type="button" class="btn small primary" data-w-me>${icon('person')}Choisir mon nom</button></li>`;
   const d = dialog({
     title: me ? `Bonjour ${esc(persName(me))}` : 'Bienvenue dans TriFlow',
     saveLabel: 'C’est parti',
@@ -2468,7 +2468,7 @@ const tabs = (list, cur) =>
 const searchBox = (key, ph) =>
   `<input type="search" class="search" id="q-${key}" data-search="${key}" placeholder="${ph}" value="${esc(S.q[key])}" aria-label="${ph}">`;
 function intTable(list, noK = false) {
-  if (!list.length) return '<p class="empty-line">Aucun rapport.</p>';
+  if (!list.length) return '<p class="empty-line">Aucun rapport</p>';
   return `<div class="tbl-wrap"><table class="tbl compact itbl"><tbody>${[...list]
     .sort((a, b) => b.date.localeCompare(a.date))
     .map(

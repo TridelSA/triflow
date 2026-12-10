@@ -202,7 +202,7 @@ function pieceDialog(p, kksId) {
               const k = getKks(id);
               return `<span class="c"><span class="kks">${esc(k.code)}</span>&nbsp;${esc(k.designation)}<button type="button" class="icon-btn" data-krm="${id}" aria-label="Retirer ${esc(k.code)}">×</button></span>`;
             })
-            .join('') || '<span class="muted">Aucun repère pour l’instant.</span>';
+            .join('') || '<span class="muted">Aucun repère pour l’instant</span>';
       };
       const add = () => {
         const raw = inp.value.trim();
@@ -1016,7 +1016,7 @@ const fmtOpen = (f, d, cellsFn) => {
           /<div class="sheet">([\s\S]*?)<\/div>(?=<div class="sheet">)[\s\S]*/,
           '<div class="sheet">$1</div>'
         )
-      : '<p class="hint" style="padding:12px">Aucune étiquette à afficher.</p>';
+      : '<p class="hint" style="padding:12px">Aucune étiquette à afficher</p>';
   };
   f.addEventListener('change', u);
   f.addEventListener('input', u);

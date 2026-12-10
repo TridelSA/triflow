@@ -74,7 +74,7 @@ VIEWS.accueil = {
                   `<li><button data-act="goto" data-view="pieces" data-id="${p.id}"><span class="bp-q ${m.qte < 0 ? 'out' : 'in'}">${m.qte < 0 ? '−' : '+'}${num(Math.abs(m.qte))}</span><span class="bp-t">${esc(p.designation)}</span><span class="bp-d">${esc(when(m.date || ''))}</span></button></li>`
               )
               .join('')}</ul>`
-          : '<p class="bt-empty">Aucun mouvement pour l’instant.</p>'
+          : '<p class="bt-empty">Aucun mouvement pour l’instant</p>'
       }</div>
       ${
         top.length
@@ -118,7 +118,7 @@ VIEWS.accueil = {
           .join(
             ''
           )}</tbody></table></div>${ppl.length > rowsP.length ? `<p class="bt-txt muted">et ${nbs(ppl.length - rowsP.length, 'autre personne', 'autres personnes')} : voir le planning.</p>` : ''}`
-      : '<p class="bt-empty">Personne.</p>';
+      : '<p class="bt-empty">Personne</p>';
     const planning = `<section class="btile bt-l">${head('planning', 'calendar', 'Planning', 'l')}
       <p class="bt-txt p7-who"><strong>${esc(ap.short || ap.label)}</strong><button class="link" data-act="acc-plan">Changer</button></p>
       ${grid}
@@ -139,7 +139,7 @@ VIEWS.accueil = {
                   `<li><button class="br-l" data-act="goto" data-view="interventions" data-id="${i.id}"><span class="kk">${esc(i.num)}</span><span class="t">${esc(i.titre || 'Sans titre')}</span></button><span class="br-r muted">${fmtD(i.date)}</span></li>`
               )
               .join('')}</ul>`
-          : '<p class="bt-empty">Aucun rapport pour l’instant.</p>'
+          : '<p class="bt-empty">Aucun rapport pour l’instant</p>'
       }</section>`;
     /* Options */
     const nP = ppl.length,
@@ -167,7 +167,7 @@ VIEWS.accueil = {
           : `<span class="md-it">${esc(x.text)}</span>`;
       };
       myday = `<section class="myday"><div class="md-h"><div><h2>Ma journée</h2></div><span class="md-btns"><button class="btn" data-act="signal">${icon('bell')}Signaler un problème</button><button class="md-scan no-desk" data-act="scan">${icon('scan')}<span>Scanner une pièce</span></button><button class="md-scan desk-only" data-act="quick-move" data-type="sortie">${icon('out')}<span>Sortir une pièce</span></button></span></div>
-        <div class="md-plan"><span class="md-l">${icon('calendar')}Au planning</span>${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui.</span>'}</div>
+        <div class="md-plan"><span class="md-l">${icon('calendar')}Au planning</span>${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui</span>'}</div>
         ${mrows.length ? `<ul class="bt-rows">${mrows.slice(0, 5).join('')}</ul>${mrows.length > 5 ? `<button class="link" data-act="pour-set-go" data-v="p:${me}">Voir mes ${mrows.length} travaux</button>` : ''}` : '<p class="bt-empty">Aucun travail urgent pour vous. </p>'}</section>
         <h2 class="ov-h">Vue d’ensemble</h2>`;
     }
@@ -208,7 +208,7 @@ VIEWS.accueil = {
         <div class="mh-top"><img class="mh-logo" src="icon-192.png?v=202611162221" alt="TriFlow" width="34" height="34"><button class="mh-av" data-act="navplus" aria-label="Mon compte, options et aide" title="Options et aide">${esc(ini.toUpperCase() || '…')}</button></div>
         <h1 class="mh-h">${DAYN[(dt.getDay() + 6) % 7]} ${dt.getDate()} ${MOIS_L[dt.getMonth()]}</h1>
         <p class="mh-date">Semaine ${isoWeek(today)}</p>
-        ${mp ? `<section class="mh-card"><p class="mh-lbl">Au planning aujourd’hui</p><div class="md-plan">${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui.</span>'}</div></section>` : ''}
+        ${mp ? `<section class="mh-card"><p class="mh-lbl">Au planning aujourd’hui</p><div class="md-plan">${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui</span>'}</div></section>` : ''}
         <p class="mh-lbl">${me ? 'Mes travaux' : 'Travaux urgents'}</p>
         ${rows.length || reps.length ? `<ul class="mh-card mh-list">${rows.slice(0, 6).join('')}${reps.map(rrow).join('')}</ul>${rows.length > 6 ? `<button class="mh-more" data-act="pour-set-go" data-v="${me ? 'p:' + me : ''}">Voir les ${rows.length} travaux ›</button>` : ''}` : `<div class="mh-card mh-ok">${icon('check')}<span>Rien d’urgent${me ? ' pour vous' : ''}.</span></div>`}
         <button class="mh-card mh-signal" data-act="signal">${icon('bell')}<span>Signaler un problème</span></button>
@@ -313,7 +313,7 @@ VIEWS.aic = {
     if (!rows.length)
       return empty(
         S.q.aic ? 'Rien ne correspond' : 'Aucun code AIC',
-        '<p>Les codes AIC des pièces et des équipements apparaissent ici.</p>'
+        '<p>Les codes AIC des pièces et des équipements apparaissent ici</p>'
       );
     return `<div class="list-bar"><span class="muted">${nbs(rows.length, 'code AIC', 'codes AIC')}</span></div><div class="aic-rows">${rows
       .slice(0, 600)
@@ -332,13 +332,13 @@ VIEWS.aic = {
         .filter(Boolean)
         .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     return `<div class="pv-top"><div><h2 class="pd-title mono">${esc(x.label)}</h2><p class="pv-meta">Code AIC</p></div></div>
-      <section class="pv-sec"><h3>Équipement</h3>${x.kks ? `<div class="pv-k">${kksTag(x.kks)}<span>${esc(x.kks.designation || '')}</span></div>` : '<p class="empty-line">Aucun équipement ne porte ce code.</p>'}</section>
+      <section class="pv-sec"><h3>Équipement</h3>${x.kks ? `<div class="pv-k">${kksTag(x.kks)}<span>${esc(x.kks.designation || '')}</span></div>` : '<p class="empty-line">Aucun équipement ne porte ce code</p>'}</section>
       <section class="pv-sec"><h3>${nbs(ps.length, 'pièce', 'pièces')}</h3>${
         ps.length
           ? `<ul class="bp-list">${ps.map(p => `<li><button data-act="goto" data-view="pieces" data-id="${p.id}"><span class="bp-q in">${num(dispo(p))}</span><span class="bp-t">${esc(p.designation)}</span><span class="bp-d mono">${esc(p.ref)}</span></button></li>`).join('')}</ul>`
-          : '<p class="empty-line">Aucune pièce.</p>'
+          : '<p class="empty-line">Aucune pièce</p>'
       }</section>
-      <section class="pv-sec"><h3>${nbs(ints.length, 'rapport', 'rapports')}</h3>${ints.length ? intTable(ints.slice(0, 50)) : '<p class="empty-line">Aucun rapport.</p>'}</section>`;
+      <section class="pv-sec"><h3>${nbs(ints.length, 'rapport', 'rapports')}</h3>${ints.length ? intTable(ints.slice(0, 50)) : '<p class="empty-line">Aucun rapport</p>'}</section>`;
   }
 };
 /* Onglets Installation · Codes AIC */
@@ -435,7 +435,7 @@ VIEWS.pieces = {
     <div class="split"><section class="pane" id="list"></section><section class="pane detail" id="detail"></section></div>`,
   list() {
     const rows = filteredPieces();
-    if (!db.pieces.length) return empty('Aucune pièce', '<p>Créez la première avec « Nouvelle pièce ».</p>');
+    if (!db.pieces.length) return empty('Aucune pièce', '<p>Créez la première avec « Nouvelle pièce »</p>');
 
     const chips = S.arch.pieces
       ? ''
@@ -447,7 +447,7 @@ VIEWS.pieces = {
           ? empty('Aucune pièce archivée', '')
           : empty(
               'Aucune pièce ne correspond',
-              `<p>Essayez un autre mot, ou scannez l’étiquette.</p><button class="btn no-desk" data-act="scan">${icon('scan')}Scanner</button>`
+              `<p>Essayez un autre mot, ou scannez l’étiquette</p><button class="btn no-desk" data-act="scan">${icon('scan')}Scanner</button>`
             ))
       );
     const more = `${chips}<div class="list-bar"><span class="muted">${nbs(rows.length, 'pièce', 'pièces')}</span><span class="lb-r lb-sort"><label><select class="mini" data-change="psort" aria-label="Trier les pièces">${[
@@ -530,7 +530,7 @@ VIEWS.pieces = {
                   return `<div class="pd-loc">${plate(l)}<span class="t">${esc(salleOf(l))}</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span>${!x.qte ? `<button class="link danger" data-act="unlink-lieu" data-piece="${p.id}" data-id="${x.lieuId}">Retirer</button>` : ''}</div>`;
                 })
                 .join('')}</div>`
-            : '<p class="empty-line">Rangée nulle part pour l’instant.</p>'
+            : '<p class="empty-line">Rangée nulle part pour l’instant</p>'
         }
         ${out.length ? `<div class="pd-where out">${out.map(x => `<div class="pd-loc">${plate(getLieu(x.lieuId))}<span class="t">hors magasin</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span></div>`).join('')}</div>` : ''}
         <button class="link pv-add" data-act="add-place" data-id="${p.id}">${icon('plus')}Ranger aussi ailleurs</button></section>
@@ -579,7 +579,7 @@ VIEWS.pieces = {
           hist.length
             ? `<div class="pd-hist">${(showAll ? hist : hist.slice(0, 8)).map(h => `<div class="ph"><span class="d">${fmtD(h.date)}</span><span class="q ${h.neutral ? '' : h.qte < 0 ? 'neg' : 'pos'}">${h.neutral ? '' : h.qte > 0 ? '+' : h.qte < 0 ? '−' : ''}${num(Math.abs(h.qte))}</span><span class="m">${esc(h.motif)}${h.who ? ` <span class="muted">· ${esc(h.who)}</span>` : ''}${h.lieu ? `<span class="lw">${esc(h.lieu)}</span>` : ''}</span></div>`).join('')}</div>
           ${hist.length > 8 ? `<button class="link" data-act="hist-all" data-id="${p.id}">${showAll ? 'Réduire' : `Voir les ${hist.length} mouvements`}</button>` : ''}`
-            : '<p class="empty-line">Aucun mouvement enregistré.</p>'
+            : '<p class="empty-line">Aucun mouvement enregistré</p>'
         }</section>${byLine(p)}`;
   }
 };
@@ -892,7 +892,7 @@ VIEWS.lieux = {
         pct = ls.length ? Math.round((full / ls.length) * 100) : 0;
       out.push(`<div class="room ${s.statut ? 'is-stat' : ''}"><div class="room-head">${s.statut ? `<span class="stat">${icon('out')}${esc(salleCode(s))}</span>` : `<span class="plate">${esc(salleCode(s))}</span>`}<strong>${esc(s.nom)}</strong><span class="fill" title="${nbs(full, 'case occupée', 'cases occupées')} sur ${ls.length}"><span class="fill-bar"><i style="width:${pct}%"></i></span><span class="muted">${full}/${ls.length} occupées</span></span></div>
         ${lieuTree(ls, 'select', S.sel.lieux)}
-        ${!ls.length ? '<p class="empty-line">Aucun emplacement dans cette salle.</p>' : ''}</div>`);
+        ${!ls.length ? '<p class="empty-line">Aucun emplacement dans cette salle</p>' : ''}</div>`);
     }
     return out.length ? out.join('') : empty('Aucun emplacement ne correspond', '');
   },
@@ -913,11 +913,11 @@ VIEWS.lieux = {
         ['edit-lieu', 'Modifier l’emplacement', 'edit', {id: l.id}],
         ['edit-salle', 'Modifier le statut', 'edit', {id: l.salleId}]
       ])}</div></div>
-      <section class="block"><h3>Pièces concernées</h3>${items.length ? `<div class="tbl-wrap"><table class="tbl compact"><tbody>${items.map(x => `<tr data-act="goto" data-view="pieces" data-id="${x.p.id}" tabindex="0"><td><span class="ref">${esc(x.p.ref)}</span> ${esc(x.p.designation)}</td><td class="num qty">${num(x.qte)} <span class="muted">${esc(x.p.unite)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-line">Aucune pièce.</p>'}</section>`;
+      <section class="block"><h3>Pièces concernées</h3>${items.length ? `<div class="tbl-wrap"><table class="tbl compact"><tbody>${items.map(x => `<tr data-act="goto" data-view="pieces" data-id="${x.p.id}" tabindex="0"><td><span class="ref">${esc(x.p.ref)}</span> ${esc(x.p.designation)}</td><td class="num qty">${num(x.qte)} <span class="muted">${esc(x.p.unite)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-line">Aucune pièce</p>'}</section>`;
     return `<div class="d-head"><div class="d-title"><span><span class="plate big">${esc(lieuCode(l))}</span></span><h2>${esc(s?.nom || '')}</h2><p class="muted">${parts}</p></div>
       <div class="d-actions"><button class="btn primary" data-act="labels-here" data-id="${l.id}" ${withStock.length ? '' : 'disabled'}>${icon('qr')}Étiquettes du matériel (${withStock.length})</button>
         ${menu([['edit-lieu', 'Modifier l’emplacement', 'edit', {id: l.id}], ['edit-salle', 'Modifier le local', 'edit', {id: l.salleId}], ['labels-loc', 'Imprimer l’étiquette de l’emplacement', 'tag', {ids: l.id}], '-', ['arch', 'Archiver l’emplacement', 'archive', {col: 'lieux', id: l.id}]])}</div></div>
-      <section class="block"><h3>Rangé ici</h3>${items.length ? `<div class="tbl-wrap"><table class="tbl compact"><tbody>${items.map(x => `<tr data-act="goto" data-view="pieces" data-id="${x.p.id}" tabindex="0"><td><span class="ref">${esc(x.p.ref)}</span> ${esc(x.p.designation)}</td><td class="num qty">${num(x.qte)} <span class="muted">${esc(x.p.unite)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-line">Emplacement vide.</p>'}</section>
+      <section class="block"><h3>Rangé ici</h3>${items.length ? `<div class="tbl-wrap"><table class="tbl compact"><tbody>${items.map(x => `<tr data-act="goto" data-view="pieces" data-id="${x.p.id}" tabindex="0"><td><span class="ref">${esc(x.p.ref)}</span> ${esc(x.p.designation)}</td><td class="num qty">${num(x.qte)} <span class="muted">${esc(x.p.unite)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-line">Emplacement vide</p>'}</section>
       ${l.note ? `<section class="block"><h3>Note</h3><p class="pre">${esc(l.note)}</p></section>` : ''}`;
   }
 };

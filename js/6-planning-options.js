@@ -571,7 +571,7 @@ VIEWS.planning = {
         })()}
         <span class="head-tools">${toolBtn(['plan-hide', 'Masquer des personnes (pour tous)', 'person', {}])}</span></div></header>
       <div class="pv-row">${planVueChips()}${planWxBand(days.slice(0, 5))}</div>
-      ${P && !P.loading && !P.byNom.size ? '<p class="hint ptip">Présences indisponibles (Planning Tridel non joignable).</p>' : ''}
+      ${P && !P.loading && !P.byNom.size ? '<p class="hint ptip">Présences indisponibles (Planning Tridel non joignable)</p>' : ''}
       ${(() => {
         const l = planClashes(days[0], days[nd - 1]);
         return l.length
@@ -1235,7 +1235,7 @@ function locDialog(start) {
         if (n) ks = ks.filter(([k, seg]) => norm(k + ' ' + (cur ? '' : salleName(seg))).includes(n));
         ll.innerHTML = ks.length
           ? ks.map(([k, seg]) => locTile(k, seg, under(k), !kids(k).length, cur ? '' : salleName(seg))).join('')
-          : '<p class="empty-line">Aucun emplacement plus détaillé.</p>';
+          : '<p class="empty-line">Aucun emplacement plus détaillé</p>';
         const total = under(cur);
         btn.textContent = cur ? `Voir les ${num(total)} pièce${total > 1 ? 's' : ''} de ${cur}` : 'Choisissez un local';
         btn.disabled = !cur;
@@ -1588,11 +1588,11 @@ OPT.lieux = () => {
   const room = (s, i) => {
     const ls = db.lieux.filter(l => l.salleId === s.id && live(l)).sort(lieuSort);
     return `${s.statut && !salles[i - 1]?.statut ? `<div class="stat-head" style="margin:0">${icon('out')}<div><strong>Hors magasin</strong><span>En prêt, en révision, en attente… : suivi, mais pas compté dans le stock.</span></div></div>` : ''}<details class="oroom"><summary><span class="chev">${icon('chev')}</span>${s.statut ? `<span class="stat">${icon('out')}${esc(salleCode(s))}</span>` : `<span class="plate">${esc(salleCode(s))}</span>`}${s.nom && s.nom !== salleCode(s) ? `<span class="rname">${esc(s.nom)}</span>` : ''}<span class="cnt">${ls.length}</span></summary>
-      <div class="otree">${ls.length ? lieuTree(ls, 'edit-lieu', null) : '<span class="muted">Aucun emplacement.</span>'}
+      <div class="otree">${ls.length ? lieuTree(ls, 'edit-lieu', null) : '<span class="muted">Aucun emplacement</span>'}
         <div class="rtools"><button class="btn small" data-act="new-lieu" data-salle="${s.id}">${icon('plus')}Emplacement</button><button class="btn small" data-act="edit-salle" data-id="${s.id}">${icon('edit')}Modifier le local</button><button class="link del-salle" data-act="arch" data-col="salles" data-id="${s.id}">Archiver</button></div></div></details>`;
   };
   return `<section class="opt-sec"><div class="head"><h2>Emplacements</h2><div class="tools">${add}</div></div>
-    ${salles.length ? salles.map(room).join('') : `<div class="pad">${empty('Aucun local', '<p>Utilisez « Ajouter ».</p>')}</div>`}
+    ${salles.length ? salles.map(room).join('') : `<div class="pad">${empty('Aucun local', '<p>Utilisez « Ajouter »</p>')}</div>`}
     ${sArch.length ? `<details class="arch-sec"><summary>${icon('archive')}Locaux archivés <span class="muted">${sArch.length}</span></summary>${sArch.map(x => `<div class="arch-line"><span class="plate">${esc(salleCode(x))}</span><span class="t">${esc(x.nom && x.nom !== salleCode(x) ? x.nom : '')} <span class="muted">· archivé le ${fmtD(x.arch)}</span></span><button class="btn small" data-act="unarch" data-col="salles" data-id="${x.id}">Restaurer</button><button class="link danger" data-act="del-salle" data-id="${x.id}">Supprimer</button></div>`).join('')}</details>` : ''}</section>`;
 };
 OPT.kks = () => {
@@ -1612,7 +1612,7 @@ OPT.kks = () => {
     <div id="opt-list">${optKksTable(rows)}</div></section>`;
 };
 function optKksTable(rows) {
-  if (!db.kks.length) return `<div class="pad">${empty('Liste vide', '<p>Ajoutez un repère ou collez la liste de l’usine.</p>')}</div>`;
+  if (!db.kks.length) return `<div class="pad">${empty('Liste vide', '<p>Ajoutez un repère ou collez la liste de l’usine</p>')}</div>`;
   return `<div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>Code</th><th>Désignation</th><th>AIC</th></tr></thead><tbody>${rows
     .slice(0, 300)
     .map(
@@ -1645,7 +1645,7 @@ OPT.personnes = () => {
                   )}${p.actif ? '' : ' <span class="chip off">Plus au planning</span>'}</td><td>${grpChip(p.groupe) || '<span class="muted">—</span>'}</td><td class="num qty hide-sm">${db.interventions.filter(i => i.intervenants.includes(p.id)).length || ''}</td></tr>`
             )
             .join('')}</tbody></table></div>`
-        : `<div class="pad">${empty('Aucune personne', '<p>Utilisez « Reprendre du Planning Tridel ».</p>')}</div>`
+        : `<div class="pad">${empty('Aucune personne', '<p>Utilisez « Reprendre du Planning Tridel »</p>')}</div>`
     }
     ${pArch.length ? `<details class="arch-sec"><summary>${icon('archive')}Personnes archivées <span class="muted">${pArch.length}</span></summary>${pArch.map(p => `<div class="arch-line"><span class="t"><strong style="font-weight:500">${esc(p.nom)}</strong> ${esc(p.prenom || '')} <span class="muted">· ${esc(p.groupe || '')} · archivée le ${fmtD(p.arch)}</span></span><button class="btn small" data-act="unarch" data-col="personnes" data-id="${p.id}">Restaurer</button><button class="link" data-act="edit-pers" data-id="${p.id}">Ouvrir</button></div>`).join('')}</details>` : ''}</section>`;
 };
@@ -1698,7 +1698,7 @@ OPT.fournisseurs = () => {
                 .join(
                   ''
                 )}${ps.length > 200 ? `<p class="list-note">${nbs(ps.length - 200, 'autre', 'autres')} : « Ouvrir dans Pièces » pour tout voir.</p>` : ''}</div>`
-            : '<p class="empty-line" style="padding:8px 0">Aucune pièce reliée.</p>'
+            : '<p class="empty-line" style="padding:8px 0">Aucune pièce reliée</p>'
         }</td></tr>`
           : ''
       }`;
@@ -1842,7 +1842,7 @@ OPT.roles = () => {
   const grps = db.listes.groupes.filter(g => g !== 'Cadres' && ppl.some(p => p.groupe === g));
   const cadres = ppl.filter(p => p.groupe === 'Cadres');
   return `<section class="opt-sec"><div class="head"><h2>Rôles</h2></div><div class="pad">
-    ${edit ? '' : '<p class="hint">Seuls les cadres peuvent modifier.</p>'}</div>
+    ${edit ? '' : '<p class="hint">Seuls les cadres peuvent modifier</p>'}</div>
     <div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>Groupe</th><th>Responsable</th></tr></thead><tbody>
     ${grps
       .map(g => {
@@ -1866,7 +1866,7 @@ OPT.roles = () => {
     <div class="pad"><h3 class="roles-h">Ce que chaque rôle peut faire aujourd’hui</h3>
     <dl class="roles">
       <dt>Cadres <span class="muted">(${cadres.length})</span></dt><dd>Tout, plus : supprimer définitivement, créer des accès, restaurer ou effacer la base.</dd>
-      <dt>Responsables de groupe</dt><dd>Comme tout le monde pour l’instant (droits à définir).</dd>
+      <dt>Responsables de groupe</dt><dd>Comme tout le monde pour l’instant (droits à définir)</dd>
       <dt>Tout le monde</dt><dd>Consulter, créer et modifier pièces, rapports, tâches et planning ; archiver.</dd>
     </dl></div></section>`;
 };
@@ -1918,7 +1918,7 @@ OPT.etiquettes = () => `<section class="opt-sec"><div class="head"><h2>Étiquett
     <div><button class="btn primary">Enregistrer</button></div></form></section>`;
 OPT.donnees =
   () => `<section class="opt-sec"><div class="head"><h2>Sauvegarde</h2></div><div class="pad"><p>${CLOUD.on ? 'Les données sont dans la base partagée. Une copie de sauvegarde téléchargée de temps en temps reste une bonne précaution.' : 'Les données restent dans ce navigateur, sur ce poste. Exportez régulièrement une sauvegarde : elle permet de restaurer les données ou de les passer sur un autre ordinateur.'}</p>
-    <div class="tools"><button class="btn primary" data-act="export-json">${icon('save')}Exporter la sauvegarde</button>${canDel() ? '<button class="btn" data-act="import-json">Restaurer une sauvegarde…</button>' : ''}</div>${canDel() ? '' : '<p class="hint">Restaurer une sauvegarde est réservé aux cadres.</p>'}</div></section>
+    <div class="tools"><button class="btn primary" data-act="export-json">${icon('save')}Exporter la sauvegarde</button>${canDel() ? '<button class="btn" data-act="import-json">Restaurer une sauvegarde…</button>' : ''}</div>${canDel() ? '' : '<p class="hint">Restaurer une sauvegarde est réservé aux cadres</p>'}</div></section>
   <section class="opt-sec"><div class="head"><h2>Exports pour Excel</h2></div><div class="pad"><p>Fichiers Excel (.xlsx). Chaque liste (pièces, rapports, tâches, installation) s’exporte aussi depuis son menu « Plus », avec les filtres en cours.</p>
     <div class="tools"><button class="btn" data-act="export-csv-stock">Stock par emplacement</button><button class="btn" data-act="export-csv-int">Rapports</button><button class="btn" data-act="export-csv-kks">Liens pièces ↔ KKS</button></div></div></section>
   ${
