@@ -312,8 +312,12 @@ async def main():
         await pg.evaluate(f"document.querySelector('dialog[open] input[name=d][value=\"{tue}\"]').click(); document.querySelector('dialog[open] h2').click()"); await capture('dialogue-planning-copier')
         await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate(f"!!document.querySelector('.wkgrid') && db.plan.some(x => x.who === '{who}' && x.date === '{tue}' && /Texte de test/.test(x.text || ''))"), 'planning : texte copié sur un autre jour depuis sa fenêtre')
-        await aller("S.sel.pieces=null; go('pieces'); locDialog('')", 'dialogue-emplacements', 300)
-        ok(await pg.evaluate("document.querySelectorAll('dialog[open] .loc-i').length >= 1"), 'recherche par emplacement')
+        await aller("S.sel.pieces=null; S.ploc=''; go('pieces'); document.querySelector('details[data-ploc]').open = true", 'dialogue-emplacements', 300)
+        ok(await pg.evaluate("document.querySelectorAll('details[data-ploc] .pl-row').length > 0 && document.querySelector('details[data-ploc] .fm-pop').getBoundingClientRect().height < 460"), 'Pièces : le filtre Emplacement est un petit menu (plus de grande fenêtre)')
+        await pg.fill('[data-plq]', 'E9'); await pg.wait_for_timeout(100)
+        await pg.click('details[data-ploc] [data-act=ploc-set]'); await pg.wait_for_timeout(200)
+        ok(await pg.evaluate("!!S.ploc && /^E9/.test(S.ploc) && !document.querySelector('details[data-ploc]').open"), 'Pièces : taper un code dans le filtre puis cliquer filtre la liste')
+        await pg.evaluate("S.ploc=''; fillList()")
         await aller("go('interventions'); interventionDialog(null)", 'dialogue-rapport', 300)
         ok(await pg.evaluate("!!document.querySelector('dialog[open] [data-padd]') && !document.querySelector('dialog[open] [data-pgrid]')"), 'intervenants par recherche seule')
 
@@ -454,10 +458,10 @@ async def main():
         ok(await pg.evaluate("S.view === 'aic' && /Pompe de test/.test($('#detail').textContent) && /2 pièces/.test($('#detail').textContent) && $('#detail').querySelectorAll('[data-id=i1], tr').length > 0 && !!document.querySelector('.inst-tabs [data-view=aic][aria-selected=true]')"), 'onglet Codes AIC : équipement, pièces et rapports d’un code')
         ok(await pg.evaluate("""(() => { const d = {meta: {aicV: 1}, listes: {unites: [], groupes: [], fournisseurs: []}, reglages: {}, pieces: [{id: 'b1', ref: '6', designation: 'Vanne AIC 31-PV-12', notes: 'Code AIC : XY 44\\nRemarques : ok', stock: [], kks: []}], salles: [], lieux: [], kks: [], taches: [], interventions: [], mouvements: [], histo: [], personnes: [], plan: []};
           try { migrate(d); } catch (e) {} const p = d.pieces[0]; return p.aic === 'XY 44, 31-PV-12' && p.designation === 'Vanne' && !/AIC/.test(p.notes); })()"""), 'codes AIC écrits explicitement (« AIC … », « Code AIC : … ») repris aussi')
-        r = await pg.evaluate("""(() => { const d = {meta: {aicV: 1, aic2V: 1}, listes: {unites: [], groupes: [], fournisseurs: []}, reglages: {}, pieces: [{id: 'c1', ref: '8192', refFab: 'AB-123.45', designation: 'Relais', notes: 'Code article : 8192\\nAB 123 45\\nRéférence : AB-123.45\\nRéf. 8192\\nAttribut libre 1 : 12AAC1/002\\nAttribut libre B : AB-123.45\\nRemarques : garder AB-123.45 en stock', stock: [], kks: []}, {id: 'c2', ref: '8193', designation: 'Relais', notes: 'Remarques : rien  ', stock: [], kks: []}], salles: [], lieux: [], kks: [], taches: [], interventions: [], mouvements: [], histo: [], personnes: [], plan: []};
+        r = await pg.evaluate("""(() => { const d = {meta: {aicV: 1, aic2V: 1}, listes: {unites: [], groupes: [], fournisseurs: []}, reglages: {}, pieces: [{id: 'c1', ref: '8192', refFab: 'AB-123.45', designation: 'Relais', notes: 'Code article : 8192\\nAB 123 45\\nRéférence : AB-123.45\\nRéf. 8192\\nAttribut libre 1 : 12AAC1/002\\nAttribut libre B : AB-123.45\\nAttribut libre 4 : U\\nAttribut libre 5 : 1\\nA\\nRemarques : garder AB-123.45 en stock', stock: [], kks: []}, {id: 'c2', ref: '8193', designation: 'Relais', notes: 'Remarques : rien  ', stock: [], kks: []}], salles: [], lieux: [], kks: [], taches: [], interventions: [], mouvements: [], histo: [], personnes: [], plan: []};
           let err = ''; try { migrate(d); } catch (e) { err = e.message } if (!(d.pieces[0].notes === '12AAC1/002\\nRemarques : garder AB-123.45 en stock')) return err + JSON.stringify(d.pieces.map(p => p.notes)); return d.pieces[0].notes === '12AAC1/002\\nRemarques : garder AB-123.45 en stock' && /Remarques : rien/.test(d.pieces[1].notes); })()""")
         if r is not True: print('     ', r)
-        ok(r is True, 'notes : lignes qui répètent le code article ou la référence effacées, « Attribut libre X : » retiré, la valeur gardée')
+        ok(r is True, 'notes : lignes qui répètent le code article ou la référence effacées, « Attribut libre X : » retiré, la valeur gardée, lettres seules effacées')
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); S.paic = ''; tx(() => { db.pieces = db.pieces.filter(p => p.id !== 'p7'); delete getKks('k1').aic; })")
         await pg.evaluate("tx(() => { getPiece('p1').notes = ''; delete getPiece('p1').aic; })")
         ok(await pg.evaluate("(interventionDialog(null), document.querySelectorAll('dialog[open] input[name=statut]').length === 2)"), 'rapport : deux états seulement (terminé / pas fini)')

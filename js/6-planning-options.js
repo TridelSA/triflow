@@ -1158,7 +1158,37 @@ function locIndex() {
     }
     return [...m].sort((a, b) => coll.compare(a[1], b[1]));
   };
-  return (locIndex.c = {rev: REV, db, under, kids, salleName});
+  return (locIndex.c = {rev: REV, db, under, kids, salleName, all: allCodes});
+}
+/* Filtre « Emplacement » de Pièces : petit menu déroulant (recherche + liste en texte), plus de grande fenêtre.
+   Sans texte : les locaux, puis on descend d'un niveau (‹ pour remonter) ; avec texte : les emplacements qui correspondent. */
+const plocMenu = () =>
+  `<details class="fm fm-loc ${S.ploc ? 'set' : ''}" data-ploc><summary><span class="fm-l">Emplacement</span><b class="fm-v">${S.ploc ? esc(S.ploc) : 'Tous'}</b>${icon('chev')}</summary><div class="fm-pop fm-loc-pop"><input type="search" data-plq placeholder="Code ou local : E1.14, C45…" aria-label="Chercher un emplacement" autocomplete="off"><div data-pll></div></div></details>${S.ploc ? `<button type="button" class="fm-x fm-x-loc" data-act="ploc-clear" aria-label="Retirer le filtre">×</button>` : ''}`;
+function plocDraw(det) {
+  const box = $('[data-pll]', det);
+  if (!box) return;
+  const {under, kids, salleName, all} = locIndex(),
+    q = norm($('[data-plq]', det).value || ''),
+    cur = det.dataset.cur || '';
+  const row = (k, label, name, n, leaf) =>
+    `<div class="pl-row"><button type="button" data-act="ploc-set" data-v="${esc(k)}"><span class="mono">${esc(label)}</span>${name ? `<span class="muted">${esc(name)}</span>` : ''}<small>${n ? num(n) : '—'}</small></button>${leaf ? '' : `<button type="button" class="pl-in" data-plgo="${esc(k)}" aria-label="Voir l’intérieur de ${esc(label)}">${icon('chev')}</button>`}</div>`;
+  if (q) {
+    const hits = all
+      .filter(c => norm(c).includes(q))
+      .map(c => [c, under(c)])
+      .sort((a, b) => b[1] - a[1] || coll.compare(a[0], b[0]))
+      .slice(0, 40);
+    box.innerHTML = hits.length ? hits.map(([c, n]) => row(c, c, '', n, true)).join('') : '<p class="empty-line">Aucun emplacement</p>';
+    return;
+  }
+  const up = cur.includes(' / ') ? cur.slice(0, cur.lastIndexOf(' / ')) : '';
+  box.innerHTML =
+    (cur
+      ? `<div class="pl-crumb"><button type="button" class="pl-up" data-plgo="${esc(up)}" aria-label="Remonter">${icon('chev')}</button><b class="mono">${esc(cur)}</b></div><div class="pl-row pl-all"><button type="button" data-act="ploc-set" data-v="${esc(cur)}"><span>Tout ${esc(cur.split(' / ').pop())}</span><small>${num(under(cur))}</small></button></div>`
+      : '') +
+    kids(cur)
+      .map(([k, seg]) => row(k, seg, cur ? '' : salleName(seg), under(k), !kids(k).length))
+      .join('');
 }
 const locTile = (k, seg, c, leaf, name) =>
   `<button type="button" class="loc-i ${c ? '' : 'empty'}" title="${esc(k + (name ? ' · ' + name : ''))}" data-go="${esc(k)}" data-leaf="${leaf ? 1 : ''}"><span class="plate">${esc(seg)}</span><span class="t">${esc(name || '')}</span><span class="cnt">${c ? num(c) + ' pièce' + (c > 1 ? 's' : '') : 'vide'}</span>${leaf ? '' : icon('chev')}</button>`;
@@ -1204,74 +1234,11 @@ document.addEventListener('click', e => {
   e.preventDefault();
   const k = b.dataset.go;
   locPop(false);
-  if (b.dataset.leaf) {
-    S.ploc = k;
-    S.plimit = 200;
-    S.sel.pieces = null;
-    go('pieces');
-  } else locDialog(k);
+  S.ploc = k;
+  S.plimit = 200;
+  S.sel.pieces = null;
+  go('pieces');
 });
-function locDialog(start) {
-  const {under, kids, salleName} = locIndex();
-  let cur = start;
-  dialog({
-    title: 'Pièces par emplacement',
-    saveLabel: 'Voir les pièces',
-    wide: true,
-    body: `<input type="search" data-lq placeholder="Filtrer : E1.14, palette, ratelier…" aria-label="Filtrer les emplacements" autocomplete="off"><nav class="crumbs loc-crumbs" data-lcr></nav><div class="loc-list" data-ll></div>`,
-    onOpen(f, d) {
-      const ll = $('[data-ll]', d),
-        cr = $('[data-lcr]', d),
-        q = $('[data-lq]', d),
-        btn = $('button[type=submit]', d);
-      const draw = () => {
-        const segs = cur ? cur.split(' / ') : [];
-        cr.innerHTML =
-          `<button type="button" class="link" data-go="">Tous les locaux</button>` +
-          segs
-            .map(
-              (sg, i) =>
-                ` <span class="muted">›</span> ${i === segs.length - 1 ? `<strong>${esc(sg)}</strong>` : `<button type="button" class="link" data-go="${esc(segs.slice(0, i + 1).join(' / '))}">${esc(sg)}</button>`}`
-            )
-            .join('');
-        const n = norm(q.value || '');
-        let ks = kids(cur);
-        if (n) ks = ks.filter(([k, seg]) => norm(k + ' ' + (cur ? '' : salleName(seg))).includes(n));
-        ll.innerHTML = ks.length
-          ? ks.map(([k, seg]) => locTile(k, seg, under(k), !kids(k).length, cur ? '' : salleName(seg))).join('')
-          : '<p class="empty-line">Aucun emplacement plus détaillé</p>';
-        const total = under(cur);
-        btn.textContent = cur ? `Voir les ${num(total)} pièce${total > 1 ? 's' : ''} de ${cur}` : 'Choisissez un local';
-        btn.disabled = !cur;
-      };
-      d.addEventListener('click', e => {
-        const b = e.target.closest('[data-go]');
-        if (!b) return;
-        cur = b.dataset.go;
-        q.value = '';
-        if (b.dataset.leaf) {
-          S.ploc = cur;
-          S.plimit = 200;
-          S.sel.pieces = null;
-          d.close();
-          go('pieces');
-          return;
-        }
-        draw();
-      });
-      q.addEventListener('input', draw);
-      draw();
-      setTimeout(() => q.focus(), 50);
-    },
-    onSave() {
-      if (!cur) return false;
-      S.ploc = cur;
-      S.plimit = 200;
-      S.sel.pieces = null;
-      go('pieces');
-    }
-  });
-}
 /* Copier un élément du planning (travail ou texte) vers d'autres cases : personne × jours.
    Un même travail n'est jamais mis deux fois dans une case ; un texte rejoint le texte déjà présent. Renvoie le nombre de cases remplies. */
 function planCopyTo(x, whos, dates) {

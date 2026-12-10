@@ -1125,7 +1125,7 @@ function noteSansRef(p) {
   /* « Attribut libre 3 : 12AAC1/002 » : le libellé est effacé, la valeur gardée */
   const lines = String(p.notes).split('\n'),
     bare = lines.map(ln => ln.replace(/^\s*attribut\s+libre\s*[a-z0-9]{1,3}\s*:\s*/i, '')),
-    kept = bare.filter((ln, i) => (!ln.trim() && !lines[i].trim()) || (ln.trim() && !dup(ln)));
+    kept = bare.filter((ln, i) => (!ln.trim() && !lines[i].trim()) || (ln.trim().length > 2 && !dup(ln))); // lettre ou chiffre seul : effacé
   if (kept.length === lines.length && bare.every((ln, i) => ln === lines[i])) return p.notes;
   return kept
     .join('\n')
@@ -1290,12 +1290,12 @@ function migrate(d) {
     d.meta.aic2V = 1;
   }
   /* Décembre 2026 : la fiche produit ne répète plus la référence de la pièce (ligne copiée telle quelle), ni les « Attribut libre X » */
-  if (!d.meta.refDupV2) {
+  if (!d.meta.refDupV3) {
     for (const p of d.pieces || []) {
       const n = noteSansRef(p);
       if (n !== (p.notes || '')) p.notes = n;
     }
-    d.meta.refDupV2 = 1;
+    d.meta.refDupV3 = 1;
   }
   /* Décembre 2026 : plus de stock minimum ni de catégorie de pièce, effacés de la base comme s'ils n'avaient jamais existé */
   if (!d.meta.noMinV) {

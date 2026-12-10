@@ -2670,3 +2670,23 @@ b,strong,th{font-weight:600}
 .pv-etg .hl-etagere{grid-column:2;grid-row:1 / span 2;width:100%;max-width:340px;justify-self:center}
 .pv-etg .hl-read{grid-column:2;justify-self:center;margin:0;font-size:var(--t-sm)}
 @media (max-width:760px){ .pv-etg{grid-template-columns:1fr} .pv-etg .hl-etagere,.pv-etg .hl-read{grid-column:1;grid-row:auto} }
+/* Palettes : cadre de palette CFF en bois clair, intérieur plus sombre */
+.hl-etagere svg .cadre{fill:#e2cfa8}
+.hl-etagere svg .cadre-in{fill:#c9b088}
+@media (prefers-color-scheme:dark){:where(:root:not([data-theme="light"])) .hl-etagere svg .cadre{fill:#5a4c34}:where(:root:not([data-theme="light"])) .hl-etagere svg .cadre-in{fill:#413725}}
+:where(:root[data-theme="dark"]) .hl-etagere svg .cadre{fill:#5a4c34}:where(:root[data-theme="dark"]) .hl-etagere svg .cadre-in{fill:#413725}
+/* Pièces, filtre « Emplacement » : petit menu avec recherche et liste en texte */
+.fm-loc-pop{width:340px;max-width:calc(100vw - 32px);padding:8px}
+.fm-loc-pop input[type=search]{width:100%;box-sizing:border-box;margin:0 0 6px}
+.fm-loc-pop .pl-row{display:flex;align-items:stretch;gap:2px}
+.fm-loc-pop .pl-row > button[data-act]{flex:1;min-width:0;display:flex;align-items:center;gap:8px;justify-content:flex-start}
+.fm-loc-pop .pl-row > button[data-act] .mono{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-loc-pop .pl-row > button[data-act] .muted{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--t-sm)}
+.fm-loc-pop .pl-row > button[data-act] small{margin-left:auto}
+.fm-loc-pop .pl-in{flex:none;width:40px;justify-content:center !important}
+.fm-loc-pop .pl-in .ico{width:16px;height:16px;color:var(--muted)}
+.fm-loc-pop .pl-crumb{display:flex;align-items:center;gap:6px;padding:4px 4px 6px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.fm-loc-pop .pl-up{width:36px !important;min-height:36px !important;justify-content:center !important;padding:0 !important}
+.fm-loc-pop .pl-up .ico{width:16px;height:16px;transform:rotate(180deg)}
+.fm-loc-pop .pl-all > button{font-weight:600}
+.fm-x-loc{margin-left:-4px}

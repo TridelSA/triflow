@@ -220,8 +220,12 @@ const ACT = {
     fillList();
     fillDetail();
   },
-  ploc() {
-    locDialog(S.ploc || '');
+  'ploc-set'(d) {
+    S.ploc = d.v;
+    S.plimit = 200;
+    S.sel.pieces = null;
+    fillList();
+    fillDetail();
   },
   'ploc-clear'() {
     S.ploc = '';
@@ -1160,6 +1164,30 @@ document.addEventListener(
   },
   true
 );
+/* Filtre « Emplacement » (Pièces) : liste dessinée à l'ouverture, filtrée en tapant ; › descend d'un niveau sans fermer */
+document.addEventListener(
+  'toggle',
+  e => {
+    const d = e.target;
+    if (d.matches?.('details[data-ploc]') && d.open) {
+      d.dataset.cur = S.ploc && !S.ploc.includes(' / ') ? '' : S.ploc ? S.ploc.slice(0, S.ploc.lastIndexOf(' / ')) : '';
+      plocDraw(d);
+      setTimeout(() => $('[data-plq]', d)?.focus(), 30);
+    }
+  },
+  true
+);
+document.addEventListener('input', e => {
+  if (e.target.matches?.('[data-plq]')) plocDraw(e.target.closest('details'));
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-plgo]');
+  if (!b) return;
+  const d = b.closest('details');
+  d.dataset.cur = b.dataset.plgo;
+  $('[data-plq]', d).value = '';
+  plocDraw(d);
+});
 document.addEventListener('change', e => {
   const m = e.target.closest?.('details.fm');
   if (m && e.target.matches('select')) m.open = false;

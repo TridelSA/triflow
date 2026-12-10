@@ -67,6 +67,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     FOOT = 4,
     SG = 1.5;
   const W1 = 2 * SIDE + 2 * CW + GAP;
+  const PCH = 8; // hauteur du cadre de palette CFF (une planche)
   const DEMO = [
     [0, 0, 'p', 0, 0, 0],
     [0, 1, 'c', 0, 0, 0],
@@ -172,9 +173,15 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
             it.x0 = X + SIDE + q.x * (sw + GAP);
             it.x1 = it.x0 + sw;
             it.z = z;
-            it.h = 5;
+            it.h = 5 + PCH;
             for (let b = 0; b < 4; b++) it.parts.push(solid(g)); // three blocks and the deck
-            it.s = it.parts[3];
+            // cadre de palette CFF : quatre planches posées sur le plateau, charnières aux coins
+            const f = solid(g);
+            f.sil.classList.add('cadre');
+            it.parts.push(f);
+            it.frameIn = mk('path', {class: 'lo cadre-in'}, f.g);
+            it.hinge = mk('path', {class: 'nf'}, f.g);
+            it.s = f;
           } else {
             const n = q.st || 1,
               sw = (W1 - 2 * SIDE - (n - 1) * GAP) / n,
@@ -222,6 +229,16 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
         });
         const [o, n] = rings(it.x0, y0, it.x1, y1, 1, 0.8);
         put(it.parts[3], prism(P, front, o, n, it.z + 3.4, it.z + 5));
+        const [fo, fn] = rings(it.x0 + 0.6, y0 + 0.6, it.x1 - 0.6, y1 - 0.6, 1, 0.8),
+          z1 = it.z + 5 + PCH;
+        put(it.parts[4], prism(P, front, fo, fn, it.z + 5, z1));
+        it.frameIn.setAttribute('d', poly(ringAt(P, fn, z1)));
+        const hz = it.z + 5 + PCH / 2,
+          w = Math.min(3, (it.x1 - it.x0) / 10);
+        it.hinge.setAttribute(
+          'd',
+          [it.x0 + 1.4, it.x1 - 1.4 - w].map(hx => poly(onFace(rrect(hx, hz - 1.6, hx + w, hz + 1.6, 0.5, 2), y1 - 0.6))).join('')
+        );
       } else {
         const w = it.x1 - it.x0,
           f = t => it.x0 + t * w;

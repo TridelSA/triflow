@@ -438,7 +438,7 @@ VIEWS.pieces = {
 
     const chips = S.arch.pieces
       ? ''
-      : `<div class="fbar">${fbtn('Emplacement', S.ploc ? esc(S.ploc) : 'Tous', 'ploc', S.ploc ? 'ploc-clear' : '')}${S.paic ? fbtn('Code AIC', esc(S.paicL || S.paic), 'paic', 'paic-clear') : ''}</div>`;
+      : `<div class="fbar">${plocMenu()}${S.paic ? fbtn('Code AIC', esc(S.paicL || S.paic), 'paic', 'paic-clear') : ''}</div>`;
     if (!rows.length)
       return (
         chips +
