@@ -2532,3 +2532,24 @@ b,strong,th{font-weight:600}
 .etg-h b{display:block;font-family:var(--f-display);font-size:var(--t-lg);font-weight:600;color:var(--ink)}
 .etg-h span{font-size:var(--t-sm);color:var(--muted)}
 .etg-go.prev svg{transform:rotate(180deg)}
+
+/* Liste des emplacements : rangées → étagères côte à côte → étages (haut en bas) → caisses 2 × 2, comme au magasin */
+.eg{display:flex;flex-direction:column;gap:16px;margin:8px 0 4px}
+.eg-rh{margin:0 0 8px;font-size:var(--t-sm);font-weight:600;color:var(--muted)}
+.eg-shs{display:flex;gap:12px;overflow-x:auto;padding-bottom:4px}
+.eg-sh{flex:none;display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.eg-t{align-self:stretch;margin:0 0 4px;padding:4px 8px;border:0;border-radius:var(--r-sm);background:var(--sunk);font:600 var(--t-sm)/1.2 var(--f-mono);color:var(--ink);cursor:pointer}
+.eg-t:hover,.eg-t.on{background:var(--accent-soft);color:var(--accent)}
+.eg-lv{display:flex;align-items:center;gap:4px;padding-bottom:4px;border-bottom:2px solid var(--line)}
+.eg-n{width:12px;font:500 var(--t-xs)/1 var(--f-mono);color:var(--muted);text-align:right}
+.eg-g{display:grid;grid-template-columns:repeat(2,40px);grid-template-rows:repeat(2,22px);gap:2px}
+.eg-c{position:relative;min-height:22px;border:1px solid var(--line);border-radius:4px;background:#e4e7ea;font:600 var(--t-xs)/1 var(--f-mono);color:var(--muted);cursor:pointer;padding:0}
+.eg-c.full{background:#c9ced4;color:var(--ink)}
+.eg-c small{position:absolute;right:3px;top:2px;font-size:9px;font-weight:500;color:var(--accent)}
+.eg-c:hover{border-color:var(--muted)}
+.eg-c.sel{outline:2px solid var(--accent);outline-offset:1px}
+.eg-c.none{background:none;border-style:dashed;cursor:default}
+@media (prefers-color-scheme:dark){.eg-c{background:#2f3338}.eg-c.full{background:#454a51}}
+.eg-c.k-p{border-radius:2px;border-bottom:4px double var(--muted);background:#e9dfc9}.eg-c.k-p.full{background:#dccda9}
+.eg-c.k-v{background:none;border-style:dotted}
+@media (prefers-color-scheme:dark){.eg-c.k-p{background:#4a4236}.eg-c.k-p.full{background:#5c5240}}

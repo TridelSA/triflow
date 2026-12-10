@@ -393,6 +393,11 @@ const ACT = {
     S.etg = d.k;
     fillDetail();
   },
+  'etg-show'(d) {
+    S.etg = d.k;
+    S.sel.lieux = null;
+    render();
+  },
   goto(d) {
     if (d.view !== S.view || S.sel[d.view] !== d.id) {
       S.back.push({

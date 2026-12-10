@@ -891,7 +891,7 @@ VIEWS.lieux = {
       const full = ls.filter(l => contentsOf(l.id).some(x => x.qte > 0)).length,
         pct = ls.length ? Math.round((full / ls.length) * 100) : 0;
       out.push(`<div class="room ${s.statut ? 'is-stat' : ''}"><div class="room-head">${s.statut ? `<span class="stat">${icon('out')}${esc(salleCode(s))}</span>` : `<span class="plate">${esc(salleCode(s))}</span>`}<strong>${esc(s.nom)}</strong><span class="fill" title="${nbs(full, 'case occupée', 'cases occupées')} sur ${ls.length}"><span class="fill-bar"><i style="width:${pct}%"></i></span><span class="muted">${full}/${ls.length} occupées</span></span></div>
-        ${lieuTree(ls, 'select', S.sel.lieux)}
+        ${(eg => eg.html + (eg.rest.length ? lieuTree(eg.rest, 'select', S.sel.lieux) : ''))(etgListHTML(ls, S.sel.lieux))}
         ${!ls.length ? '<p class="empty-line">Aucun emplacement dans cette salle</p>' : ''}</div>`);
     }
     return out.length ? out.join('') : empty('Aucun emplacement ne correspond', '');

@@ -1,23 +1,29 @@
-/* Étagère : une étagère du magasin dessinée en traits fins (moteur Hairline de Lucas Marques, MIT, js/hairline.js).
- * Affichée dans la page Emplacements quand rien n'est choisi. Codes Tridel : « C45A » = rangée C,
- * étagère 40, étage 5, caisse A (le chemin de l'emplacement mis bout à bout). Une caisse dessinée =
- * un vrai emplacement : le survol dit son code et ses pièces, un clic l'ouvre. ‹ › change d'étagère.
+/* Étagères du magasin dessinées en traits fins (moteur Hairline de Lucas Marques, MIT, js/hairline.js).
+ * Codes Tridel : « C45A » = rangée C, étagère 40, étage 5, caisse A (chemin de l'emplacement mis bout à bout).
+ * Une rangée = ses étagères côte à côte. Une étagère = 2 caisses de large, chaque étage 2 caisses de haut.
+ * Ce qui est dessiné sur un étage dépend du nombre d'emplacements de cet étage (etgLayout) :
+ *   0 → rien ; 1 → une palette à l'étage du bas, sinon des pièces en vrac (pas de caisse) ;
+ *   2 → deux caisses côte à côte ; 3 → deux caisses l'une sur l'autre + une à côté un peu plus haut (sur une cale) ;
+ *   4 → 2 × 2 (A B en bas, C D dessus).
+ * Page Emplacements : liste de gauche (etgListHTML) et dessin à droite quand rien n'est choisi (etagereHTML).
+ * Survol = code + pièces, clic = ouvre l'emplacement, ‹ › = rangée précédente / suivante.
  * La figure vient de la skill hairline-create (format d'origine) et est enfermée ici. */
 const HL_FIGS = {};
 const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utilisées}
 (() => {
   const hairline = fig => (HL_FIGS[fig.name] = fig);
   /**
-   * Étagère: one shelving unit of the store, four posts and a shelf per level,
-   * grey crates side by side on each shelf. At rest a few crates stand a little
-   * out, one of them marked. The crate under the pointer slides out towards the
-   * reader and the others go back, staggered outwards from it. Its place goes to
-   * the read-out. The slider is how far a crate slides out, in world units.
+   * Étagère: one aisle of the store, its shelving units side by side. Each unit
+   * is two crates wide and two crates high per shelf. What stands on a shelf
+   * comes from the stage: grey crates (side by side, one on another, or one set
+   * a little higher on a block), a pallet, or loose parts. The thing under the
+   * pointer slides out towards the reader and the others go back, staggered
+   * outwards from it; its place goes to the read-out. The slider is how far it
+   * slides out, in world units.
    *
-   * Crates are flat, four places per shelf, and one can sit on another. Where
-   * they are comes from data-crates on the stage, [level, place, stack] each,
-   * with data-rows levels; the read-out names from data-labels.
-   * Hit test: the front of each crate in its rest place, a fixed quad.
+   * data-items: [unit, shelf, kind, place, stack, raise] each, kind "c" crate,
+   * "p" pallet, "v" loose; data-units, data-rows; names from data-labels.
+   * Hit test: the front of each thing in its rest place, a fixed quad.
    */
   const {
     Cam,
@@ -28,7 +34,6 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     prism,
     rrect,
     poly,
-    open,
     ringAt,
     clamp,
     tween,
@@ -43,69 +48,64 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     disposer
   } = HL;
 
-  const COLS = 4,
-    CW = 25,
+  const CW = 40,
     GAP = 2.5,
     SIDE = 3,
     CD = 30,
-    CH = 7,
-    LV = 21,
+    CH = 11,
+    LV = 28,
     PT = 2,
     POST = 2.2,
     D = 34,
-    FOOT = 4;
-  // default cabinet: [level, slot, stack] per crate, some crates set one on another
+    FOOT = 4,
+    SG = 1.5;
+  const W1 = 2 * SIDE + 2 * CW + GAP;
   const DEMO = [
-    [0, 0, 0],
-    [0, 1, 0],
-    [0, 1, 1],
-    [0, 2, 0],
-    [0, 3, 0],
-    [1, 0, 0],
-    [1, 0, 1],
-    [1, 1, 0],
-    [1, 2, 0],
-    [2, 0, 0],
-    [2, 1, 0],
-    [2, 2, 0],
-    [2, 2, 1],
-    [2, 3, 0],
-    [3, 0, 0],
-    [3, 1, 0],
-    [3, 3, 0],
-    [3, 3, 1]
+    [0, 0, 'p', 0, 0, 0],
+    [0, 1, 'c', 0, 0, 0],
+    [0, 1, 'c', 1, 0, 0],
+    [0, 2, 'c', 0, 0, 0],
+    [0, 2, 'c', 0, 1, 0],
+    [0, 2, 'c', 1, 0, 0.5],
+    [1, 0, 'p', 0, 0, 0],
+    [1, 1, 'c', 0, 0, 0],
+    [1, 1, 'c', 1, 0, 0],
+    [1, 1, 'c', 0, 1, 0],
+    [1, 1, 'c', 1, 1, 0],
+    [1, 2, 'v', 0, 0, 0]
   ];
 
   function mount({stage, svg, read}, value) {
     const bag = disposer();
-    const attr = (k, d) => {
-      const v = Number(stage.getAttribute(k));
-      return Number.isFinite(v) && v > 0 ? v : d;
-    };
     let names = null,
       list = null;
     try {
       names = JSON.parse(stage.getAttribute('data-labels') || 'null');
-      list = JSON.parse(stage.getAttribute('data-crates') || 'null');
+      list = JSON.parse(stage.getAttribute('data-items') || 'null');
     } catch (e) {
       names = list = null;
     }
     if (!Array.isArray(list) || !list.length) list = DEMO;
-    const ROWS = clamp(Math.round(attr('data-rows', 1 + Math.max(...list.map(q => q[0])))), 1, 7);
+    const num = (k, d) => {
+      const v = Number(stage.getAttribute(k));
+      return Number.isFinite(v) && v > 0 ? v : d;
+    };
+    const UNITS = clamp(Math.round(num('data-units', 1 + Math.max(...list.map(q => q[0])))), 1, 8);
+    const ROWS = clamp(Math.round(num('data-rows', 1 + Math.max(...list.map(q => q[1])))), 1, 7);
     let pull = value;
 
-    const W = SIDE * 2 + COLS * CW + (COLS - 1) * GAP,
-      H = FOOT + ROWS * LV + PT;
-    const zl = r => FOOT + r * LV; // top of shelf r
-    const S = Math.min(2.1, 290 / (0.354 * (W + D + 30) + 0.866 * H), 300 / (0.707 * (W + D + 30)));
+    const W = UNITS * W1 + (UNITS - 1) * SG,
+      H = FOOT + ROWS * LV + PT,
+      zl = r => FOOT + r * LV;
+    const S = Math.min(2.1, 290 / (0.354 * (W + D + 30) + 0.866 * H), 330 / (0.707 * (W + D + 30)));
     const C = Cam(45, 0.5, S);
     fit(
       C,
       [
         [0, -D, 0],
         [W, -D, H],
-        [0, 34, 0],
-        [W, 34, 0],
+        [0, 30, 0],
+        [W, 30, 0],
         [0, 0, H],
         [W, 0, 0],
         [0, -D, H]
@@ -115,6 +115,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     );
     const P = proj(C),
       front = facing(C);
+    const onFace = (ring, y) => ring.map(q => P(q.u, y, q.v));
 
     const g = mk('g', {}, svg);
     const block = (parent, x0, y0, x1, y1, z0, z1, r, b) => {
@@ -123,59 +124,107 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
       put(s, prism(P, front, o, n, z0, z1));
       return s;
     };
-    const post = (x, y, z0, z1) => block(g, x, y, x + POST, y + POST, z0, z1, 0.8, 0.5);
 
-    // crates, bottom shelf first; each: rest place, tween, its paths
-    const AJAR = i => [0, 2, 0, 0, 5, 0, 0, 1, 0, 3, 0, 0, 0][(i * 7 + 3) % 13];
-
-    const cs = [];
-    for (let r = 0; r < ROWS; r++) {
-      const z = zl(r);
-      // posts: the back two and the front left go behind this level's crates, the front right in front of them
-      post(0, -D, z - (r ? LV - PT : FOOT), z + LV - PT);
-      post(W - POST, -D, z - (r ? LV - PT : FOOT), z + LV - PT);
-      block(g, 0, -D, W, 0, z - PT, z, 1, 0.8); // the shelf
-      post(0, -POST, z - (r ? LV - PT : FOOT), z + LV - PT);
-      const here = list.map((q, i) => ({i, c: q[1], st: q[2]})).filter((q, i) => list[i][0] === r && q.c < COLS && q.st < 2);
-      here.sort((a, b) => a.c - b.c || a.st - b.st);
-      for (const q of here) {
-        const x0 = SIDE + q.c * (CW + GAP);
-        const s = solid(g);
-        s.sil.classList.add('caisse');
-        const inside = mk('path', {class: 'lo caisse-in'}, s.g);
-        const grip = mk('path', {class: 'nf'}, s.g),
-          tag = mk('path', {class: 'nf lo'}, s.g);
-        cs[q.i] = {i: q.i, r, c: q.c, st: q.st, x0, z: z + q.st * CH, s, inside, grip, tag, d: tween(AJAR(q.i)), last: -1};
+    const items = [];
+    for (let u = 0; u < UNITS; u++) {
+      const X = u * (W1 + SG);
+      // the back posts and the front left one stand behind everything that can slide out
+      block(g, X, -D, X + POST, -D + POST, 0, H, 0.8, 0.5);
+      block(g, X + W1 - POST, -D, X + W1, -D + POST, 0, H, 0.8, 0.5);
+      block(g, X, -POST, X + POST, 0, 0, H, 0.8, 0.5);
+      for (let r = 0; r < ROWS; r++) {
+        const z = zl(r);
+        block(g, X, -D, X + W1, 0, z - PT, z, 1, 0.8);
+        const here = list
+          .map((q, i) => ({i, k: q[2], x: q[3], st: q[4], up: q[5] || 0}))
+          .filter((q, i) => list[i][0] === u && list[i][1] === r);
+        here.sort((a, b) => a.x - b.x || a.st - b.st);
+        for (const q of here) {
+          const it = {i: q.i, u, r, k: q.k, x: q.x, st: q.st, d: tween(0), last: -1, parts: []};
+          if (q.k === 'c') {
+            it.x0 = X + SIDE + q.x * (CW + GAP);
+            it.x1 = it.x0 + CW;
+            it.z = z + (q.st + q.up) * CH;
+            it.h = CH;
+            if (q.up) block(g, it.x0 + 4, -CD, it.x1 - 4, -4, z, z + q.up * CH, 1, 0.8); // the block it sits on
+            const s = solid(g);
+            s.sil.classList.add('caisse');
+            it.s = s;
+            it.inside = mk('path', {class: 'lo caisse-in'}, s.g);
+            it.grip = mk('path', {class: 'nf'}, s.g);
+            it.tag = mk('path', {class: 'nf lo'}, s.g);
+          } else if (q.k === 'p') {
+            it.x0 = X + SIDE;
+            it.x1 = X + W1 - SIDE;
+            it.z = z;
+            it.h = 5;
+            for (let b = 0; b < 4; b++) it.parts.push(solid(g)); // three blocks and the deck
+            it.s = it.parts[3];
+          } else {
+            it.x0 = X + SIDE + 6;
+            it.x1 = X + W1 - SIDE - 6;
+            it.z = z;
+            it.h = 9;
+            for (let b = 0; b < 3; b++) it.parts.push(solid(g)); // parts laid on the shelf, no crate
+            it.s = it.parts[1];
+          }
+          items[q.i] = it;
+        }
       }
-      post(W - POST, -POST, z - (r ? LV - PT : FOOT), z + LV - PT);
+      block(g, X, -D, X + W1, 0, H - PT, H, 1, 0.8);
+      block(g, X + W1 - POST, -POST, X + W1, 0, 0, H, 0.8, 0.5);
     }
-    block(g, 0, -D, W, 0, H - PT, H, 1, 0.8); // the top shelf
-    const all = cs.filter(Boolean);
-    // a crate set on another rides with it when the one below slides out
-    for (const k of all) k.below = k.st ? all.find(b => b.r === k.r && b.c === k.c && b.st === k.st - 1) || null : null;
-    const MARK = all[Math.min(all.length - 1, 6)].i;
+    const all = items.filter(Boolean);
+    for (const it of all)
+      it.below =
+        it.k === 'c' && it.st
+          ? all.find(b => b.k === 'c' && b.u === it.u && b.r === it.r && b.x === it.x && b.st === it.st - 1) || null
+          : null;
+    const AJAR = it => [0, 2, 0, 0, 4, 0, 0, 1, 0, 3, 0][(it.i * 7 + 3) % 11] * (it.k === 'c' ? 1 : 0.5);
+    const MARK = all.length ? (all.find(it => it.k === 'c' && it.st === 0 && it.r === Math.min(1, ROWS - 1)) || all[0]).i : -1;
 
-    const onFace = (ring, y) => ring.map(q => P(q.u, y, q.v));
-    function draw(k, d) {
-      if (Math.abs(d - k.last) < 0.01) return;
-      k.last = d;
+    function draw(it, d) {
+      if (Math.abs(d - it.last) < 0.01) return;
+      it.last = d;
       const y1 = -2 + d,
         y0 = y1 - CD,
-        x1 = k.x0 + CW;
-      const [o, n] = rings(k.x0, y0, x1, y1, 2, 1.3);
-      put(k.s, prism(P, front, o, n, k.z, k.z + CH));
-      k.inside.setAttribute('d', poly(ringAt(P, n, k.z + CH)));
-      const xc = k.x0 + CW / 2;
-      k.grip.setAttribute('d', poly(onFace(rrect(xc - 4.5, k.z + CH - 2.8, xc + 4.5, k.z + CH - 1.2, 0.8, 4), y1)));
-      k.tag.setAttribute('d', poly(onFace(rrect(xc - 6, k.z + 1.2, xc + 6, k.z + 3.4, 0.6, 3), y1)));
+        xc = (it.x0 + it.x1) / 2;
+      if (it.k === 'c') {
+        const [o, n] = rings(it.x0, y0, it.x1, y1, 2, 1.3);
+        put(it.s, prism(P, front, o, n, it.z, it.z + CH));
+        it.inside.setAttribute('d', poly(ringAt(P, n, it.z + CH)));
+        it.grip.setAttribute('d', poly(onFace(rrect(xc - 6, it.z + CH - 3.6, xc + 6, it.z + CH - 1.6, 1, 4), y1)));
+        it.tag.setAttribute('d', poly(onFace(rrect(xc - 9, it.z + 1.6, xc + 9, it.z + 4.6, 0.8, 3), y1)));
+      } else if (it.k === 'p') {
+        const bw = 9,
+          xs = [it.x0, xc - bw / 2, it.x1 - bw];
+        xs.forEach((bx, b) => {
+          const [o, n] = rings(bx, y0, bx + bw, y1, 1, 0.6);
+          put(it.parts[b], prism(P, front, o, n, it.z, it.z + 3.4));
+        });
+        const [o, n] = rings(it.x0, y0, it.x1, y1, 1, 0.8);
+        put(it.parts[3], prism(P, front, o, n, it.z + 3.4, it.z + 5));
+      } else {
+        const bits = [
+          [it.x0, y0 + 8, it.x0 + 16, y0 + 22, 7],
+          [xc - 9, y0 + 12, xc + 7, y1 - 6, 5],
+          [it.x1 - 18, y0 + 4, it.x1 - 4, y0 + 16, 9]
+        ];
+        bits.forEach(([a, b, c2, e, h], k) => {
+          const [o, n] = rings(a, b, c2, e, 2.5, 1);
+          put(it.parts[k], prism(P, front, o, n, it.z, it.z + h));
+        });
+      }
     }
-    const mark = (k, on) => {
-      k.s.sil.classList.toggle('hi', on);
-      k.grip.classList.toggle('hi', on);
+    const mark = (it, on) => {
+      it.s.sil.classList.toggle('hi', on);
+      if (it.grip) it.grip.classList.toggle('hi', on);
     };
-    mark(cs[MARK], true);
+    if (MARK >= 0) mark(items[MARK], true);
 
-    const quads = cs.map(k => (k ? [P(k.x0, -2, k.z), P(k.x0 + CW, -2, k.z), P(k.x0 + CW, -2, k.z + CH), P(k.x0, -2, k.z + CH)] : null));
+    const quads = items.map(it =>
+      it ? [P(it.x0, -2, it.z), P(it.x1, -2, it.z), P(it.x1, -2, it.z + it.h), P(it.x0, -2, it.z + it.h)] : null
+    );
     const within = (q, [x, y]) => {
       let s = 0;
       for (let j = 0; j < 4; j++) {
@@ -189,9 +238,9 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
 
     const B = register(stage, (_dt, now) => {
       let moving = false;
-      for (const k of all) {
-        draw(k, tval(k.d, now) + (k.below ? tval(k.below.d, now) : 0));
-        if (!tdone(k.d, now)) moving = true;
+      for (const it of all) {
+        draw(it, tval(it.d, now) + (it.below ? tval(it.below.d, now) : 0));
+        if (!tdone(it.d, now)) moving = true;
       }
       return moving;
     });
@@ -199,20 +248,21 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
 
     let act = -1;
     const caption = a =>
-      a < 0 ? 'rest' : names && names[a] ? String(names[a]) : cs[a].r + 1 + '·' + 'abcd'[cs[a].c] + (cs[a].st ? '+' : '');
+      a < 0 ? 'rest' : names && names[a] ? String(names[a]) : items[a].u + 1 + '·' + (items[a].r + 1) + '·' + items[a].k;
     function setActive(a, force) {
       if (a === act && !force) return;
       const now = performance.now(),
-        from = cs[a >= 0 ? a : act >= 0 ? act : MARK];
+        from = items[a >= 0 ? a : act >= 0 ? act : MARK] || all[0];
       act = a;
-      for (const k of all) {
-        const far = Math.max(Math.abs(k.c - from.c), Math.abs(k.r - from.r));
-        tset(k.d, a < 0 ? AJAR(k.i) * clamp(pull / 16, 0.4, 1.4) : k.i === a ? pull : 0, now, far * 40);
-        mark(k, a < 0 ? k.i === MARK : k.i === a);
+      for (const it of all) {
+        const far = Math.max(Math.abs(it.u * 2 + it.x - from.u * 2 - from.x), Math.abs(it.r - from.r));
+        tset(it.d, a < 0 ? AJAR(it) * clamp(pull / 16, 0.4, 1.4) : it.i === a ? pull : 0, now, far * 40);
+        mark(it, a < 0 ? it.i === MARK : it.i === a);
       }
       read.textContent = caption(a);
       B.wake();
     }
+    if (all.length) setActive(-1, true);
 
     bag.add(pointer(stage, {move: p => setActive(hit(p)), leave: () => setActive(-1)}));
     bag.add(() => svg.replaceChildren());
@@ -228,73 +278,140 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
 
   hairline({
     name: 'etagere',
-    means: 'A shelving unit with crates on each shelf: the crate under the pointer slides out and the others go back.',
+    means: 'An aisle of shelving units with crates, a pallet and loose parts: what is under the pointer slides out.',
     rules: [1, 2, 5, 6],
     range: [10, 16, 22],
-    tour: [[160, 200], [220, 120], [260, 190], null],
+    tour: [[130, 190], [230, 130], [270, 200], null],
     mount
   });
 })();
 
-/** Code d'emplacement → {row, sh, lv, cr} (« C45A », « A / 11 / 1 »…), ou null. */
+/** Code d'emplacement → {row, sh, lv, cr} (« C45A », « A / 11 / 1 », « C45 »…), ou null. cr = null sans caisse. */
 function etgParse(l) {
   const s = pathOf(l)
     .join('')
     .replace(/[\s./-]/g, '');
   const m = s.match(/^([A-Za-z])(\d)(\d)([A-Za-z]|\d)?/);
   if (!m) return null;
-  const cr = m[4] ? (/\d/.test(m[4]) ? +m[4] - 1 : m[4].toLowerCase().charCodeAt(0) - 97) : 0;
-  return {row: m[1].toUpperCase(), sh: +m[2] * 10, lv: +m[3], cr: Math.max(0, Math.min(7, cr))};
+  const cr = m[4] ? (/\d/.test(m[4]) ? +m[4] - 1 : m[4].toLowerCase().charCodeAt(0) - 97) : null;
+  return {row: m[1].toUpperCase(), sh: +m[2] * 10, lv: +m[3], cr: cr == null ? null : Math.max(0, cr)};
 }
-/** Toutes les étagères connues : clé « salle|A10 » → caisses. */
-function etgAll() {
-  const n = new Map();
-  for (const p of db.pieces.filter(live)) for (const s of p.stock || []) if (s.qte > 0) n.set(s.lieuId, (n.get(s.lieuId) || 0) + 1);
-  const all = new Map();
-  for (const l of db.lieux) {
-    if (!liveLieu(l) || isStatut(l)) continue;
+const etgCode = x => x.row + x.sh / 10 + x.lv + (x.cr == null ? '' : 'ABCDEFGH'[x.cr] || '');
+/** Ce qui se pose sur un étage, d'après le nombre d'emplacements (voir en tête du fichier). */
+function etgLayout(arr, lv) {
+  const a = [...arr].sort((p, q) => (p.cr ?? -1) - (q.cr ?? -1));
+  if (a.length === 1) return [{...a[0], k: lv === 1 ? 'p' : 'v', x: 0, st: 0, up: 0}];
+  if (a.length === 2) return a.map((x, i) => ({...x, k: 'c', x: i, st: 0, up: 0}));
+  if (a.length === 3)
+    return [
+      {...a[0], k: 'c', x: 0, st: 0, up: 0},
+      {...a[1], k: 'c', x: 0, st: 1, up: 0},
+      {...a[2], k: 'c', x: 1, st: 0, up: 0.5}
+    ];
+  return a.slice(0, 4).map((x, i) => ({...x, k: 'c', x: i % 2, st: Math.floor(i / 2), up: 0}));
+}
+/** Pièces rangées dans un emplacement (nombre de pièces différentes). */
+const etgN = l => contentsOf(l.id).filter(x => x.qte > 0).length;
+/** Rangées d'une liste d'emplacements : [{key, row, salle, units: [{sh, lvs: {lv: [..]}}]}], plus le reste. */
+function etgRows(ls) {
+  const by = new Map(),
+    rest = [];
+  for (const l of ls) {
     const c = etgParse(l);
-    if (!c || c.lv < 1) continue;
-    const s = getSalle(l.salleId),
-      key = l.salleId + '|' + c.row + c.sh;
-    if (!all.has(key)) all.set(key, {key, name: c.row + c.sh, salle: s ? salleCode(s) : '', items: [], pieces: 0});
-    const e = all.get(key);
-    e.items.push({l, ...c, n: n.get(l.id) || 0});
-    e.pieces += n.get(l.id) || 0;
+    if (!c || c.lv < 1 || c.lv > 7) {
+      rest.push(l);
+      continue;
+    }
+    const key = l.salleId + '|' + c.row;
+    if (!by.has(key)) by.set(key, {key, row: c.row, salleId: l.salleId, units: new Map()});
+    const R = by.get(key);
+    if (!R.units.has(c.sh)) R.units.set(c.sh, {sh: c.sh, lvs: {}});
+    (R.units.get(c.sh).lvs[c.lv] ||= []).push({l, ...c});
   }
-  return [...all.values()].sort((a, b) => (a.salle + a.name).localeCompare(b.salle + b.name, 'fr', {numeric: true}));
+  const rows = [...by.values()]
+    .map(R => ({...R, units: [...R.units.values()].sort((a, b) => a.sh - b.sh).slice(0, 8)}))
+    .sort((a, b) => coll.compare(a.row, b.row));
+  return {rows, rest};
 }
 function etagereHTML(text) {
-  const all = etgAll();
+  const all = db.salles
+    .filter(live)
+    .flatMap(s =>
+      etgRows(db.lieux.filter(l => l.salleId === s.id && liveLieu(l) && !isStatut(l))).rows.map(R => ({...R, salle: salleCode(s)}))
+    );
   if (!all.length) return placeholder('shelf', text);
-  let e = all.find(x => x.key === S.etg);
-  if (!e) e = all.reduce((a, b) => (b.pieces > a.pieces ? b : a));
-  const rows = Math.min(7, Math.max(3, ...e.items.map(x => x.lv)));
-  const labels = [],
-    ids = [],
-    crates = [];
-  // quatre places par étage ; la 5e caisse se pose sur la 1re, la 6e sur la 2e…
-  for (const x of e.items.filter(x => x.lv <= rows && x.cr < 8).sort((a, b) => a.lv - b.lv || a.cr - b.cr)) {
-    const i = crates.push([x.lv - 1, x.cr % 4, Math.floor(x.cr / 4)]) - 1;
-    labels[i] =
-      `${e.name.slice(0, 1)}${e.name.slice(1, 2)}${x.lv}${'ABCDEFGH'[x.cr]} · ${x.n ? x.n + ' ' + plural(x.n, 'pièce', 'pièces') : 'vide'}`;
-    ids[i] = x.l.id;
-  }
-  const k = all.indexOf(e),
-    nav = (d, ic, lab) =>
+  const pieces = R =>
+    R.units.reduce(
+      (a, u) =>
+        a +
+        Object.values(u.lvs)
+          .flat()
+          .reduce((b, x) => b + etgN(x.l), 0),
+      0
+    );
+  let R = all.find(x => x.key === S.etg);
+  if (!R) R = all.reduce((a, b) => (pieces(b) > pieces(a) ? b : a));
+  const rows = Math.max(3, ...R.units.flatMap(u => Object.keys(u.lvs).map(Number)));
+  const items = [],
+    labels = [],
+    ids = [];
+  R.units.forEach((u, ui) => {
+    for (const [lv, arr] of Object.entries(u.lvs))
+      for (const x of etgLayout(arr, +lv)) {
+        const n = etgN(x.l),
+          what = x.k === 'p' ? 'palette · ' : x.k === 'v' ? 'en vrac · ' : '';
+        items.push([ui, +lv - 1, x.k, x.x, x.st, x.up]);
+        labels.push(`${etgCode(x)} · ${what}${n ? n + ' ' + plural(n, 'pièce', 'pièces') : 'vide'}`);
+        ids.push(x.l.id);
+      }
+  });
+  const k = all.indexOf(R),
+    nav = (d, lab) =>
       all.length > 1
         ? `<button class="btn icon-only etg-go${d < 0 ? ' prev' : ''}" data-act="etg" data-k="${esc(all[(k + d + all.length) % all.length].key)}" aria-label="${lab}">${icon('chev')}</button>`
         : '';
-  return `<div class="placeholder hl-wrap"><div class="etg-h">${nav(-1, 'chev', 'Étagère précédente')}<div><b>Étagère ${esc(e.name)}</b><span>${esc(e.salle)} · ${rows} étages · ${e.pieces} ${plural(e.pieces, 'pièce', 'pièces')}</span></div>${nav(1, 'chev', 'Étagère suivante')}</div><div class="hl-etagere" data-hairline="etagere" role="img" aria-label="Étagère ${esc(e.name)} : chaque caisse est un emplacement" data-rows="${rows}" data-crates="${esc(JSON.stringify(crates))}" data-labels="${esc(JSON.stringify(labels))}" data-ids="${esc(JSON.stringify(ids))}"></div><p class="hl-read" aria-live="polite">${esc(text)}</p></div>`;
+  const np = pieces(R);
+  return `<div class="placeholder hl-wrap"><div class="etg-h">${nav(-1, 'Rangée précédente')}<div><b>Rangée ${esc(R.row)}</b><span>${esc(R.salle)} · ${R.units.length} ${plural(R.units.length, 'étagère', 'étagères')} · ${np} ${plural(np, 'pièce', 'pièces')}</span></div>${nav(1, 'Rangée suivante')}</div><div class="hl-etagere" data-hairline="etagere" role="img" aria-label="Rangée ${esc(R.row)} : chaque caisse est un emplacement" data-units="${R.units.length}" data-rows="${rows}" data-items="${esc(JSON.stringify(items))}" data-labels="${esc(JSON.stringify(labels))}" data-ids="${esc(JSON.stringify(ids))}"></div><p class="hl-read" aria-live="polite">${esc(text)}</p></div>`;
 }
-/** Monte les figures présentes dans la page ; redessine si l'étagère a changé ; démonte celles qui ont disparu. */
+/** Liste de gauche : rangées → étagères côte à côte → étages (haut en bas), dessinés avec les mêmes règles. Rend {html, rest}. */
+function etgListHTML(ls, selId) {
+  const {rows, rest} = etgRows(ls);
+  if (!rows.length) return {html: '', rest};
+  const cell = x => {
+    const n = etgN(x.l),
+      pos =
+        x.k === 'c'
+          ? `grid-column:${x.x + 1};grid-row:${x.up ? '1 / span 2' : 2 - x.st}`
+          : x.k === 'p'
+            ? 'grid-column:1 / span 2;grid-row:2'
+            : 'grid-column:1 / span 2;grid-row:1 / span 2';
+    const txt = x.k === 'p' ? 'Palette' : x.k === 'v' ? 'Vrac' : 'ABCDEFGH'[x.cr] || '·';
+    return `<button class="eg-c k-${x.k} ${n ? 'full' : ''} ${selId === x.l.id ? 'sel' : ''}" style="${pos}" data-act="select" data-id="${x.l.id}" title="${esc(etgCode(x))}${n ? ' · ' + n + ' ' + plural(n, 'pièce', 'pièces') : ' · vide'}">${txt}${n ? `<small>${n}</small>` : ''}</button>`;
+  };
+  const html = rows
+    .map(R => {
+      const cols = R.units
+        .map(u => {
+          const top = Math.max(...Object.keys(u.lvs).map(Number));
+          let body = '';
+          for (let lv = top; lv >= 1; lv--)
+            body += `<div class="eg-lv"><span class="eg-n">${lv}</span><div class="eg-g">${u.lvs[lv] ? etgLayout(u.lvs[lv], lv).map(cell).join('') : ''}</div></div>`;
+          return `<div class="eg-sh"><button class="eg-t ${S.etg === R.key && !selId ? 'on' : ''}" data-act="etg-show" data-k="${esc(R.key)}" title="Voir la rangée ${esc(R.row)}">${esc(R.row + u.sh)}</button>${body}</div>`;
+        })
+        .join('');
+      return `<div class="eg-row"><p class="eg-rh">Rangée ${esc(R.row)}</p><div class="eg-shs">${cols}</div></div>`;
+    })
+    .join('');
+  return {html: `<div class="eg">${html}</div>`, rest};
+}
+/** Monte les figures présentes dans la page ; redessine si les données ont changé ; démonte celles qui ont disparu. */
 function hlMount() {
   for (const [el, m] of HL_ON) if (!el.isConnected) (m.h.destroy(), HL_ON.delete(el));
   if (typeof HL === 'undefined') return;
   for (const stage of document.querySelectorAll('[data-hairline]')) {
     const fig = HL_FIGS[stage.dataset.hairline];
     if (!fig) continue;
-    const sig = stage.dataset.labels + stage.dataset.rows + stage.dataset.crates,
+    const sig = stage.dataset.labels + stage.dataset.items + stage.dataset.rows + stage.dataset.units,
       was = HL_ON.get(stage);
     if (was && was.sig === sig) continue;
     if (was) was.h.destroy();
@@ -306,7 +423,7 @@ function hlMount() {
     const read = {
       set textContent(v) {
         stage._hlIdx = JSON.parse(stage.dataset.labels || '[]').indexOf(v);
-        if (out) out.textContent = v === 'rest' ? first : stage._hlIdx < 0 ? '' : v;
+        if (out) out.textContent = v === 'rest' || stage._hlIdx < 0 ? first : v;
         stage.style.cursor = stage._hlIdx >= 0 ? 'pointer' : '';
       },
       get textContent() {
