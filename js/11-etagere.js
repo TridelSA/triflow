@@ -255,7 +255,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
       const X = u * (W1 + SG),
         // rayonnage : chaque étagère s'arrête à son dernier étage occupé (pas d'étage vide ni de toit au-dessus)
         tu = ARM ? ROWS - 1 : Math.max(0, ...list.filter(q => q[0] === u).map(q => q[1])),
-        Hu = ARM ? H : zl(tu + 1);
+        Hu = ARM ? H : zl(tu); // montants coupés au dernier étage : le matériel est posé dessus, rien au-dessus
       if (ARM) {
         // armoire : fond, côté gauche et socle pleins (le côté droit est dessiné après le contenu)
         block(g, X, -D, X + W1, -D + 1.2, 0, H, 0.6, 0.4);
