@@ -577,6 +577,22 @@ function lieuDialog(l, salleId) {
       <fieldset class="seg-f"><legend>Rangement</legend><div class="seg theme-seg">${RANGS.map(([c, t]) => `<label class="btn${k.rang === c ? ' on' : ''}"><input type="radio" name="rang" value="${c}" ${k.rang === c ? 'checked' : ''}>${t}</label>`).join('')}</div></fieldset>`)(
         lieuKind(v)
       )}
+      ${(() => {
+        const auto = l && !l.objet ? lieuObj(l) : '',
+          cur = v.objet || '';
+        return `<fieldset class="seg-f"><legend>Dessin</legend><div class="seg theme-seg dessin-seg">${[
+          ['', `Automatique${auto ? ' : ' + DESSINS.find(d => d[0] === auto)[1].toLowerCase() : ''}`],
+          ...DESSINS.map(d => [d[0], d[1]]),
+          ['aucun', 'Rien de spécial']
+        ]
+          .map(
+            ([c, t]) =>
+              `<label class="btn${cur === c ? ' on' : ''}"><input type="radio" name="objet" value="${c}" ${cur === c ? 'checked' : ''}>${esc(t)}</label>`
+          )
+          .join(
+            ''
+          )}</div><p class="hint">Ce qui est dessiné en vrac ou sur palette. « Automatique » choisit d’après les pièces rangées ici</p></fieldset>`;
+      })()}
       <label>Note<input name="note" value="${esc(v.note)}" placeholder="facultatif, ex. pièces lourdes en bas"></label>
       <p class="preview-code">Code : <span class="plate" data-prev></span></p>`,
     onOpen(f, d) {
@@ -622,7 +638,8 @@ function lieuDialog(l, salleId) {
           .filter(Boolean),
         note: val(f, 'note'),
         meuble: f.querySelector('input[name=meuble]:checked')?.value || '',
-        rang: f.querySelector('input[name=rang]:checked')?.value || ''
+        rang: f.querySelector('input[name=rang]:checked')?.value || '',
+        objet: f.querySelector('input[name=objet]:checked')?.value || ''
       };
       const code = lieuCode(data);
       if (db.lieux.some(x => x !== l && normLieu(lieuCode(x)) === normLieu(code))) throw new Error(`L’emplacement ${code} existe déjà.`);

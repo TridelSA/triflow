@@ -1571,6 +1571,7 @@ const OPT_GROUPS = [
       ['@kks', 'Installation', 'plant'],
       ['lieux', 'Emplacements', 'shelf'],
       ['rayons', 'Dessin des rayons', 'shelf'],
+      ['dessins', 'Dessins des objets', 'box'],
       ['etiquettes', 'Étiquettes & QR', 'qr']
     ]
   ],
@@ -1672,6 +1673,76 @@ OPT.lieux = () => {
   return `<section class="opt-sec"><div class="head"><h2>Emplacements</h2><div class="tools">${add}</div></div>
     ${salles.length ? salles.map(room).join('') : `<div class="pad">${empty('Aucun local', '<p>Utilisez « Ajouter »</p>')}</div>`}
     ${sArch.length ? `<details class="arch-sec"><summary>${icon('archive')}Locaux archivés <span class="muted">${sArch.length}</span></summary>${sArch.map(x => `<div class="arch-line"><span class="plate">${esc(salleCode(x))}</span><span class="t">${esc(x.nom && x.nom !== salleCode(x) ? x.nom : '')} <span class="muted">· archivé le ${fmtD(x.arch)}</span></span><button class="btn small" data-act="unarch" data-col="salles" data-id="${x.id}">Restaurer</button><button class="link danger" data-act="del-salle" data-id="${x.id}">Supprimer</button></div>`).join('')}</details>` : ''}</section>`;
+};
+/* Dessins des objets : la galerie de ce que TriFlow sait dessiner, et les mots qui choisissent chaque dessin tout seul */
+const dessinFig = (items, labels) =>
+  `<div class="hl-etagere dz-fig" data-hairline="etagere" role="img" aria-label="${esc(labels[0])}" data-kind="rayon" data-units="1" data-rows="2" data-items="${esc(JSON.stringify(items))}" data-labels="${esc(JSON.stringify(labels))}" data-ids="${esc(JSON.stringify(items.map(() => '')))}" data-focus="[]" data-rest=""></div>`;
+OPT.dessins = () => {
+  const edit = niveau() >= 1,
+    used = {};
+  for (const R of etgAllRows())
+    for (const u of R.units)
+      for (const a of Object.values(u.lvs)) for (const x of etgLayout(a, 1)) if (x.k !== 'c' && x.o) used[x.o] = (used[x.o] || 0) + 1;
+  const base = [
+    [
+      'Caisses',
+      'Bacs gris : une lettre à la fin du code (C45A)',
+      [
+        [0, 0, 'c', 0, 0, 0],
+        [0, 0, 'c', 1, 0, 0],
+        [0, 1, 'c', 0, 0, 0],
+        [0, 1, 'c', 0, 1, 0],
+        [0, 1, 'c', 1, 0, 0.5]
+      ]
+    ],
+    [
+      'Palette CFF',
+      'Palette avec deux cadres, « Palette » dans le code',
+      [
+        [0, 0, 'p', 0, 0, 0],
+        [0, 1, 'p', 0, 0, 0]
+      ]
+    ],
+    [
+      'Vrac',
+      'Pièces posées sur la tablette',
+      [
+        [0, 0, 'v', 0, 0, 0],
+        [0, 1, 'v', 0, 0, 0]
+      ]
+    ]
+  ];
+  const card = (name, txt, fig, extra = '') =>
+    `<div class="dz-c">${fig}<div class="dz-t"><b>${esc(name)}</b><span class="muted">${esc(txt)}</span>${extra}</div></div>`;
+  return `<section class="opt-sec"><div class="head"><h2>Dessins des objets</h2></div>
+    <div class="pad"><p class="hint">Ce que TriFlow dessine dans les rayons. Un emplacement en vrac ou sur palette prend tout seul le dessin de ses pièces, d’après les mots de leur nom. On peut aussi le choisir à la main : Emplacements › l’emplacement › Modifier › Dessin</p></div>
+    <div class="dz-g">${DESSINS.map(([k, name, txt]) =>
+      card(
+        name,
+        txt,
+        dessinFig(
+          [
+            [0, 0, 'p', 0, 0, 0, k],
+            [0, 1, 'v', 0, 0, 0, k]
+          ],
+          [`${name} sur palette`, `${name} en vrac`]
+        ),
+        `<label class="dz-m"><span>Choisi tout seul si le nom d’une pièce contient</span><input name="dz-${k}" value="${esc(dessinMots(k).join(', '))}" ${edit ? '' : 'disabled'} aria-label="Mots pour ${esc(name)}"></label>
+        <span class="dz-f">${used[k] ? `<span class="muted">${used[k]} ${plural(used[k], 'emplacement', 'emplacements')}</span>` : '<span class="muted">Pas encore utilisé</span>'}${edit ? `<button type="button" class="btn small" data-act="dessin-save" data-k="${k}">${icon('check')}Enregistrer</button>` : ''}</span>`
+      )
+    ).join('')}
+    ${base
+      .map(([n, t, it]) =>
+        card(
+          n,
+          t,
+          dessinFig(
+            it,
+            it.map(() => n)
+          )
+        )
+      )
+      .join('')}</div></section>`;
 };
 /* Dessin des rayons : pour chaque rangée, comment lire son numéro et de quel côté elle commence. Aperçu du dessin à côté. */
 function rayList() {

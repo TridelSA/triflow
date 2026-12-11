@@ -84,6 +84,116 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     [1, 2, 'v', 0, 0, 0]
   ];
 
+  /* Objets dessinés à la place des caisses (vrac ou sur palette) : chaque objet = des volumes {x0,x1,ya,yb,r,z0,z1}
+     (ya, yb comptés depuis l'avant, négatifs) et des traits {t:'ring'|'face'|'line'}. Du fond vers l'avant, du bas vers le haut. */
+  const box = (x0, x1, ya, yb, r, z0, z1, deco = []) => ({
+    x0,
+    x1,
+    ya,
+    yb,
+    r: Math.max(0.3, Math.min(r, (x1 - x0) / 2 - 0.05, (yb - ya) / 2 - 0.05)),
+    z0,
+    z1,
+    deco
+  });
+  const ringT = (cx, cy, rr, z) => ({t: 'ring', x0: cx - rr, x1: cx + rr, ya: cy - rr, yb: cy + rr, r: rr - 0.05, z});
+  const OBJ = {
+    cable(x0, x1, z) {
+      // couronnes de câble posées à plat, une deuxième sur la première
+      const w = x1 - x0,
+        c = clamp(Math.floor(w / 24), 1, 3),
+        dd = Math.min(24, (w - (c - 1) * 3) / c),
+        cy = -CD / 2,
+        pad = (w - c * dd - (c - 1) * 3) / 2,
+        coil = (cx, d, zz) =>
+          box(cx - d / 2, cx + d / 2, cy - d / 2, cy + d / 2, d / 2, zz, zz + 4.5, [
+            ringT(cx, cy, d / 5, zz + 4.5),
+            ringT(cx, cy, d / 2 - 2.6, zz + 4.5)
+          ]);
+      const out = [];
+      for (let i = 0; i < c; i++) out.push(coil(x0 + pad + dd / 2 + i * (dd + 3), dd, z));
+      out.push(coil(x0 + pad + dd / 2, dd * 0.82, z + 4.5));
+      return out;
+    },
+    moteur(x0, x1, z) {
+      // moteur couché : pattes, capot de ventilateur, carcasse à ailettes, boîte à bornes, bout d'arbre
+      const w = x1 - x0,
+        c = w >= 62 ? 2 : 1,
+        L = Math.min(30, (w - c * 9 - (c - 1) * 4) / c),
+        cy = -CD / 2,
+        out = [];
+      let bx = x0 + (w - c * (L + 9) - (c - 1) * 4) / 2 + 4;
+      for (let i = 0; i < c; i++) {
+        out.push(box(bx + 2, bx + 7, cy - 9, cy + 9, 0.6, z, z + 2));
+        out.push(box(bx + L - 7, bx + L - 2, cy - 9, cy + 9, 0.6, z, z + 2));
+        out.push(box(bx - 4, bx, cy - 6, cy + 6, 3, z + 3, z + 13));
+        out.push(
+          box(
+            bx,
+            bx + L,
+            cy - 7.5,
+            cy + 7.5,
+            3,
+            z + 2,
+            z + 14,
+            [4.5, 7, 9.5, 12].map(h => ({t: 'face', x0: bx + 2, x1: bx + L - 2, z0: h + z - 0.3, z1: h + z + 0.3, dy: cy + 7.5}))
+          )
+        );
+        out.push(box(bx + L / 2 - 4, bx + L / 2 + 4, cy - 4, cy + 4, 1, z + 14, z + 17.5));
+        out.push(box(bx + L, bx + L + 5, cy - 1.6, cy + 1.6, 1.5, z + 7, z + 10));
+        bx += L + 9 + 4;
+      }
+      return out;
+    },
+    tuyau(x0, x1, z) {
+      // tubes et barres couchés : 4 en bas, 3 dessus
+      const out = [];
+      for (let i = 0; i < 4; i++) out.push(box(x0 + 1, x1 - 1, -CD + 3 + i * 6.3, -CD + 8 + i * 6.3, 2.4, z, z + 5));
+      for (let i = 0; i < 3; i++) out.push(box(x0 + 2, x1 - 2, -CD + 6.2 + i * 6.3, -CD + 11.2 + i * 6.3, 2.4, z + 4.4, z + 9.4));
+      return out;
+    },
+    carton(x0, x1, z, pal) {
+      const w = x1 - x0,
+        c = w >= 50 ? 2 : 1,
+        bw = (w - 3 * (c - 1)) / c,
+        tape = (a, b, ya, yb, zz) => ({
+          t: 'line',
+          pts: [
+            [(a + b) / 2, ya, zz],
+            [(a + b) / 2, yb, zz],
+            [(a + b) / 2, yb, zz - 3]
+          ]
+        }),
+        out = [];
+      for (let i = 0; i < c; i++) {
+        const a = x0 + i * (bw + 3);
+        out.push(box(a, a + bw, -CD + 3, -3, 0.6, z, z + 12, [tape(a, a + bw, -CD + 3, -3, z + 12)]));
+      }
+      if (!pal) out.push(box(x0 + 3, x0 + bw - 5, -CD + 6, -6, 0.6, z + 12, z + 21, [tape(x0 + 3, x0 + bw - 5, -CD + 6, -6, z + 21)]));
+      return out;
+    },
+    fut(x0, x1, z, pal) {
+      // fûts debout : couvercle, bonde
+      const w = x1 - x0,
+        dd = Math.min(16, w - 2),
+        c = clamp(Math.floor((w + 3) / (dd + 3)), 1, 4),
+        h = 15,
+        cy = -CD / 2,
+        pad = (w - c * dd - (c - 1) * 3) / 2,
+        out = [];
+      for (let i = 0; i < c; i++) {
+        const cx = x0 + pad + dd / 2 + i * (dd + 3);
+        out.push(
+          box(cx - dd / 2, cx + dd / 2, cy - dd / 2, cy + dd / 2, dd / 2, z, z + h, [
+            ringT(cx, cy, dd / 2 - 1.3, z + h),
+            ringT(cx + dd / 4, cy - dd / 6, 1.3, z + h)
+          ])
+        );
+      }
+      return out;
+    }
+  };
+
   function mount({stage, svg, read}, value) {
     const bag = disposer();
     let list = null;
@@ -156,15 +266,27 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
       }
       for (let r = 0; r < ROWS; r++) {
         const here = list
-          .map((q, i) => ({i, k: q[2], x: q[3], st: q[4], up: q[5] || 0}))
+          .map((q, i) => ({i, k: q[2], x: q[3], st: q[4], up: q[5] || 0, o: OBJ[q[6]] ? q[6] : ''}))
           .filter((q, i) => list[i][0] === u && list[i][1] === r);
         // palettes CFF tout en bas d'un rayon : posées par terre, sans tablette
-        const floor = !ARM && r === 0 && here.length && here.every(q => q.k === 'p');
+        const floor = !ARM && r === 0 && here.length && here.every(q => q.k === 'p' || (q.k === 'v' && q.o));
         const z = floor ? 0 : zl(r);
         if (!floor) block(g, X, -D, X + W1, 0, z - PT, z, 1, 0.8);
         here.sort((a, b) => a.x - b.x || a.st - b.st);
         for (const q of here) {
-          const it = {i: q.i, u, r, k: q.k, x: q.x, st: q.st, d: tween(0), last: -1, parts: []};
+          const it = {i: q.i, u, r, k: q.k, x: q.x, st: q.st, o: q.o, d: tween(0), last: -1, parts: []};
+          const objOn = (zb, pal) => {
+            // les volumes de l'objet, préparés une fois ; leur place suit le tiroir (draw)
+            it.shapes = OBJ[q.o](it.x0, it.x1, zb, pal);
+            it.objs = it.shapes.map(() => {
+              const sd = solid(g);
+              sd.sil.classList.add('objet', 'o-' + q.o);
+              return sd;
+            });
+            it.decos = it.shapes.map((b, k) => b.deco.map(() => mk('path', {class: 'nf lo'}, it.objs[k].g)));
+            it.h = Math.max(...it.shapes.map(b => b.z1)) - it.z;
+            it.s = it.objs[it.objs.length - 1];
+          };
           if (q.k === 'c') {
             it.x0 = X + SIDE + q.x * (CW + GAP);
             it.x1 = it.x0 + CW;
@@ -186,6 +308,11 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
             it.z = z;
             it.h = PB + 2 * PCH;
             for (let b = 0; b < 4; b++) it.parts.push(solid(g)); // three blocks and the deck
+            if (q.o) {
+              objOn(z + PB, 1);
+              items[q.i] = it;
+              continue;
+            }
             // deux cadres de palette CFF empilés sur le plateau, charnières aux coins
             const f0 = solid(g);
             f0.sil.classList.add('cadre');
@@ -204,6 +331,12 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
             it.x1 = it.x0 + sw - 2 * m;
             it.z = z;
             it.h = 9;
+            if (q.o) {
+              if (n === 1) [it.x0, it.x1] = [X + SIDE + 2, X + W1 - SIDE - 2];
+              objOn(z, 0);
+              items[q.i] = it;
+              continue;
+            }
             for (let b = 0; b < 3; b++) it.parts.push(solid(g)); // parts laid on the shelf, no crate
             it.s = it.parts[1];
           }
@@ -235,6 +368,28 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
         it.inside.setAttribute('d', poly(ringAt(P, n, it.z + CH)));
         it.grip.setAttribute('d', poly(onFace(rrect(xc - 6, it.z + CH - 3.6, xc + 6, it.z + CH - 1.6, 1, 4), y1)));
         it.tag.setAttribute('d', poly(onFace(rrect(xc - 9, it.z + 1.6, xc + 9, it.z + 4.6, 0.8, 3), y1)));
+      } else if (it.o) {
+        if (it.k === 'p') {
+          const bw = Math.min(9, (it.x1 - it.x0) / 4);
+          [it.x0, xc - bw / 2, it.x1 - bw].forEach((bx, b) => {
+            const [o, n] = rings(bx, y0, bx + bw, y1, 1, 0.6);
+            put(it.parts[b], prism(P, front, o, n, it.z, it.z + PB - 2));
+          });
+          const [o, n] = rings(it.x0, y0, it.x1, y1, 1, 0.8);
+          put(it.parts[3], prism(P, front, o, n, it.z + PB - 2, it.z + PB));
+        }
+        const dy = y1 + 2; // les volumes sont comptés depuis l'avant de l'objet
+        it.shapes.forEach((b, k) => {
+          const [o, n] = rings(b.x0, b.ya + dy, b.x1, b.yb + dy, b.r, 0.8);
+          put(it.objs[k], prism(P, front, o, n, b.z0, b.z1));
+          b.deco.forEach((t, j) => {
+            let pts;
+            if (t.t === 'ring') pts = ringAt(P, rings(t.x0, t.ya + dy, t.x1, t.yb + dy, t.r, 0)[0], t.z);
+            else if (t.t === 'face') pts = onFace(rrect(t.x0, t.z0, t.x1, t.z1, 0.3, 2), t.dy + dy);
+            else pts = t.pts.map(([x, y, zz]) => P(x, y + dy, zz));
+            it.decos[k][j].setAttribute('d', t.t === 'line' ? 'M' + pts.map(q => q[0] + ' ' + q[1]).join('L') : poly(pts));
+          });
+        });
       } else if (it.k === 'p') {
         const bw = Math.min(9, (it.x1 - it.x0) / 4),
           xs = [it.x0, xc - bw / 2, it.x1 - bw];
@@ -396,6 +551,31 @@ const lieuKind = l => {
   const a = lieuAuto(l);
   return {meuble: l.meuble || a.meuble, rang: l.rang || a.rang};
 };
+/** Dessins d'objets : nom, ce qu'on voit, mots qui le choisissent tout seul (dans la désignation des pièces rangées).
+ *  Les mots se changent dans Options › Dessins (reglages.dessins = {cable: [...], ...}). */
+const DESSINS = [
+  ['cable', 'Câbles', 'Couronnes de câble', ['câble', 'cable', 'touret', 'fil électrique']],
+  ['moteur', 'Moteurs', 'Moteurs posés sur une palette (sans cadre)', ['moteur', 'motoréducteur', 'réducteur', 'pompe']],
+  ['tuyau', 'Tubes et barres', 'Tubes, barres, profilés couchés', ['tube', 'tuyau', 'barre', 'profilé']],
+  ['carton', 'Cartons', 'Cartons fermés', ['carton']],
+  ['fut', 'Fûts et bidons', 'Fûts debout (huile, graisse…)', ['fût', 'huile', 'graisse', 'bidon', 'lubrifiant']]
+];
+const dessinMots = k => db.reglages.dessins?.[k] || DESSINS.find(d => d[0] === k)[3];
+/** Objet dessiné pour un emplacement : choisi dans « Modifier l'emplacement » (l.objet, 'aucun' = rien de spécial),
+ *  sinon d'après les pièces qui y sont rangées (le dessin qui a le plus de pièces). */
+function lieuObj(l) {
+  if (l.objet) return l.objet === 'aucun' ? '' : l.objet;
+  const ps = contentsOf(l.id).map(x => norm(x.p.designation || ''));
+  if (!ps.length) return '';
+  let best = '',
+    bn = 0;
+  for (const [k] of DESSINS) {
+    const mots = dessinMots(k).map(norm).filter(Boolean),
+      n = ps.filter(t => mots.some(m => t.includes(m))).length;
+    if (n > bn) [best, bn] = [k, n];
+  }
+  return best;
+}
 const MEUBLES = [
     ['rayon', 'Rayonnage'],
     ['armoire', 'Armoire'],
@@ -453,7 +633,7 @@ function etgParse(l) {
   const parts = pathOf(l).map(x => String(x).trim());
   let r = (lieuKind(l).meuble === 'armoire' ? armParse0(parts) : null) || etgParse0(parts) || armParse0(parts);
   if (r && !r.arm && rayOpt(l.salleId, r.row).ord === 'etage') r = {...r, sh: r.lv * 10, lv: r.sh / 10, sw: 1};
-  return r ? {...r, rang: lieuKind(l).rang} : null;
+  return r ? {...r, rang: lieuKind(l).rang, o: lieuObj(l)} : null;
 }
 /** « 4 étagères » pour une rangée, « 5 étages » pour une armoire. */
 const etgCount = R => {
@@ -474,7 +654,7 @@ const etgCode = x =>
  *  Palettes numérotées ou éléments nommés : côte à côte, la largeur partagée (st = nombre de places). */
 function etgLayout(arr, lv) {
   const isP = x => x.pal != null || x.rang === 'palette';
-  if (arr.some(x => x.pal != null || x.nm) || (arr.length > 1 && arr.every(isP))) {
+  if (arr.some(x => x.pal != null || x.nm) || (arr.length > 1 && arr.every(x => isP(x) || x.rang === 'vrac'))) {
     const a = [...arr].sort((p, q) => (p.pal ?? 99) - (q.pal ?? 99) || coll.compare(p.nm || '', q.nm || '')).slice(0, 4);
     return a.map((x, i) => ({...x, k: isP(x) ? 'p' : 'v', x: i, st: a.length, up: 0}));
   }
@@ -569,7 +749,8 @@ function etgGen(ls) {
           gen: 1,
           code: x.code,
           short: x.short,
-          rang: lieuKind(x.l).rang === 'palette' ? 'palette' : 'bac'
+          o: lieuObj(x.l),
+          rang: lieuKind(x.l).rang || (['moteur', 'fut'].includes(lieuObj(x.l)) ? 'palette' : lieuObj(x.l) ? 'vrac' : 'bac')
         });
       });
       out.push({
@@ -615,8 +796,17 @@ function etgStage(R, focus, rest, cls = '') {
     for (const [lv, arr] of Object.entries(u.lvs))
       for (const x of etgLayout(arr, +lv)) {
         const n = etgN(x.l),
-          what = x.pal != null || x.nm ? '' : x.k === 'p' ? 'palette · ' : x.k === 'v' ? 'en vrac · ' : '';
-        items.push([ui, +lv - 1, x.k, x.x, x.st, x.up]);
+          what =
+            x.k !== 'c' && x.o
+              ? DESSINS.find(d => d[0] === x.o)[1].toLowerCase() + ' · '
+              : x.pal != null || x.nm
+                ? ''
+                : x.k === 'p'
+                  ? 'palette · '
+                  : x.k === 'v'
+                    ? 'en vrac · '
+                    : '';
+        items.push([ui, +lv - 1, x.k, x.x, x.st, x.up, x.k !== 'c' && x.o ? x.o : '']);
         labels.push(`${etgCode(x)} · ${what}${n ? n + ' ' + plural(n, 'pièce', 'pièces') : 'vide'}`);
         ids.push(x.l.id);
       }

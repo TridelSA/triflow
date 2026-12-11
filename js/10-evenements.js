@@ -70,6 +70,18 @@ const ACT = {
   },
   'plan-hide': () => planHideDialog(),
   'nac-save': () => nacSave(),
+  'dessin-save': ({k}) => {
+    if (niveau() < 1) return toast('Réservé aux responsables', 'bad');
+    const v = ($(`.dz-g input[name="dz-${k}"]`)?.value || '')
+      .split(',')
+      .map(x => x.trim())
+      .filter(Boolean);
+    tx(() => {
+      db.reglages.dessins = {...(db.reglages.dessins || {}), [k]: v};
+    });
+    render();
+    toast('Mots enregistrés : les dessins suivent', '', true);
+  },
   'ray-see': ({k}) => {
     S.rayK = k;
     render();
