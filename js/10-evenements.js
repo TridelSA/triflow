@@ -69,6 +69,9 @@ const ACT = {
     render();
   },
   'plan-hide': () => planHideDialog(),
+  'nac-save': () => nacSave(),
+  'nac-add': () => nacSave([...nacNames(), 'Nacelle ' + (nacNames().length + 1)]),
+  'nac-del': ({i}) => nacNames().length > 1 && nacSave(nacNames().filter((_, k) => k !== +i)),
   'acc-plan': () => accPlanDialog(),
   pvue(d) {
     setPref('planVue', d.v === 'all' ? '' : d.v);

@@ -1274,7 +1274,90 @@ const planSpan = (a, b) => {
   for (let d = d0; d <= d1; d = isoAdd(d, 1)) out.push(d);
   return out;
 };
+/* Réservation des nacelles : une ligne par nacelle (nom + pour qui), rangée dans le texte de la case
+   « Nacelle 1 : Lima · Nacelle 3 : Caliqua (halle chaudière) ». Noms des nacelles : reglages.nacelles. */
+const nacNames = () => (db.reglages.nacelles?.length ? db.reglages.nacelles : ['Nacelle bleue', 'Nacelle orange', 'Nacelle jaune']);
+function nacParse(text) {
+  const m = {},
+    rest = [];
+  for (const part of String(text || '').split(' · ')) {
+    const n = nacNames().find(x => part.startsWith(x + ' : '));
+    if (n) {
+      const v = part.slice(n.length + 3),
+        r = v.match(/^(.*?)\s*\((.*)\)$/);
+      m[n] = r ? {w: r[1], o: r[2]} : {w: v, o: ''};
+    } else if (part.trim()) rest.push(part.trim());
+  }
+  return {m, rest};
+}
+const nacText = (m, rest) =>
+  [
+    ...nacNames()
+      .filter(n => m[n]?.w)
+      .map(n => `${n} : ${m[n].w}${m[n].o ? ` (${m[n].o})` : ''}`),
+    ...rest
+  ].join(' · ');
+function nacelleDialog(date, item) {
+  const mon = mondayOf(date),
+    days = Array.from({length: S.pwe ? 7 : 5}, (_, i) => isoAdd(mon, i)),
+    {m, rest} = nacParse(item?.text),
+    names = [
+      ...new Set([
+        ...db.personnes
+          .filter(x => live(x) && x.actif !== false)
+          .sort(persSort)
+          .map(persName),
+        ...db.listes.fournisseurs
+      ])
+    ];
+  dialog({
+    title: `Réservation des nacelles · ${dayLbl(date)}`,
+    saveLabel: 'Enregistrer',
+    body: `<datalist id="dl-nac">${names.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+      <div class="nac-l">${nacNames()
+        .map(
+          (n, i) =>
+            `<div class="nac-r"><b>${esc(n)}</b><input name="w${i}" list="dl-nac" value="${esc(m[n]?.w || '')}" placeholder="Pour qui" aria-label="${esc(n)} : pour qui" autocomplete="off"><input name="o${i}" value="${esc(m[n]?.o || '')}" placeholder="Où, quand" aria-label="${esc(n)} : où, quand"></div>`
+        )
+        .join('')}</div>
+      ${rest.length ? `<label>Autre remarque<input name="rest" value="${esc(rest.join(' · '))}"></label>` : ''}
+      <fieldset><legend>Aussi ces jours</legend><div class="pdchk">${days
+        .map(
+          (d, i) =>
+            `<label class="chk"><input type="checkbox" name="d" value="${d}" ${d === date ? 'checked disabled' : ''}> ${DAYS[i]} ${+d.slice(8)}</label>`
+        )
+        .join('')}</div></fieldset>`,
+    onOpen(f) {
+      setTimeout(() => f.elements.w0.focus(), 0);
+    },
+    onSave(f) {
+      const form = {};
+      nacNames().forEach((n, i) => (form[n] = {w: val(f, 'w' + i), o: val(f, 'o' + i)}));
+      const rest0 = f.elements.rest ? val(f, 'rest') : '',
+        more = [...f.querySelectorAll('input[name=d]:checked:not(:disabled)')].map(x => x.value);
+      const put = (d, txt) => {
+        const y = db.plan.find(z => z.who === 'row:nacelle' && z.date === d && !z.tacheId);
+        if (!txt) db.plan = db.plan.filter(z => z !== y);
+        else if (y) y.text = txt;
+        else db.plan.push({id: uid(), who: 'row:nacelle', date: d, text: txt});
+      };
+      tx(() => {
+        put(date, nacText(form, rest0 ? [rest0] : []));
+        /* autres jours : les nacelles remplies ici remplacent celles du jour, les autres restent */
+        for (const d of more) {
+          const y = db.plan.find(z => z.who === 'row:nacelle' && z.date === d && !z.tacheId),
+            o = nacParse(y?.text);
+          for (const n of nacNames()) if (form[n].w) o.m[n] = form[n];
+          put(d, nacText(o.m, o.rest));
+        }
+      });
+      render();
+      toast(more.length ? `Nacelles réservées · ${nbs(more.length + 1, 'jour', 'jours')}` : 'Nacelles enregistrées', '', true);
+    }
+  });
+}
 function planDialog(who, date, item, pre = '') {
+  if (who === 'row:nacelle' && !item?.tacheId) return nacelleDialog(date, item || (pre ? {text: pre} : null));
   const isNew = !item,
     p = getPers(who),
     row = PLAN_ROWS.find(r => r[0] === who),
@@ -1474,7 +1557,7 @@ function planSheetHTML() {
   return `<article class="plan-sheet xls"><h1 class="xt">Planification des tâches pour le personnel en maintenance et les chauffeurs de réserve</h1>
     <table class="xtbl"><colgroup><col class="xcn">${days.map(() => '<col>').join('')}</colgroup>
       <thead><tr><th class="xs">Semaine ${isoWeek(mon)}</th>${days.map((d, i) => `<th class="xd">${DAYN[i]}</th>`).join('')}</tr>
-      <tr><th class="xs2"></th>${days.map(d => `<th class="xd2">${d.slice(8)} ${MOIS[+d.slice(5, 7) - 1]}</th>`).join('')}</tr></thead>
+      <tr><th class="xs2"></th>${days.map(d => `<th class="xd2">${d.slice(8)}.${d.slice(5, 7)}.${d.slice(2, 4)}</th>`).join('')}</tr></thead>
       <tbody>${body}</tbody></table>
     <p class="xf">Imprimé le ${fmtDT(new Date().toISOString())} · TriFlow</p></article>`;
 }
@@ -1495,7 +1578,8 @@ const OPT_GROUPS = [
     [
       ['personnes', 'Personnes', 'person'],
       ['roles', 'Rôles', 'tag'],
-      ['fournisseurs', 'Fournisseurs', 'truck']
+      ['fournisseurs', 'Fournisseurs', 'truck'],
+      ['nacelles', 'Nacelles', 'shelf']
     ],
     1
   ],
@@ -1828,6 +1912,38 @@ OPT.historique = () => {
     <div class="tools" style="margin-bottom:10px"><input type="search" data-jq placeholder="Chercher : nom, pièce, rapport…" value="${esc(f.q || '')}" style="max-width:340px" aria-label="Chercher dans l’historique"></div>
     <div data-jrn="" data-full="1"><p class="empty-line">Chargement…</p></div></div></section>`;
 };
+/* Nacelles : leurs noms, proposés dans la ligne « Réservation nacelles » du planning */
+OPT.nacelles = () =>
+  `<section class="opt-sec"><div class="head"><h2>Nacelles</h2></div><div class="pad">
+    <p class="hint">Proposées dans le planning, ligne « Réservation nacelles ». Un nom changé est aussi changé dans les réservations à venir</p>
+    <div class="nac-opt">${nacNames()
+      .map(
+        (n, i) =>
+          `<span class="nac-o"><input name="nac" value="${esc(n)}" data-old="${esc(n)}" aria-label="Nacelle ${i + 1}">${toolBtn(['nac-del', 'Retirer cette nacelle', 'trash', {i}])}</span>`
+      )
+      .join('')}</div>
+    <div class="tools"><button type="button" class="btn small" data-act="nac-add">${icon('plus')}Ajouter une nacelle</button><button type="button" class="btn small primary" data-act="nac-save">${icon('check')}Enregistrer</button></div></div></section>`;
+function nacSave(list) {
+  const ins = [...document.querySelectorAll('.nac-opt input[name=nac]')],
+    names = list || ins.map(x => x.value.trim());
+  if (!names.every(Boolean) || new Set(names).size !== names.length) return toast('Chaque nacelle a besoin d’un nom différent', 'bad');
+  const ren = list ? [] : ins.map(x => [x.dataset.old, x.value.trim()]).filter(([a, b]) => a && a !== b),
+    t0 = todayISO();
+  tx(() => {
+    for (const x of db.plan)
+      if (x.who === 'row:nacelle' && x.date >= t0 && x.text)
+        x.text = x.text
+          .split(' · ')
+          .map(part => {
+            const r = ren.find(([a]) => part.startsWith(a + ' : '));
+            return r ? r[1] + part.slice(r[0].length) : part;
+          })
+          .join(' · ');
+    db.reglages.nacelles = names;
+  });
+  render();
+  toast('Nacelles enregistrées', '', true);
+}
 OPT.roles = () => {
   const R0 = db.reglages.resp || {},
     edit = canDel(),

@@ -973,13 +973,13 @@ tr.grp.old th{color:var(--muted)}
 .xtbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11pt}
 .xtbl col.xcn{width:17%}
 .xtbl th,.xtbl td{border:.5pt solid #000;padding:.8mm 1.6mm;vertical-align:middle}
-.xtbl .xs{text-align:left;font-size:13pt;font-weight:600;border:0;border-bottom:1.5pt solid #000}
+.xtbl .xs{text-align:left;font-size:13pt;font-weight:600;border:0}
 .xtbl .xs2{text-align:left;font-size:9pt;font-weight:400;border:0}
 .xtbl .xd{color:#0000FF;font-size:13pt;font-weight:600;text-align:center;border:1.5pt solid #000;border-bottom:.5pt solid #000}
 .xtbl .xd2{font-size:9pt;font-weight:400;text-align:center;border:1.5pt solid #000;border-top:0}
 .xtbl .xn{text-align:left;font-weight:600;font-size:12pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:1.5pt solid #000;border-right:1.5pt solid #000}
 .xtbl td.xc{border-left:1.5pt solid #000;border-right:1.5pt solid #000;height:40px}
-.xtbl td.xcode{text-align:center;font-weight:600}
+.xtbl td.xcode{text-align:center;font-weight:400}
 .xtbl td.xw{background:#fff;vertical-align:middle;text-align:center;font-size:10.5pt;line-height:1.25}
 .xtbl .xi + .xi{margin-top:.6mm}
 .xtbl .xk{font-family:var(--f-mono);font-size:8.5pt}
@@ -2882,3 +2882,5 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 .pwrap > .pside{min-width:0}
 .pwrap{min-width:0}
 .fm-pop .fm-x{justify-content:flex-start;gap:10px;margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 10px 10px;color:var(--muted)} .fm-pop .fm-x svg{width:16px;height:16px}
+.nac-l{display:grid;gap:8px;margin-bottom:12px} .nac-r{display:grid;grid-template-columns:7.5em 1fr 1fr;gap:8px;align-items:center} .nac-r b{font-weight:500} @media (max-width:560px){ .nac-r{grid-template-columns:1fr 1fr} .nac-r b{grid-column:1/-1} }
+.nac-opt{display:grid;gap:8px;max-width:420px;margin-bottom:12px} .nac-o{display:flex;gap:8px;align-items:center} .nac-o input{flex:1}
