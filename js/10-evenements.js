@@ -70,6 +70,10 @@ const ACT = {
   },
   'plan-hide': () => planHideDialog(),
   'nac-save': () => nacSave(),
+  'ray-see': ({k}) => {
+    S.rayK = k;
+    render();
+  },
   'nac-add': () => nacSave([...nacNames(), 'Nacelle ' + (nacNames().length + 1)]),
   'nac-del': ({i}) => nacNames().length > 1 && nacSave(nacNames().filter((_, k) => k !== +i)),
   'acc-plan': () => accPlanDialog(),
@@ -951,6 +955,19 @@ document.addEventListener('change', e => {
       db.reglages.resp = {...(db.reglages.resp || {}), [g]: v || undefined};
     });
     toast(v ? `${persName(getPers(v))} : responsable ${g}` : `Plus de responsable ${g}`, '', true);
+    return;
+  }
+  if (c === 'ray') {
+    if (niveau() < 1) return (toast('Réservé aux responsables', 'bad'), render());
+    const {k, f} = e.target.dataset,
+      v = e.target.value;
+    tx(() => {
+      const o = {...(db.reglages.rayons?.[k] || {}), [f]: v || undefined};
+      db.reglages.rayons = {...(db.reglages.rayons || {}), [k]: o.ord || o.sens ? o : undefined};
+    });
+    S.rayK = k;
+    render();
+    toast('Dessin de la rangée mis à jour', '', true);
     return;
   }
   if (c === 'accPlan') {

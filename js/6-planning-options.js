@@ -1570,6 +1570,7 @@ const OPT_GROUPS = [
     [
       ['@kks', 'Installation', 'plant'],
       ['lieux', 'Emplacements', 'shelf'],
+      ['rayons', 'Dessin des rayons', 'shelf'],
       ['etiquettes', 'Étiquettes & QR', 'qr']
     ]
   ],
@@ -1671,6 +1672,61 @@ OPT.lieux = () => {
   return `<section class="opt-sec"><div class="head"><h2>Emplacements</h2><div class="tools">${add}</div></div>
     ${salles.length ? salles.map(room).join('') : `<div class="pad">${empty('Aucun local', '<p>Utilisez « Ajouter »</p>')}</div>`}
     ${sArch.length ? `<details class="arch-sec"><summary>${icon('archive')}Locaux archivés <span class="muted">${sArch.length}</span></summary>${sArch.map(x => `<div class="arch-line"><span class="plate">${esc(salleCode(x))}</span><span class="t">${esc(x.nom && x.nom !== salleCode(x) ? x.nom : '')} <span class="muted">· archivé le ${fmtD(x.arch)}</span></span><button class="btn small" data-act="unarch" data-col="salles" data-id="${x.id}">Restaurer</button><button class="link danger" data-act="del-salle" data-id="${x.id}">Supprimer</button></div>`).join('')}</details>` : ''}</section>`;
+};
+/* Dessin des rayons : pour chaque rangée, comment lire son numéro et de quel côté elle commence. Aperçu du dessin à côté. */
+function rayList() {
+  const by = new Map();
+  for (const l of db.lieux) {
+    if (!liveLieu(l) || isStatut(l) || lieuKind(l).meuble === 'armoire') continue;
+    const s = getSalle(l.salleId),
+      c = s && live(s) ? etgParse0(pathOf(l).map(x => String(x).trim())) : null;
+    if (!c) continue;
+    const k = l.salleId + '|' + c.row;
+    if (!by.has(k)) by.set(k, {k, salleId: l.salleId, row: c.row, n: 0, ex: ''});
+    const R = by.get(k);
+    R.n++;
+    if (!R.ex || coll.compare(etgCode(c), R.ex) < 0) R.ex = etgCode({...c, cr: null, pal: null, nm: ''});
+  }
+  return [...by.values()].sort(
+    (a, b) => coll.compare(salleCode(getSalle(a.salleId)), salleCode(getSalle(b.salleId))) || coll.compare(a.row, b.row)
+  );
+}
+OPT.rayons = () => {
+  const L = rayList(),
+    edit = niveau() >= 1,
+    cur = L.find(x => x.k === S.rayK) || L[0];
+  if (!L.length)
+    return `<section class="opt-sec"><div class="head"><h2>Dessin des rayons</h2></div><div class="pad">${empty('Aucune rangée', '<p>Les emplacements au code comme « C45A » forment des rangées</p>')}</div></section>`;
+  const sel = (R, f, opts, v) =>
+    `<select class="mini" data-change="ray" data-k="${esc(R.k)}" data-f="${f}" ${edit ? '' : 'disabled'} aria-label="${f === 'ord' ? 'Numéro' : 'Côté'} rangée ${esc(R.row)}">${opts.map(([val, l]) => opt(val, l, v)).join('')}</select>`;
+  const rows = L.map(R => {
+    const o = rayOpt(R.salleId, R.row),
+      r = R.row;
+    return `<li class="${cur && cur.k === R.k ? 'on' : ''}"><button type="button" class="ray-n" data-act="ray-see" data-k="${esc(R.k)}" title="Voir le dessin"><b>Rangée ${esc(r)}</b> <span class="plate">${esc(salleCode(getSalle(R.salleId)))}</span></button>
+      <label><span>Lire le numéro</span>${sel(
+        R,
+        'ord',
+        [
+          ['', `${r}41 : étagère 4, étage 1`],
+          ['etage', `${r}41 : étage 4, étagère 1`]
+        ],
+        o.ord || ''
+      )}</label>
+      <label><span>Commence</span>${sel(
+        R,
+        'sens',
+        [
+          ['', 'À gauche'],
+          ['d', 'À droite']
+        ],
+        o.sens || ''
+      )}</label></li>`;
+  }).join('');
+  const R = cur && etgAllRows().find(x => x.salleId === cur.salleId && x.row === cur.row);
+  return `<section class="opt-sec"><div class="head"><h2>Dessin des rayons</h2></div>
+    <div class="pad"><p class="hint">Pour chaque rangée : dans quel ordre lire son numéro, et de quel côté elle commence quand on est face à elle. ${edit ? 'Le dessin se met à jour tout de suite' : 'Seuls les responsables peuvent modifier'}</p></div>
+    <div class="ray-g"><ul class="ray-t">${rows}</ul>
+    <div class="ray-v">${R ? `<b>${esc(etgName(R))}</b> <span class="muted">${esc(R.salle)} · ${etgCount(R)}</span>${etgStage(R, [], 'Survolez une caisse pour lire son code')}` : '<p class="muted">Rien à dessiner</p>'}</div></div></section>`;
 };
 OPT.kks = () => {
   const q = norm(S.q.optkks);
