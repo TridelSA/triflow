@@ -438,6 +438,7 @@ const ACT = {
   },
   etg(d) {
     S.etg = d.k;
+    fillList();
     fillDetail();
   },
   'etg-show'(d) {

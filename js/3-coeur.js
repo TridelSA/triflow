@@ -2423,7 +2423,8 @@ function fillList() {
   contIdx = null;
   const el = $('#list');
   if (el) {
-    morph(el, VIEWS[S.view].list());
+    morph(el, VIEWS[S.view].list(), '[data-hairline]');
+    if ($('[data-hairline]', el)) hlMount();
     if (AUTOIO) $$('[data-autoload]', el).forEach(b => AUTOIO.observe(b));
     /* Pastille choisie toujours visible quand la rangée défile de côté */
     const c = $('.fchips .ychip[aria-selected="true"]', el),

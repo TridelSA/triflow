@@ -344,6 +344,18 @@ VIEWS.aic = {
   }
 };
 /* Onglets Installation · Codes AIC */
+/* Onglets Pièces | Emplacements (en tête de la liste, comme Installation | Codes AIC) */
+const stockTabs = () =>
+  `<div class="ttabs inst-tabs" role="tablist"><button role="tab" data-act="nav" data-view="pieces" aria-selected="${S.view === 'pieces'}">Pièces</button><button role="tab" data-act="nav" data-view="lieux" aria-selected="${S.view === 'lieux'}">Emplacements</button></div>`;
+/* Téléphone : les étagères dessinées en tête de la liste des emplacements (menu des rangées, ‹ ›, appui long pour ouvrir) */
+function etgMobHTML() {
+  if (!matchMedia('(max-width: 760px)').matches || S.arch.lieux) return '';
+  const all = etgAllRows();
+  if (!all.length) return '';
+  const cur = all.find(R => R.key === S.etg);
+  const items = all.map(R => ({act: 'etg', data: {k: R.key}, l: `${esc(etgName(R))} <span class="muted">${esc(R.salle)}</span>`, on: cur === R}));
+  return `<div class="etg-mob"><div class="fbar">${fmenu('Rangée', cur ? esc(etgName(cur)) : 'la plus remplie', items)}</div>${etagereHTML('Appui long sur une caisse pour l’ouvrir')}</div>`;
+}
 const instTabs = () =>
   `<div class="ttabs inst-tabs" role="tablist"><button role="tab" data-act="nav" data-view="kks" aria-selected="${S.view === 'kks'}">Équipements (KKS)</button><button role="tab" data-act="nav" data-view="aic" aria-selected="${S.view === 'aic'}">Codes AIC</button></div>`;
 /* Choisir un code AIC : tous les codes, avec le nombre de pièces et l'équipement correspondant ; recherche en haut */
@@ -434,7 +446,7 @@ VIEWS.pieces = {
   shell:
     () => `<header class="page-head"><h1>Pièces</h1><div class="tools"><button class="btn primary" data-act="new-piece">${icon('plus')}Nouvelle pièce</button>
 <span class="head-tools">${toolBtn(['xl-pieces', 'Exporter en Excel', 'excel', {}])}${toolBtn(['labels-list', 'Imprimer les étiquettes QR', 'qr', {}])}${canDel() ? toolBtn(['dups', 'Trouver les doublons', 'merge', {}]) : ''}${toolBtn(archItem('pieces'))}</span></div></header>
-    ${listPane('pieces', 'Rechercher une pièce…', '', `<button class="btn icon-only no-desk" data-act="scan" title="Scanner un QR code" aria-label="Scanner un QR code">${icon('scan')}</button>`)}`,
+    ${listPane('pieces', 'Rechercher une pièce…', stockTabs(), `<button class="btn icon-only no-desk" data-act="scan" title="Scanner un QR code" aria-label="Scanner un QR code">${icon('scan')}</button>`)}`,
   list() {
     const rows = filteredPieces();
     if (!db.pieces.length) return empty('Aucune pièce', '<p>Créez la première avec « Nouvelle pièce »</p>');
@@ -863,7 +875,7 @@ function lieuTree(ls, act, selId) {
 VIEWS.lieux = {
   shell:
     () => `<header class="page-head"><h1>Emplacements</h1><div class="tools"><button class="btn primary" data-act="new-lieu">${icon('plus')}Nouvel emplacement</button><span class="head-tools">${toolBtn(['new-salle', 'Nouveau local', 'home', {}])}${toolBtn(['gen-series', 'Plusieurs emplacements d’un coup', 'list', {}])}${toolBtn(archItem('lieux'))}</span></div></header>
-    ${listPane('lieux', 'Code, salle ou pièce rangée…').replace('split psplit', 'split psplit lsplit')}`,
+    ${listPane('lieux', 'Code, salle ou pièce rangée…', stockTabs()).replace('split psplit', 'split psplit lsplit')}`,
   list() {
     if (!db.salles.length)
       return empty('Aucun emplacement défini', '<p>Les salles et emplacements se créent dans Options › Emplacements.</p>');
@@ -906,7 +918,7 @@ VIEWS.lieux = {
         ${(eg => eg.html + (eg.rest.length ? lieuTree(eg.rest, 'select', S.sel.lieux) : ''))(etgListHTML(ls, S.sel.lieux))}
         ${!ls.length ? '<p class="empty-line">Aucun emplacement dans cette salle</p>' : ''}</div>`);
     }
-    return out.length ? out.join('') : empty('Aucun emplacement ne correspond', '');
+    return out.length ? etgMobHTML() + out.join('') : empty('Aucun emplacement ne correspond', '');
   },
   detail() {
     const l = getLieu(S.sel.lieux);

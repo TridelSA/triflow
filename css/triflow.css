@@ -2914,3 +2914,19 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 .dz-m{display:flex;flex-direction:column;gap:2px;margin:4px 0 0;font-size:var(--t-sm)}
 .dz-m span{color:var(--muted)}
 .dz-f{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--t-sm)}
+/* Téléphone : les étagères en tête des emplacements */
+.etg-mob{display:none}
+@media (max-width:760px){
+  .etg-mob{display:block;border:1px solid var(--line);border-radius:var(--r-lg);padding:12px;margin:0 0 12px;overflow:hidden}
+  .etg-mob .fbar{margin:0 0 4px}
+  .etg-mob .hl-wrap{padding:0;min-height:0;border:0;background:none}
+  .etg-mob .hl-etagere{width:calc(120% + 28px);max-width:none;margin:-4% 0 -4% calc(-10% - 14px)}
+  .etg-mob .hl-read{text-align:center;font-size:var(--t-sm);margin:4px 0 0}
+}
+/* Bulle au-dessus du doigt (appui long sur une étagère), zoom à deux doigts */
+.hl-tip{position:fixed;z-index:200;transform:translateX(-50%);max-width:180px;padding:8px 12px;border-radius:12px;background:#1d1f1e;color:#fff;font-size:.86rem;line-height:1.3;text-align:center;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.hl-tip::after{content:'';position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:2px;z-index:-1}
+[data-hairline]{touch-action:pan-y}
+[data-hairline].hl-zoom{touch-action:none}
+[data-hairline].hl-hold{outline:2px solid var(--accent);outline-offset:4px}
+.pv-etg,.etg-mob{overflow:hidden}

@@ -991,58 +991,139 @@ function hlMount() {
   }
 }
 /** Au doigt : un appui court montre la caisse (comme le survol de la souris) sans changer de page.
-    Appui long : on promène le doigt sur l'étagère (la page ne défile plus), les infos suivent ;
-    lâcher sur une caisse l'ouvre, lâcher hors du dessin ne fait rien. */
+    Appui long : une bulle au-dessus du doigt dit le code et les pièces ; on promène le doigt (la page ne défile plus),
+    lâcher sur une caisse l'ouvre, lâcher hors du dessin ne fait rien.
+    Deux doigts : zoom (pincer) et déplacement ; zoomé, un doigt déplace le dessin ; toucher deux fois = taille normale. */
 function hlTouch(stage, open) {
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   let tm = 0,
     x0 = 0,
     y0 = 0,
     long = false,
-    last = null;
+    last = null,
+    pinch = null,
+    pan = null,
+    tap0 = 0,
+    tip = null;
+  const Z = () => (stage.style.transform ? stage._z || {z: 1, x: 0, y: 0} : {z: 1, x: 0, y: 0});
+  const setZ = (z, x, y) => {
+    const w = stage.offsetWidth,
+      h = stage.offsetHeight;
+    z = clamp(z, 1, 4);
+    x = clamp(x, w * (1 - z), 0);
+    y = clamp(y, h * (1 - z), 0);
+    stage._z = {z, x, y};
+    stage.style.transformOrigin = '0 0';
+    stage.style.transform = z > 1.01 ? `translate(${x}px, ${y}px) scale(${z})` : '';
+    stage.classList.toggle('hl-zoom', z > 1.01);
+  };
   const feel = (t, type) =>
     stage.dispatchEvent(new PointerEvent(type, {clientX: t.clientX, clientY: t.clientY, pointerType: 'touch', bubbles: true}));
   const inside = t => {
-    const r = stage.getBoundingClientRect();
+    const r = (stage.closest('.etg-mob, .pv-etg, .ray-v, .placeholder') || stage).getBoundingClientRect();
     return t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom;
   };
+  const tipShow = t => {
+    const lab = JSON.parse(stage.dataset.labels || '[]')[stage._hlIdx];
+    if (!lab || !inside(t)) return tipHide();
+    if (!tip) tip = document.body.appendChild(Object.assign(document.createElement('div'), {className: 'hl-tip'}));
+    tip.textContent = lab;
+    tip.style.left = clamp(t.clientX, 90, innerWidth - 90) + 'px';
+    tip.style.top = Math.max(8, t.clientY - 84) + 'px';
+  };
+  const tipHide = () => {
+    tip?.remove();
+    tip = null;
+  };
+  const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  const mid = (a, b) => [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2];
   stage.addEventListener('pointerdown', e => (stage._hlTouch = e.pointerType !== 'mouse'));
   stage.addEventListener(
     'touchstart',
     e => {
+      clearTimeout(tm);
+      if (e.touches.length === 2) {
+        // pincer : zoom autour du milieu des deux doigts
+        e.preventDefault();
+        long = false;
+        pan = null;
+        tipHide();
+        stage.classList.remove('hl-hold');
+        const [a, b] = e.touches,
+          z = Z(),
+          r = stage.getBoundingClientRect(),
+          m = mid(a, b);
+        pinch = {d: dist(a, b), z: z.z, bx: r.left - z.x, by: r.top - z.y, px: (m[0] - r.left) / z.z, py: (m[1] - r.top) / z.z};
+        return;
+      }
+      if (e.touches.length > 2) return;
       const t = e.touches[0];
       x0 = t.clientX;
       y0 = t.clientY;
       long = false;
       last = t;
-      clearTimeout(tm);
+      const z = Z();
+      pan = z.z > 1.01 ? {x: t.clientX - z.x, y: t.clientY - z.y, moved: false} : null;
+      const now = Date.now();
+      if (now - tap0 < 300 && z.z > 1.01) {
+        setZ(1, 0, 0);
+        tap0 = 0;
+        e.preventDefault();
+        return;
+      }
+      tap0 = now;
       tm = setTimeout(() => {
         long = true;
+        pan = null;
         stage.classList.add('hl-hold');
         navigator.vibrate?.(8);
         feel(last, 'pointermove');
-      }, 380);
+        tipShow(last);
+      }, 300);
     },
-    {passive: true}
+    {passive: false}
   );
   stage.addEventListener(
     'touchmove',
     e => {
+      if (pinch && e.touches.length === 2) {
+        e.preventDefault();
+        const [a, b] = e.touches,
+          z = (pinch.z * dist(a, b)) / pinch.d,
+          m = mid(a, b),
+          zz = clamp(z, 1, 4);
+        setZ(zz, m[0] - pinch.bx - zz * pinch.px, m[1] - pinch.by - zz * pinch.py);
+        return;
+      }
       const t = e.touches[0];
       last = t;
       if (long) {
         e.preventDefault();
         feel(t, inside(t) ? 'pointermove' : 'pointerleave');
-      } else if (Math.hypot(t.clientX - x0, t.clientY - y0) > 10) clearTimeout(tm);
+        tipShow(t);
+      } else {
+        if (Math.hypot(t.clientX - x0, t.clientY - y0) > 8) clearTimeout(tm);
+        if (pan) {
+          // zoomé : un doigt déplace le dessin
+          e.preventDefault();
+          pan.moved = true;
+          setZ(Z().z, t.clientX - pan.x, t.clientY - pan.y);
+        }
+      }
     },
     {passive: false}
   );
   const end = e => {
     clearTimeout(tm);
+    if (pinch && e.touches.length < 2) pinch = null;
+    if (e.touches.length) return;
+    pan = null;
     stage.classList.remove('hl-hold');
+    tipHide();
     if (!long) return;
     long = false;
     if (e.cancelable) e.preventDefault();
-    if (e.type === 'touchend' && last && inside(last)) open();
+    if (e.type === 'touchend' && last && inside(last) && stage._hlIdx >= 0) open();
   };
   stage.addEventListener('touchend', end);
   stage.addEventListener('touchcancel', end);
