@@ -599,7 +599,8 @@ const etgWords = x =>
 /** Fiche pièce : « Sur l'étagère » = la rangée où elle est rangée, sa caisse sortie, et la position en mots.
  *  Plusieurs emplacements sur étagère : un bouton par rangée (S.petg). Rien si aucun emplacement n'a de code d'étagère. */
 function etgPieceHTML(p) {
-  const mine = p.stock.filter(s => s.qte > 0).map(s => s.lieuId);
+  const full = p.stock.filter(s => s.qte > 0).map(s => s.lieuId),
+    mine = full.length ? full : usualPlaces(p);
   if (!mine.length) return '';
   const rows = etgAllRows().filter(R =>
     R.units.some(u =>

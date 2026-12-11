@@ -532,7 +532,15 @@ VIEWS.pieces = {
                   return `<div class="pd-loc">${plate(l)}<span class="t">${esc(salleOf(l))}</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span>${!x.qte ? `<button class="link danger" data-act="unlink-lieu" data-piece="${p.id}" data-id="${x.lieuId}">Retirer</button>` : ''}</div>`;
                 })
                 .join('')}</div>`
-            : '<p class="empty-line">Rangée nulle part pour l’instant</p>'
+            : (u =>
+                u.length
+                  ? `<p class="pv-usual">Plus en stock · se range d’habitude ici</p><div class="pd-where">${u
+                      .map(id => {
+                        const l = getLieu(id);
+                        return `<div class="pd-loc">${plate(l)}<span class="t">${esc(salleOf(l))}</span><span class="q">0 <small>${esc(p.unite)}</small></span></div>`;
+                      })
+                      .join('')}</div>`
+                  : '<p class="empty-line">Rangée nulle part pour l’instant</p>')(usualPlaces(p))
         }
         ${out.length ? `<div class="pd-where out">${out.map(x => `<div class="pd-loc">${plate(getLieu(x.lieuId))}<span class="t">hors magasin</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span></div>`).join('')}</div>` : ''}
         <button class="link pv-add" data-act="add-place" data-id="${p.id}">${icon('plus')}Ranger aussi ailleurs</button></div>

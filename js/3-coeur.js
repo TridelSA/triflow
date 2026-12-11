@@ -1375,6 +1375,34 @@ const archItem = v => [
 ];
 const usedInInterventions = pieceId => db.interventions.filter(i => i.pieces.some(l => l.pieceId === pieceId));
 const sortedStock = p => [...p.stock].filter(s => getLieu(s.lieuId)).sort((a, b) => lieuSort(getLieu(a.lieuId), getLieu(b.lieuId)));
+/** Où une pièce se range d'habitude, même à 0 : ses emplacements (même vides), sinon ceux de ses derniers mouvements,
+    sinon ceux de l'historique CareOffice (code d'emplacement retrouvé). */
+const pkey = c => norm(String(c || '')).replace(/[\s/._-]+/g, '');
+function usualPlaces(p) {
+  const ids = [];
+  const add = id => {
+    const l = id && getLieu(id);
+    if (l && liveLieu(l) && !isStatut(l) && !ids.includes(id)) ids.push(id);
+  };
+  p.stock.forEach(s => add(s.lieuId));
+  if (ids.length) return ids;
+  db.mouvements
+    .filter(m => m.pieceId === p.id && !/^Fusion/.test(m.motif || ''))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+    .forEach(m => add(m.lieuId));
+  if (ids.length) return ids;
+  const h = db.histo.find(x => x.id === p.id);
+  if (h && h.l && h.l.length) {
+    const by = new Map();
+    for (const l of db.lieux) if (liveLieu(l)) by.set(pkey(lieuCode(l)), l.id);
+    for (const e of h.l) {
+      const k = pkey(e.lieu);
+      if (!k) continue;
+      add(by.get(k) || [...by].find(([c]) => c.endsWith(k) || k.endsWith(c))?.[1]);
+    }
+  }
+  return ids;
+}
 const mainPlace = p => {
   const l = [...p.stock]
     .filter(s => getLieu(s.lieuId))

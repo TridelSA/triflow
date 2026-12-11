@@ -2876,3 +2876,4 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
   body[data-view=accueil] .sideday .sd-c{margin-top:0}
   body[data-view=accueil] .sideday{padding:8px}
 }
+.pv-usual{margin:0 0 6px;font-size:var(--t-sm);color:var(--muted)}
