@@ -642,7 +642,7 @@ const etgCount = R => {
   return `${n} étages`;
 };
 /** Nom d'une rangée ou d'une armoire, pour les titres. */
-const etgName = R => (R.arm || R.gen ? R.row : 'Rangée ' + R.row);
+const etgName = R => (R.arm || (R.gen && !/^[A-Za-z]$/.test(R.row)) ? R.row : 'Rangée ' + R.row);
 /** Code court affiché : C45A, A22 · Palette 2, B31 · Moteurs ; armoire : F5, F5 / A. */
 const etgCode = x =>
   x.arm || x.gen

@@ -245,7 +245,7 @@ function homeMagasin() {
   const when = d => (d.slice(0, 10) === todayISO() ? 'auj. ' + d.slice(11, 16) : fmtD(d.slice(0, 10)));
   return `<section class="btile bt-p hm"><div class="bt-h"><h2>Le magasin</h2><span class="bt-meta">${nbs(live_p.length, 'pièce', 'pièces')}</span><button class="bt-go" data-act="nav" data-view="pieces">Ouvrir ›</button></div>
     <form class="bt-find" data-form="acc-find" role="search"><span>${icon('search')}</span><input name="q" type="search" placeholder="Chercher une pièce" aria-label="Chercher une pièce" autocomplete="off"></form>
-    ${R ? `<div class="hm-stage">${etgStage(R, [], etgName(R), 'hm-e')}<p class="hl-read">${esc(etgName(R))}</p></div>` : ''}
+    ${R ? `<div class="hm-stage">${etgStage(R, [], `${etgName(R)} · ${R.salle}`, 'hm-e')}</div>` : ''}
     ${
       last.length
         ? `<ul class="bp-list hm-list">${last
@@ -272,7 +272,7 @@ function magTick(reset) {
     p = getPiece(m.pieceId);
   let stage = box.querySelector('[data-hairline]');
   if (!stage || !stage.dataset.ids.includes(m.lieuId)) {
-    box.innerHTML = `${etgStage(R, [], etgName(R), 'hm-e')}<p class="hl-read">${esc(etgName(R))}</p>`;
+    box.innerHTML = etgStage(R, [], `${etgName(R)} · ${R.salle}`, 'hm-e');
     hlMount();
     stage = box.querySelector('[data-hairline]');
   }

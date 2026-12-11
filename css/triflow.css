@@ -2767,7 +2767,7 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 .hm-stage .hl-read{margin:0;font-size:var(--t-sm);color:var(--muted);text-align:center;min-height:1.4em}
 .hm-list li{transition:background .25s ease;border-radius:var(--r-sm)}
 .hm-list li.on{background:var(--accent-soft)}
-.hm-list li.on .bp-t{color:var(--accent-ink)}
+.hm-list li.on .bp-t{color:var(--text);font-weight:500}
 /* Le fil de l'atelier */
 .hf-live{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:var(--t-sm);color:var(--muted)}
 .hf-live i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:hflive 2.4s ease-in-out infinite}

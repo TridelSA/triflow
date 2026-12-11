@@ -2375,7 +2375,7 @@ function render() {
       : '') + VIEWS[S.view].shell().replace('</header>', '</header>' + am);
   /* même page : mise à jour ciblée (et petits mouvements) ; autre page : on repart de zéro */
   MORPH.anim = same && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (same) morph(main, html, '#list, #detail');
+  if (same) morph(main, html, '#list, #detail, [data-hairline]');
   else main.innerHTML = html;
   fillList();
   fillDetail();
