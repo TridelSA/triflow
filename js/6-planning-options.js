@@ -134,7 +134,7 @@ function planVueChips() {
     ...grps.map(g => ({act: 'pvue', data: {v: 'g:' + g}, l: `${mdot(metOf(g))}${esc(g)}`, on: k === 'g:' + g}))
   ];
   const cur = items.find(x => x.on);
-  return `<div class="fbar pvue">${fmenu('Afficher', cur ? cur.l : 'Tout le monde', items)}</div>`;
+  return `<div class="fbar pvue">${fmenu('Afficher', cur ? cur.l : 'Tout le monde', items, `<button type="button" class="fm-x" data-act="plan-hide">${icon('person')}<span>Choisir les personnes…</span></button>`)}</div>`;
 }
 /* Le choix est daté : chaque enregistrement vaut à partir de la semaine en cours (reglages.planHideH = [{from, g, p}]),
    les semaines passées gardent le choix d'alors. Une personne absente toute la semaine reste masquée quoi qu'il arrive (enConge). */
@@ -582,8 +582,7 @@ VIEWS.planning = {
           return r
             ? `<span class="chip ok plan-ready" title="Imprimée le ${fmtDT(r.at)}">${icon('check')}Prête${getPers(r.by) ? ' · ' + esc(getPers(r.by).nom) : ''}</span>`
             : '';
-        })()}
-        <span class="head-tools">${toolBtn(['plan-hide', 'Masquer des personnes (pour tous)', 'person', {}])}</span></div></header>
+        })()}</div></header>
       <div class="pv-row">${planVueChips()}${planWxBand(days.slice(0, 5))}</div>
       ${P && !P.loading && !P.byNom.size ? '<p class="hint ptip">Présences indisponibles (Planning Tridel non joignable)</p>' : ''}
       ${(() => {

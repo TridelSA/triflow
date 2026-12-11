@@ -2881,3 +2881,4 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 .ps-met{flex-wrap:wrap !important;min-width:0}
 .pwrap > .pside{min-width:0}
 .pwrap{min-width:0}
+.fm-pop .fm-x{justify-content:flex-start;gap:10px;margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 10px 10px;color:var(--muted)} .fm-pop .fm-x svg{width:16px;height:16px}
