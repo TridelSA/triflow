@@ -343,7 +343,9 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
           items[q.i] = it;
         }
       }
-      block(g, X, -D, X + W1, 0, H - PT, H, 1, 0.8);
+      // le toit : seulement si le dernier étage porte des caisses (palettes et vrac du haut : pas de toit)
+      const top = list.filter(q => q[0] === u && q[1] === ROWS - 1);
+      if (ARM || !top.length || top.some(q => q[2] === 'c')) block(g, X, -D, X + W1, 0, H - PT, H, 1, 0.8);
       if (ARM) block(g, X + W1 - POST, -D, X + W1, 0, 0, H, 0.6, 0.4);
       else block(g, X + W1 - POST, -POST, X + W1, 0, 0, H, 0.8, 0.5);
     }
