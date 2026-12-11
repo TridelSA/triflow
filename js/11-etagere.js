@@ -214,7 +214,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
       const v = Number(stage.getAttribute(k));
       return Number.isFinite(v) && v > 0 ? v : d;
     };
-    const UNITS = clamp(Math.round(num('data-units', 1 + Math.max(...list.map(q => q[0])))), 1, 16);
+    const UNITS = clamp(Math.round(num('data-units', 1 + Math.max(...list.map(q => q[0])))), 1, 24);
     const ROWS = clamp(Math.round(num('data-rows', 1 + Math.max(...list.map(q => q[1])))), 1, 10);
     const ARM = stage.dataset.kind === 'armoire'; // armoire à étages : côtés pleins, fond, socle
     let pull = value;
@@ -665,7 +665,10 @@ function etgParse1(l) {
 }
 /** « 4 étagères » pour une rangée, « 5 étages » pour une armoire. */
 const etgCount = R => {
-  if (!R.arm) return `${R.units.length} ${plural(R.units.length, 'étagère', 'étagères')}`;
+  if (!R.arm) {
+    const n = R.units.filter(u => !u.g).length;
+    return `${n} ${plural(n, 'étagère', 'étagères')}`;
+  }
   const n = Math.max(5, ...R.units.flatMap(u => Object.keys(u.lvs).map(Number)));
   return `${n} étages`;
 };
@@ -682,8 +685,9 @@ const etgCode = x =>
  *  Palettes numérotées ou éléments nommés : côte à côte, la largeur partagée (st = nombre de places). */
 function etgLayout(arr, lv) {
   const isP = x => x.pal != null || x.rang === 'palette';
-  if (arr.some(x => x.pal != null || x.nm) || (arr.length > 1 && arr.every(x => isP(x) || x.rang === 'vrac'))) {
-    const a = [...arr].sort((p, q) => (p.pal ?? 99) - (q.pal ?? 99) || coll.compare(p.nm || '', q.nm || '')).slice(0, 4);
+  // palettes numérotées, éléments nommés, ou plus de 4 emplacements : tous côte à côte, aucun n'est oublié
+  if (arr.length > 4 || arr.some(x => x.pal != null || x.nm) || (arr.length > 1 && arr.every(x => isP(x) || x.rang === 'vrac'))) {
+    const a = [...arr].sort((p, q) => (p.pal ?? 99) - (q.pal ?? 99) || (p.cr ?? 99) - (q.cr ?? 99) || coll.compare(p.nm || '', q.nm || ''));
     return a.map((x, i) => ({...x, k: isP(x) ? 'p' : 'v', x: i, st: a.length, up: 0}));
   }
   // caisses dans l'ordre des lettres, puis ce qui n'a pas de lettre (tout l'étage)
@@ -701,7 +705,7 @@ function etgLayout(arr, lv) {
       {...a[1], k: 'c', x: 0, st: 1, up: 0},
       {...a[2], k: 'c', x: 1, st: 0, up: 0.5}
     ];
-  return a.slice(0, 4).map((x, i) => ({...x, k: 'c', x: i % 2, st: Math.floor(i / 2), up: 0}));
+  return a.map((x, i) => ({...x, k: 'c', x: i % 2, st: Math.floor(i / 2), up: 0}));
 }
 const etgN = l => contentsOf(l.id).filter(x => x.qte > 0).length;
 /** Rangées d'une liste d'emplacements : [{key, row, salle, units: [{sh, lvs: {lv: [..]}}]}], plus le reste. */
@@ -743,7 +747,10 @@ function etgRows0(ls) {
   // jamais renvoyé dans une étagère « autres » au bout de la rangée (c'était un doublon du même numéro)
   const rows = [...by.values()]
     .map(R => {
-      const units = [...R.units.values()].sort((a, b) => a.sh - b.sh).slice(0, 10);
+      // chaque étagère à sa place, comptée depuis 0 à gauche : celles qui n'ont encore rien sont dessinées vides
+      const max = R.arm ? 0 : Math.max(...R.units.keys());
+      for (let sh = 0; sh < max; sh += 10) if (!R.units.has(sh)) R.units.set(sh, {sh, lvs: {}});
+      const units = [...R.units.values()].sort((a, b) => a.sh - b.sh);
       // étage 0 (au sol) : le dessin commence à 0 au lieu de 1
       return {...R, units, b: units.some(u => u.lvs[0]?.length) ? 0 : 1};
     })
@@ -885,7 +892,7 @@ function etgStage(R, focus, rest, cls = '', delay = 0) {
           what =
             x.k !== 'c' && x.o
               ? DESSINS.find(d => d[0] === x.o)[1].toLowerCase() + ' · '
-              : x.pal != null || x.nm
+              : x.pal != null || x.nm || x.cr != null
                 ? ''
                 : x.k === 'p'
                   ? 'palette · '
@@ -992,7 +999,7 @@ function etgListHTML(ls, selId) {
     const n = etgN(x.l),
       txt = x.gen
         ? x.short
-        : x.k === 'c'
+        : x.k === 'c' || x.cr != null
           ? x.cr == null
             ? 'Tout l’étage'
             : 'Caisse ' + ('ABCDEFGH'[x.cr] || '')
@@ -1013,12 +1020,14 @@ function etgListHTML(ls, selId) {
         np = etgPieces(R);
       const body = open
         ? R.units
+            // la liste ne montre que les étagères qui ont des emplacements (le dessin garde les vides à leur place)
+            .filter(u => Object.values(u.lvs).some(a => a.length))
             .map(u => {
               const lvs = Object.keys(u.lvs)
                 .map(Number)
                 .filter(lv => u.lvs[lv].length)
                 .sort((a, b) => b - a);
-              return `<div class="eg-sh"><span class="eg-t">${R.arm ? `${icon('shelf')}<small>armoire</small>` : R.gen ? `${u.sh / 10 + 1}<small>étagère</small>` : u.g ? `${esc(R.row)}<small>autres</small>` : `${esc(R.sw ? R.row + 'x' + u.sh / 10 : R.row + u.sh)}<small>étagère</small>`}</span><div class="eg-lvs">${lvs
+              return `<div class="eg-sh"><span class="eg-t">${R.arm ? `${icon('shelf')}<small>armoire</small>` : R.gen ? `${u.sh / 10 + 1}<small>étagère</small>` : u.g ? `${esc(R.row)}<small>autres</small>` : `${esc(R.sw ? R.row + 'x' + u.sh / 10 : R.row + u.sh / 10 + 'x')}<small>étagère</small>`}</span><div class="eg-lvs">${lvs
                 .map(
                   lv =>
                     `<div class="eg-lv"><span class="eg-n" title="Étage ${lv}">${lv}</span><div class="eg-g">${etgLayout(u.lvs[lv], lv)
