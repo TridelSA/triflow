@@ -1572,6 +1572,7 @@ const OPT_GROUPS = [
       ['lieux', 'Emplacements', 'shelf'],
       ['rayons', 'Dessin des rayons', 'shelf'],
       ['dessins', 'Dessins des objets', 'box'],
+      ['plans', 'Plan des locaux', 'home'],
       ['etiquettes', 'Étiquettes & QR', 'qr']
     ]
   ],

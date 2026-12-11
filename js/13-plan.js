@@ -1,0 +1,280 @@
+/* Plan des locaux : chaque local vu en 3D, avec ses rangées et ses armoires à leur place.
+ * Réglage dans Options › Plan des locaux (vue de dessus : glisser pour placer, boutons pour tourner).
+ * Données : reglages.plans[salleId] = {w, h, p: {clé de rangée: {x, y, a}}} (mètres, centre de la rangée, angle en degrés).
+ * Sans réglage, les rangées sont rangées toutes seules, parallèles, avec une allée entre elles. */
+
+const PL_U = 1, // une étagère = 1 m de long
+  PL_D = 0.5, // profondeur d'un rayon
+  PL_DA = 0.6, // profondeur d'une armoire
+  PL_LV = 0.42, // hauteur d'un étage
+  PL_S = 30; // pixels par mètre dans le dessin
+
+/** Rangées d'un local avec leur place (réglée ou automatique) et la taille du local. */
+function planLayout(salleId) {
+  const rows = etgAllRows().filter(R => R.salleId === salleId),
+    conf = db.reglages.plans?.[salleId] || {},
+    P = conf.p || {};
+  const size = R => {
+    const L = Math.max(1, R.units.length) * PL_U,
+      D = R.arm ? PL_DA : PL_D,
+      n = Math.max(R.arm ? 5 : 3, ...R.units.flatMap(u => Object.keys(u.lvs).map(Number)));
+    return {L, D, H: n * PL_LV + 0.15};
+  };
+  // places automatiques : rangées parallèles, une allée de 1,4 m entre elles, nouvelle colonne si le local est plein
+  let ax = 0.6,
+    ay = 0.8,
+    colW = 0;
+  const maxH = Math.max(6, Math.ceil(Math.sqrt(rows.length) * 2.2));
+  const out = rows.map(R => {
+    const s = size(R),
+      p = P[R.key];
+    if (p) return {R, ...s, x: p.x, y: p.y, a: p.a || 0, set: true};
+    if (ay + s.D > maxH) {
+      ax += colW + 1.6;
+      ay = 0.8;
+      colW = 0;
+    }
+    const r = {R, ...s, x: ax + s.L / 2, y: ay + s.D / 2, a: 0};
+    ay += s.D + 1.4;
+    colW = Math.max(colW, s.L);
+    return r;
+  });
+  const ext = out.flatMap(o => planCorners(o)).reduce((m, [x, y]) => [Math.max(m[0], x), Math.max(m[1], y)], [4, 3]);
+  return {rows: out, w: conf.w || Math.ceil(ext[0] + 0.8), h: conf.h || Math.ceil(ext[1] + 0.8)};
+}
+/** Les 4 coins au sol d'une rangée (dans l'ordre du tour). */
+function planCorners(o, grow = 0) {
+  const r = (o.a * Math.PI) / 180,
+    c = Math.cos(r),
+    s = Math.sin(r),
+    L = o.L / 2 + grow,
+    D = o.D / 2 + grow;
+  return [
+    [-L, -D],
+    [L, -D],
+    [L, D],
+    [-L, D]
+  ].map(([u, v]) => [o.x + u * c - v * s, o.y + u * s + v * c]);
+}
+const planIso = (x, y, z) => [(x - y) * 0.866 * PL_S, ((x + y) * 0.5 - z) * PL_S];
+const ptsS = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+/** Petit nom d'une rangée sur le plan. */
+const planLbl = R => (R.arm ? R.row.replace(/^armoire\s*/i, 'Arm. ') : R.gen ? R.row : R.row).slice(0, 16);
+
+/** Le local en 3D. hi = clé de la rangée à montrer (en vert, avec une épingle qui tombe). */
+function planIsoSVG(salleId, hi, cls = '') {
+  const {rows, w, h} = planLayout(salleId);
+  if (!rows.length) return '';
+  const pts = [];
+  const floor = [planIso(0, 0, 0), planIso(w, 0, 0), planIso(w, h, 0), planIso(0, h, 0)];
+  pts.push(...floor, planIso(0, 0, 1.3), planIso(w, 0, 1.3), planIso(0, h, 1.3));
+  // sol : quadrillage d'un mètre ; murs du fond (bas, transparents)
+  let g = `<polygon class="pl-floor" points="${ptsS(floor)}"/>`;
+  for (let x = 1; x < w; x++)
+    g += `<line class="pl-grid" x1="${planIso(x, 0, 0)[0]}" y1="${planIso(x, 0, 0)[1]}" x2="${planIso(x, h, 0)[0]}" y2="${planIso(x, h, 0)[1]}"/>`;
+  for (let y = 1; y < h; y++)
+    g += `<line class="pl-grid" x1="${planIso(0, y, 0)[0]}" y1="${planIso(0, y, 0)[1]}" x2="${planIso(w, y, 0)[0]}" y2="${planIso(w, y, 0)[1]}"/>`;
+  g += `<polygon class="pl-wall" points="${ptsS([planIso(0, 0, 0), planIso(w, 0, 0), planIso(w, 0, 1.3), planIso(0, 0, 1.3)])}"/>`;
+  g += `<polygon class="pl-wall l" points="${ptsS([planIso(0, 0, 0), planIso(0, h, 0), planIso(0, h, 1.3), planIso(0, 0, 1.3)])}"/>`;
+  // rangées, de la plus éloignée à la plus proche
+  const sorted = [...rows].sort((a, b) => a.x + a.y - (b.x + b.y));
+  let pin = '';
+  for (const o of sorted) {
+    const c = planCorners(o),
+      on = o.R.key === hi;
+    let f = '';
+    for (let i = 0; i < 4; i++) {
+      const a = c[i],
+        b = c[(i + 1) % 4],
+        nx = b[1] - a[1],
+        ny = -(b[0] - a[0]); // normale extérieure (coins dans le sens du tour)
+      if (nx + ny <= 0.001) continue;
+      const face = [planIso(a[0], a[1], 0), planIso(b[0], b[1], 0), planIso(b[0], b[1], o.H), planIso(a[0], a[1], o.H)];
+      f += `<polygon class="pl-side ${nx > ny ? 'dk' : ''}" points="${ptsS(face)}"/>`;
+      // les étages : un trait par tablette sur les côtés visibles
+      if (!o.R.arm)
+        for (let z = PL_LV; z < o.H - 0.1; z += PL_LV) {
+          const p = planIso(a[0], a[1], z),
+            q = planIso(b[0], b[1], z);
+          f += `<line class="pl-lv" x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}"/>`;
+        }
+    }
+    f += `<polygon class="pl-top" points="${ptsS(c.map(([x, y]) => planIso(x, y, o.H)))}"/>`;
+    // une étagère = une case sur le dessus
+    const r = (o.a * Math.PI) / 180;
+    for (let k = 1; k < o.R.units.length; k++) {
+      const u = -o.L / 2 + k * PL_U,
+        p1 = [o.x + u * Math.cos(r) + (o.D / 2) * Math.sin(r), o.y + u * Math.sin(r) - (o.D / 2) * Math.cos(r)],
+        p2 = [o.x + u * Math.cos(r) - (o.D / 2) * Math.sin(r), o.y + u * Math.sin(r) + (o.D / 2) * Math.cos(r)],
+        a1 = planIso(p1[0], p1[1], o.H),
+        a2 = planIso(p2[0], p2[1], o.H);
+      f += `<line class="pl-div" x1="${a1[0].toFixed(1)}" y1="${a1[1].toFixed(1)}" x2="${a2[0].toFixed(1)}" y2="${a2[1].toFixed(1)}"/>`;
+    }
+    const top = planIso(o.x, o.y, o.H);
+    pts.push(...c.map(([x, y]) => planIso(x, y, o.H)), [top[0], top[1] - (on ? 56 : 18)]);
+    g += `<g class="pl-row${on ? ' pl-hi' : ''}" data-act="plan-row" data-k="${esc(o.R.key)}" tabindex="0" role="button" aria-label="${esc(etgName(o.R))}"><title>${esc(etgName(o.R))}</title>${f}<text class="pl-t" x="${top[0].toFixed(1)}" y="${(top[1] - 5).toFixed(1)}">${esc(planLbl(o.R))}</text></g>`;
+    if (on)
+      pin = `<g class="pl-pin" style="--px:${top[0].toFixed(1)}px;--py:${top[1].toFixed(1)}px"><ellipse class="pl-shadow" cx="${top[0].toFixed(1)}" cy="${top[1].toFixed(1)}" rx="7" ry="3.5"/><g class="pl-drop"><line x1="${top[0].toFixed(1)}" y1="${(top[1] - 30).toFixed(1)}" x2="${top[0].toFixed(1)}" y2="${top[1].toFixed(1)}"/><circle cx="${top[0].toFixed(1)}" cy="${(top[1] - 36).toFixed(1)}" r="7"/><circle class="pl-dot" cx="${top[0].toFixed(1)}" cy="${(top[1] - 36).toFixed(1)}" r="2.6"/></g></g>`;
+  }
+  const xs = pts.map(p => p[0]),
+    ys = pts.map(p => p[1]),
+    x0 = Math.min(...xs) - 8,
+    y0 = Math.min(...ys) - 8,
+    vw = Math.max(...xs) + 8 - x0,
+    vh = Math.max(...ys) + 8 - y0;
+  return `<div class="plan-iso ${cls}" data-anim="${esc(hi || '')}"><svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${vw.toFixed(0)} ${vh.toFixed(0)}" role="img" aria-label="Plan du local ${esc(salleCode(getSalle(salleId)))}">${g}${pin}</svg></div>`;
+}
+/** Rejoue l'animation (épingle qui tombe, rangée qui s'allume) quand le plan montre une autre rangée. */
+function planAnim() {
+  for (const el of $$('.plan-iso')) {
+    if (el.dataset.played === el.dataset.anim) continue;
+    el.dataset.played = el.dataset.anim;
+    el.classList.remove('go');
+    void el.offsetWidth;
+    el.classList.add('go');
+  }
+}
+
+/* ---------- Options › Plan des locaux : vue de dessus, glisser pour placer, tourner par 15° ou 90° ---------- */
+function planSalles() {
+  const ids = new Set(etgAllRows().map(R => R.salleId));
+  return db.salles.filter(s => live(s) && ids.has(s.id)).sort((a, b) => coll.compare(salleCode(a), salleCode(b)));
+}
+OPT.plans = () => {
+  const ss = planSalles();
+  if (!ss.length)
+    return `<section class="opt-sec"><div class="head"><h2>Plan des locaux</h2></div><div class="pad">${empty('Aucune rangée', '<p>Les emplacements forment des rangées, qui se placent ici</p>')}</div></section>`;
+  const s = ss.find(x => x.id === S.planSalle) || ss[0],
+    {rows, w, h} = planLayout(s.id),
+    edit = niveau() >= 1,
+    sel = rows.find(o => o.R.key === S.planSel);
+  const items = ss.map(x => ({
+    act: 'plan-salle',
+    data: {id: x.id},
+    l: `${esc(salleCode(x))} <span class="muted">${esc(x.nom || '')}</span>`,
+    on: x === s
+  }));
+  const grid = [];
+  for (let x = 1; x < w; x++) grid.push(`<line class="pe-grid" x1="${x}" y1="0" x2="${x}" y2="${h}"/>`);
+  for (let y = 1; y < h; y++) grid.push(`<line class="pe-grid" x1="0" y1="${y}" x2="${w}" y2="${y}"/>`);
+  const rects = rows
+    .map(
+      o => `<g class="pe-row${o === sel ? ' on' : ''}${o.R.arm ? ' arm' : ''}" data-pk="${esc(o.R.key)}" transform="translate(${o.x.toFixed(2)} ${o.y.toFixed(2)}) rotate(${o.a})">
+      <rect x="${-o.L / 2}" y="${-o.D / 2}" width="${o.L}" height="${o.D}" rx="0.06"/>${o.R.units
+        .slice(1)
+        .map((u, k) => `<line x1="${-o.L / 2 + (k + 1) * PL_U}" y1="${-o.D / 2}" x2="${-o.L / 2 + (k + 1) * PL_U}" y2="${o.D / 2}"/>`)
+        .join('')}</g><text class="pe-lbl" x="${o.x.toFixed(2)}" y="${o.y.toFixed(2)}" style="font-size:.3px">${esc(planLbl(o.R))}</text>`
+    )
+    .join('');
+  const tools = sel
+    ? `<div class="pe-sel"><b>${esc(etgName(sel.R))}</b><span class="muted">${sel.R.units.length} ${plural(sel.R.units.length, 'étagère', 'étagères')} · ${Math.round(((sel.a % 360) + 360) % 360)}°</span>
+        <span class="pe-btns"><button class="btn small" data-act="plan-rot" data-d="-90" ${edit ? '' : 'disabled'}>↺ 90°</button><button class="btn small" data-act="plan-rot" data-d="-15" ${edit ? '' : 'disabled'}>↺ 15°</button><button class="btn small" data-act="plan-rot" data-d="15" ${edit ? '' : 'disabled'}>↻ 15°</button><button class="btn small" data-act="plan-rot" data-d="90" ${edit ? '' : 'disabled'}>↻ 90°</button></span></div>`
+    : `<p class="hint pe-sel">${edit ? 'Cliquez une rangée pour la tourner ; glissez-la pour la déplacer' : 'Seuls les responsables peuvent modifier'}</p>`;
+  return `<section class="opt-sec"><div class="head"><h2>Plan des locaux</h2></div>
+    <div class="pad"><p class="hint">Placez les rangées et les armoires à peu près comme dans le local : il n'y a pas besoin d'être exact. Le plan sert ensuite à montrer où se trouve une pièce</p></div>
+    <div class="pe-bar"><div class="fbar">${fmenu('Local', esc(salleCode(s)), items)}</div>
+      <label class="pe-size">Largeur<input type="number" min="3" max="80" step="1" value="${w}" data-change="plan-size" data-f="w" data-id="${s.id}" ${edit ? '' : 'disabled'}> m</label>
+      <label class="pe-size">Profondeur<input type="number" min="3" max="80" step="1" value="${h}" data-change="plan-size" data-f="h" data-id="${s.id}" ${edit ? '' : 'disabled'}> m</label>
+      ${edit ? `<button class="btn small" data-act="plan-auto" data-id="${s.id}">${icon('repeat')}Ranger tout seul</button>` : ''}</div>
+    <div class="pe-g"><div class="pe-ed"><svg class="pe-svg${edit ? ' can' : ''}" data-salle="${s.id}" viewBox="-0.3 -0.3 ${w + 0.6} ${h + 0.6}" role="img" aria-label="Plan vu de dessus"><rect class="pe-room" x="0" y="0" width="${w}" height="${h}"/>${grid.join('')}${rects}</svg>${tools}</div>
+    <div class="pe-v"><p class="pe-vt">Ce que tout le monde voit</p>${planIsoSVG(s.id, sel ? sel.R.key : '')}</div></div></section>`;
+};
+/** Enregistre la place d'une rangée (toutes les places du local sont figées au premier réglage). */
+function planPut(salleId, key, v) {
+  const L = planLayout(salleId);
+  tx(() => {
+    const cur = db.reglages.plans?.[salleId] || {},
+      p = {...(cur.p || {})};
+    for (const o of L.rows) if (!p[o.R.key]) p[o.R.key] = {x: +o.x.toFixed(2), y: +o.y.toFixed(2), a: o.a};
+    p[key] = {...p[key], ...v};
+    db.reglages.plans = {...(db.reglages.plans || {}), [salleId]: {w: cur.w || L.w, h: cur.h || L.h, ...cur, p}};
+  });
+}
+/* Glisser une rangée sur la vue de dessus (pas de 25 cm) */
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest?.('.pe-svg.can [data-pk]');
+  if (!g) return;
+  const svg = g.ownerSVGElement,
+    sid = svg.dataset.salle,
+    key = g.dataset.pk,
+    m = svg.getScreenCTM().inverse(),
+    at = ev => {
+      const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m);
+      return [p.x, p.y];
+    };
+  const o = planLayout(sid).rows.find(r => r.R.key === key);
+  if (!o) return;
+  e.preventDefault();
+  const [sx, sy] = at(e);
+  let nx = o.x,
+    ny = o.y,
+    moved = false;
+  g.setPointerCapture?.(e.pointerId);
+  const move = ev => {
+    const [x, y] = at(ev);
+    nx = Math.round((o.x + x - sx) * 4) / 4;
+    ny = Math.round((o.y + y - sy) * 4) / 4;
+    if (Math.abs(x - sx) + Math.abs(y - sy) > 0.05) moved = true;
+    g.setAttribute('transform', `translate(${nx} ${ny}) rotate(${o.a})`);
+  };
+  const up = () => {
+    g.removeEventListener('pointermove', move);
+    g.removeEventListener('pointerup', up);
+    g.removeEventListener('pointercancel', up);
+    S.planSel = key;
+    if (moved) planPut(sid, key, {x: nx, y: ny});
+    render();
+  };
+  g.addEventListener('pointermove', move);
+  g.addEventListener('pointerup', up);
+  g.addEventListener('pointercancel', up);
+});
+/* Sélection au clic, même pour qui ne peut pas modifier */
+document.addEventListener('click', e => {
+  const g = e.target.closest?.('.pe-svg:not(.can) [data-pk]');
+  if (!g) return;
+  S.planSel = g.dataset.pk;
+  render();
+});
+Object.assign(ACT, {
+  'plan-row': d => {
+    S.etg = d.k;
+    S.sel.lieux = null;
+    if (S.view === 'lieux') render();
+    else go('lieux');
+  },
+  'plan-salle': d => {
+    S.planSalle = d.id;
+    S.planSel = null;
+    render();
+  },
+  'plan-rot': d => {
+    if (niveau() < 1) return;
+    const s = $('.pe-svg')?.dataset.salle,
+      o = s && planLayout(s).rows.find(r => r.R.key === S.planSel);
+    if (!o) return;
+    planPut(s, o.R.key, {a: (((o.a + +d.d) % 360) + 360) % 360});
+    render();
+  },
+  'plan-auto': d => {
+    if (niveau() < 1) return;
+    tx(() => {
+      const p = {...(db.reglages.plans || {})};
+      delete p[d.id];
+      db.reglages.plans = p;
+    });
+    render();
+    toast('Rangées remises en place toutes seules', '', true);
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target.dataset?.change !== 'plan-size' || niveau() < 1) return;
+  const {id, f} = e.target.dataset,
+    v = Math.max(3, Math.min(80, Math.round(+e.target.value || 0)));
+  const L = planLayout(id);
+  tx(() => {
+    const cur = db.reglages.plans?.[id] || {};
+    db.reglages.plans = {...(db.reglages.plans || {}), [id]: {w: L.w, h: L.h, ...cur, [f]: v}};
+  });
+  render();
+});

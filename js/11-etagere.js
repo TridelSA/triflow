@@ -853,7 +853,7 @@ function etagereHTML(text) {
         ? `${hits.length} ${plural(hits.length, 'emplacement trouvé', 'emplacements trouvés')} dans ${R.arm || R.gen ? esc(R.row) : 'la rangée ' + R.row}`
         : 'Rien trouvé ici'
       : text;
-  return `<div class="placeholder hl-wrap"><div class="etg-h">${nav(-1, 'Rangée précédente')}<div><b>${esc(etgName(R))}</b><span>${esc(R.salle)} · ${etgCount(R)} · ${np} ${plural(np, 'pièce', 'pièces')}</span></div>${nav(1, 'Rangée suivante')}</div>${etgStage(R, hits, rest)}</div>`;
+  return `<div class="placeholder hl-wrap"><div class="etg-h">${nav(-1, 'Rangée précédente')}<div><b>${esc(etgName(R))}</b><span>${esc(R.salle)} · ${etgCount(R)} · ${np} ${plural(np, 'pièce', 'pièces')}</span></div>${nav(1, 'Rangée suivante')}</div>${planIsoSVG(R.salleId, R.key, 'pl-wide')}${etgStage(R, hits, rest)}</div>`;
 }
 /** Position en mots, pour la fiche pièce : « étagère 40 · étage 3 · caisse C ». */
 const etgWords = x =>
@@ -882,6 +882,7 @@ function etgPieceHTML(p) {
       : '';
   return `<section class="pv-etg"><div class="pv-etg-t"><div><span class="pv-kl">${R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span><b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span></div>${tabs}</div>
     <ul class="pv-etg-w">${here.map(x => `<li>${icon('box')}<span>${esc(etgWords(x))}</span></li>`).join('')}</ul>
+    ${planIsoSVG(R.salleId, R.key, 'pl-pv')}
     ${etgStage(
       R,
       here.map(x => x.l.id),
@@ -895,7 +896,7 @@ function etgLieuHTML(l) {
   if (!R) return '';
   const x = R.units.flatMap(u => Object.values(u.lvs).flat()).find(x => x.l.id === l.id);
   return `<section class="block pv-etg lieu-etg"><div class="pv-etg-t"><div><span class="pv-kl">${R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span><b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span></div></div>
-    <ul class="pv-etg-w"><li>${icon('box')}<span>${esc(etgWords(x))}</span></li></ul>${etgStage(R, [l.id], `${etgName(R)} · ${etgCode(x)}`, 'small')}</section>`;
+    <ul class="pv-etg-w"><li>${icon('box')}<span>${esc(etgWords(x))}</span></li></ul>${planIsoSVG(R.salleId, R.key, 'pl-pv')}${etgStage(R, [l.id], `${etgName(R)} · ${etgCode(x)}`, 'small')}</section>`;
 }
 /** Liste de gauche, en texte : une ligne par rangée (cliquer = l'ouvrir et la voir dessinée à droite) ;
  *  ouverte, une ligne par étagère et par étage (du haut vers le bas), avec ses emplacements en pastilles. Rend {html, rest}. */
@@ -991,6 +992,7 @@ function hlMount() {
     HL_ON.set(stage, m);
     hlUpdate(stage, m);
   }
+  if (typeof planAnim === 'function') planAnim();
 }
 /** Au doigt : un appui court montre la caisse (comme le survol de la souris) sans changer de page.
     Appui long : une bulle au-dessus du doigt dit le code et les pièces ; on promène le doigt (la page ne défile plus),
