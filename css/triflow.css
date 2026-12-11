@@ -3004,3 +3004,8 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 @keyframes pl-zoom{from{transform:none}}
 @media (prefers-reduced-motion:reduce){.plan-iso.pl-zm.go .pl-cam{animation:none}}
 @media (max-width:760px){.etg-mob .plan-iso svg{max-height:210px}.plan-iso.pl-wide svg{max-height:210px}.plan-iso.pl-zm svg{height:230px}}
+/* Plan au doigt : appui long = le rayon sous le doigt s'allume (bulle .hl-tip) */
+.plan-iso{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.pl-row.pl-hov .pl-top{fill:#ffd24a}
+.pl-row.pl-hov .pl-side{fill:color-mix(in srgb,#ffd24a 45%,var(--pl-side))}
+.pl-row.pl-hov .pl-t{fill:var(--pl-t);font-weight:600}

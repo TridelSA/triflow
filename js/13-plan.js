@@ -17,7 +17,17 @@ function planLayout(salleId) {
   const size = R => {
     const L = Math.max(1, R.units.length) * PL_U,
       D = R.arm ? PL_DA : PL_D,
-      n = Math.max(R.arm ? 5 : 3, ...R.units.flatMap(u => Object.keys(u.lvs).map(Number)));
+      n =
+        Math.max(
+          R.arm ? 5 : 1,
+          ...R.units.flatMap(u =>
+            Object.keys(u.lvs)
+              .filter(k => u.lvs[k].length)
+              .map(Number)
+          )
+        ) -
+        (R.b ?? 1) +
+        1;
     return {L, D, H: n * PL_LV + 0.15};
   };
   // places automatiques : rangées parallèles, une allée de 1,4 m entre elles, nouvelle colonne si le local est plein
@@ -289,3 +299,90 @@ document.addEventListener('change', e => {
   });
   render();
 });
+
+/* Au doigt sur le plan : appui long = le rayon sous le doigt s'allume, avec son nom dans une bulle ; on promène le doigt
+   (la page ne défile plus) ; lâcher sur un rayon l'ouvre, ailleurs rien. Appui court = ouvrir (clic habituel). */
+(() => {
+  let tm = 0,
+    long = false,
+    cur = null,
+    tip = null,
+    plan = null;
+  const rowAt = t => {
+    const el = document.elementFromPoint(t.clientX, t.clientY)?.closest?.('.pl-row');
+    return el && plan && plan.contains(el) ? el : null;
+  };
+  const show = t => {
+    const g = rowAt(t);
+    if (g !== cur) {
+      cur?.classList.remove('pl-hov');
+      cur = g;
+      g?.classList.add('pl-hov');
+      if (g) navigator.vibrate?.(6);
+    }
+    if (!g) return tip && (tip.style.display = 'none');
+    const R = etgAllRows().find(R => R.key === g.dataset.k),
+      n = R ? etgPieces(R) : 0;
+    if (!tip) tip = document.body.appendChild(Object.assign(document.createElement('div'), {className: 'hl-tip'}));
+    tip.style.display = '';
+    tip.textContent = R ? `${etgName(R)} · ${etgCount(R)} · ${n} ${plural(n, 'pièce', 'pièces')}` : '';
+    tip.style.left = Math.min(Math.max(t.clientX, 90), innerWidth - 90) + 'px';
+    tip.style.top = Math.max(8, t.clientY - 84) + 'px';
+  };
+  const stop = () => {
+    clearTimeout(tm);
+    cur?.classList.remove('pl-hov');
+    plan?.classList.remove('pl-holding');
+    tip?.remove();
+    tip = cur = plan = null;
+    long = false;
+  };
+  document.addEventListener(
+    'touchstart',
+    e => {
+      const p = e.target.closest?.('.plan-iso');
+      if (!p || e.touches.length !== 1) return stop();
+      stop();
+      plan = p;
+      const t0 = e.touches[0];
+      let last = t0;
+      p._last = () => last;
+      tm = setTimeout(() => {
+        long = true;
+        p.classList.add('pl-holding');
+        show(p._last());
+      }, 300);
+      p._move = t => (last = t);
+    },
+    {passive: true}
+  );
+  document.addEventListener(
+    'touchmove',
+    e => {
+      if (!plan) return;
+      const t = e.touches[0];
+      plan._move(t);
+      if (long) {
+        e.preventDefault();
+        show(t);
+      } else if (Math.hypot(t.clientX - plan._last().clientX, t.clientY - plan._last().clientY) > 8) clearTimeout(tm);
+    },
+    {passive: false}
+  );
+  document.addEventListener(
+    'touchend',
+    e => {
+      if (!plan) return;
+      if (long) {
+        e.preventDefault(); // pas de clic après un appui long
+        const k = cur?.dataset.k;
+        stop();
+        if (k) ACT['plan-row']({k});
+        return;
+      }
+      stop();
+    },
+    {passive: false}
+  );
+  document.addEventListener('touchcancel', stop);
+})();

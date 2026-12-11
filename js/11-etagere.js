@@ -252,7 +252,10 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
 
     const items = [];
     for (let u = 0; u < UNITS; u++) {
-      const X = u * (W1 + SG);
+      const X = u * (W1 + SG),
+        // rayonnage : chaque étagère s'arrête à son dernier étage occupé (pas d'étage vide ni de toit au-dessus)
+        tu = ARM ? ROWS - 1 : Math.max(0, ...list.filter(q => q[0] === u).map(q => q[1])),
+        Hu = ARM ? H : zl(tu + 1);
       if (ARM) {
         // armoire : fond, côté gauche et socle pleins (le côté droit est dessiné après le contenu)
         block(g, X, -D, X + W1, -D + 1.2, 0, H, 0.6, 0.4);
@@ -260,11 +263,11 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
         block(g, X, -D, X + W1, 0, 0, FOOT, 1, 0.8);
       } else {
         // the back posts and the front left one stand behind everything that can slide out
-        block(g, X, -D, X + POST, -D + POST, 0, H, 0.8, 0.5);
-        block(g, X + W1 - POST, -D, X + W1, -D + POST, 0, H, 0.8, 0.5);
-        block(g, X, -POST, X + POST, 0, 0, H, 0.8, 0.5);
+        block(g, X, -D, X + POST, -D + POST, 0, Hu, 0.8, 0.5);
+        block(g, X + W1 - POST, -D, X + W1, -D + POST, 0, Hu, 0.8, 0.5);
+        block(g, X, -POST, X + POST, 0, 0, Hu, 0.8, 0.5);
       }
-      for (let r = 0; r < ROWS; r++) {
+      for (let r = 0; r <= tu; r++) {
         const here = list
           .map((q, i) => ({i, k: q[2], x: q[3], st: q[4], up: q[5] || 0, o: OBJ[q[6]] ? q[6] : ''}))
           .filter((q, i) => list[i][0] === u && list[i][1] === r);
@@ -343,11 +346,10 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
           items[q.i] = it;
         }
       }
-      // le toit : seulement si le dernier étage porte des caisses (palettes et vrac du haut : pas de toit)
-      const top = list.filter(q => q[0] === u && q[1] === ROWS - 1);
-      if (ARM || !top.length || top.some(q => q[2] === 'c')) block(g, X, -D, X + W1, 0, H - PT, H, 1, 0.8);
+      // pas de toit sur un rayonnage (le dernier étage occupé est le haut) ; l'armoire garde son dessus
+      if (ARM) block(g, X, -D, X + W1, 0, H - PT, H, 1, 0.8);
       if (ARM) block(g, X + W1 - POST, -D, X + W1, 0, 0, H, 0.6, 0.4);
-      else block(g, X + W1 - POST, -POST, X + W1, 0, 0, H, 0.8, 0.5);
+      else block(g, X + W1 - POST, -POST, X + W1, 0, 0, Hu, 0.8, 0.5);
     }
     const all = items.filter(Boolean);
     for (const it of all)
@@ -491,6 +493,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
         lead = a >= 0 ? a : poke ? poke.i : act >= 0 ? act : focus && focus.size ? [...focus][0] : MARK;
       const from = items[lead] || all[0];
       act = a;
+      stage._hlAct = a; // la caisse vraiment sous le doigt ou la souris (-1 = aucune), pour ouvrir la bonne
       const out = it => (a >= 0 ? it.i === a : poke ? it.i === poke.i : focus ? focus.has(it.i) : false);
       for (const it of all) {
         const far = Math.max(Math.abs(it.u * 2 + it.x - from.u * 2 - from.x), Math.abs(it.r - from.r));
@@ -865,7 +868,17 @@ const etgQty = id => contentsOf(id).reduce((a, x) => a + (+x.qte || 0), 0);
 /** Le dessin d'une rangée. focus = emplacements à sortir (recherche, pièce), rest = texte sous le dessin. */
 function etgStage(R, focus, rest, cls = '', delay = 0) {
   const b = R.b ?? 1,
-    rows = Math.max(R.arm ? 5 : 3, ...R.units.flatMap(u => Object.keys(u.lvs).map(Number))) - b + 1;
+    rows =
+      Math.max(
+        R.arm ? 5 : b,
+        ...R.units.flatMap(u =>
+          Object.keys(u.lvs)
+            .filter(k => u.lvs[k].length)
+            .map(Number)
+        )
+      ) -
+      b +
+      1;
   const items = [],
     labels = [],
     ids = [];
@@ -1057,7 +1070,9 @@ function hlMount() {
     };
     if (!was) {
       const open = () => {
-        const id = JSON.parse(stage.dataset.ids || '[]')[stage._hlIdx];
+        // la caisse sous la souris ; sinon (accueil) celle qui est sortie, mais jamais la caisse « de base » d'une fiche pièce
+        const i = (stage._hlAct ?? -1) >= 0 ? stage._hlAct : (stage.dataset.focus || '[]') === '[]' ? stage._hlIdx : -1,
+          id = JSON.parse(stage.dataset.ids || '[]')[i];
         if (id) ACT.goto({view: 'lieux', id});
       };
       stage.addEventListener('click', () => {
@@ -1105,7 +1120,7 @@ function hlTouch(stage, open) {
     return t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom;
   };
   const tipShow = t => {
-    const lab = JSON.parse(stage.dataset.labels || '[]')[stage._hlIdx];
+    const lab = JSON.parse(stage.dataset.labels || '[]')[stage._hlAct ?? -1];
     if (!lab || !inside(t)) return tipHide();
     if (!tip) tip = document.body.appendChild(Object.assign(document.createElement('div'), {className: 'hl-tip'}));
     tip.textContent = lab;
@@ -1204,7 +1219,7 @@ function hlTouch(stage, open) {
     if (!long) return;
     long = false;
     if (e.cancelable) e.preventDefault();
-    if (e.type === 'touchend' && last && inside(last) && stage._hlIdx >= 0) open();
+    if (e.type === 'touchend' && last && inside(last) && (stage._hlAct ?? -1) >= 0) open();
   };
   stage.addEventListener('touchend', end);
   stage.addEventListener('touchcancel', end);
