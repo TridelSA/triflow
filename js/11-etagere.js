@@ -716,7 +716,7 @@ function etgRows0(ls) {
     rest = [];
   for (const l of ls) {
     const c = etgParse(l);
-    if (!c || c.lv < 1 || c.lv > 7) {
+    if (!c || c.lv < 1 || c.lv > 9) {
       rest.push(l);
       continue;
     }
