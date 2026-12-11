@@ -640,7 +640,8 @@ function armParse0(parts) {
   return {...r, code: [parts[i + 1], ...parts.slice(i + 2)].join(' / ')};
 }
 /** Réglage d'une rangée (Options › Dessin des rayons), clé « local|lettre » :
- *  ord 'etage' = le premier chiffre est l'étage, le second l'étagère (B21 = étage 2, étagère 1) ;
+ *  ord 'etage' (par défaut, règle Tridel) = le premier chiffre est l'étage, le second l'étagère, comptée depuis 0 à gauche
+ *  (C31A = étage 3, étagère 1, caisse A) ; ord 'etagere' = l'inverse (ancienne lecture, gardée pour le local E1.21) ;
  *  sens 'd' = la rangée commence à droite. */
 const rayOpt = (salleId, row) => db.reglages.rayons?.[salleId + '|' + row] || {};
 /* Lecture d'un emplacement gardée en mémoire jusqu'à la prochaine modification (copie rendue : on peut la compléter) */
@@ -656,7 +657,7 @@ function etgParse(l) {
 function etgParse1(l) {
   const parts = pathOf(l).map(x => String(x).trim());
   let r = (lieuKind(l).meuble === 'armoire' ? armParse0(parts) : null) || etgParse0(parts) || armParse0(parts);
-  if (r && !r.arm && rayOpt(l.salleId, r.row).ord === 'etage') r = {...r, sh: r.lv * 10, lv: r.sh / 10, sw: 1};
+  if (r && !r.arm && (rayOpt(l.salleId, r.row).ord || 'etage') === 'etage') r = {...r, sh: r.lv * 10, lv: r.sh / 10, sw: 1};
   return r ? {...r, rang: lieuKind(l).rang, o: lieuObj(l)} : null;
 }
 /** « 4 étagères » pour une rangée, « 5 étages » pour une armoire. */

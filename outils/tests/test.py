@@ -366,17 +366,18 @@ async def main():
           return [Math.round(ms), n]; })()""")
         print('     recherche 6000 pièces :', t[0], 'ms pour 6 frappes,', t[1], 'résultats')
         ok(t[0] < 1500 and t[1] > 0, 'recherche de pièces rapide (6000 pièces, plusieurs mots)')
-        # Étagère (figure Hairline) : page Emplacements sans choix ; « C45A » = rangée C, étagère 40, étage 5, caisse A
+        # Étagère (figure Hairline) : page Emplacements sans choix ; « C54A » = rangée C, étage 5, étagère 4, caisse A (règle Tridel : étage d'abord)
         await pg.set_viewport_size({'width': 1300, 'height': 820})
         await pg.evaluate("""(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close());
           const s = db.salles[0].id;
-          tx(() => { for (const [id, ch] of [['et1', ['C41', 'A']], ['et2', ['C41', 'B']], ['et3', ['C43', 'C']], ['et4', ['C45', 'A']], ['et6', ['C41', 'C']], ['et5', ['A11', 'B']], ['et7', ['A', '12', 'Palette 1']], ['et8', ['A', '12', 'Palette 2']], ['et9', ['Armoire F (informatique)', 'F1']], ['et10', ['Armoire F (informatique)', 'F5']]]) db.lieux.push({id, salleId: s, chemin: ch});
+          tx(() => { for (const [id, ch] of [['et1', ['C14', 'A']], ['et2', ['C14', 'B']], ['et3', ['C34', 'C']], ['et4', ['C54', 'A']], ['et6', ['C14', 'C']], ['et5', ['A11', 'B']], ['et7', ['A', '21', 'Palette 1']], ['et8', ['A', '21', 'Palette 2']], ['et9', ['Armoire F (informatique)', 'F1']], ['et10', ['Armoire F (informatique)', 'F5']]]) db.lieux.push({id, salleId: s, chemin: ch});
             db.pieces[0].stock.push({lieuId: 'et3', qte: 2}); });
           S.view = 'lieux'; S.sel.lieux = null; S.etg = null; render(); })()"""); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("document.querySelectorAll('[data-hairline=etagere] svg path.caisse').length === 5 && document.querySelector('[data-hairline=etagere]').dataset.rows === '5' && JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).map(c => c.slice(0, 6).join()).join(' ') === '0,0,c,0,0,0 0,0,c,0,1,0 0,0,c,1,0,0.5 0,2,c,0,0,0 0,4,c,0,0,0'"), 'rangée C dessinée : 3 emplacements = 2 caisses empilées + 1 plus haut, 1 seul avec une lettre = une caisse')
         ok(await pg.evaluate("etgLayout([{cr: 0}], 1)[0].k === 'p' && etgLayout([{cr: 0}, {cr: 1}], 2).every(x => x.k === 'c' && !x.st) && etgLayout([0, 1, 2, 3].map(cr => ({cr})), 2).filter(x => x.st).length === 2"), 'étage : 1 en bas = palette, 2 côte à côte, 4 = 2 × 2')
         ok(await pg.evaluate("document.querySelectorAll('#list .eg-row').length >= 3 && document.querySelectorAll('#list .eg-row.open').length === 1 && document.querySelectorAll('#list .eg-row.open .eg-sh').length === 1 && document.querySelectorAll('#list .eg-row.open .eg-c').length === 5 && document.querySelector('#list .eg-c.full').textContent.startsWith('Caisse') && document.querySelector('#list').scrollWidth <= document.querySelector('#list').clientWidth + 1"), 'liste en texte : rangées, la rangée dessinée ouverte, ses étages en pastilles, sans défilement de côté')
-        ok(await pg.evaluate("etgParse({chemin: ['C45', 'A']}).lv === 5 && etgParse({chemin: ['C45', 'A']}).row === 'C' && etgParse({chemin: ['A', '11', '1']}).sh === 10 && (p => p.row === 'A' && p.sh === 20 && p.lv === 2 && p.pal === 2 && p.cr === null)(etgParse({chemin: ['A', '22', 'Palette 2']})) && etgCode(etgParse({chemin: ['A', '22', 'Palette 2']})) === 'A22 · Palette 2'"), 'codes d’emplacement compris (C45A, A / 11 / 1, A / 22 / Palette 2)')
+        ok(await pg.evaluate("etgParse({chemin: ['C54', 'A']}).lv === 5 && etgParse({chemin: ['C54', 'A']}).row === 'C' && etgParse({chemin: ['C31', 'A']}).lv === 3 && etgParse({chemin: ['C31', 'A']}).sh === 10 && etgParse({chemin: ['C31', 'A']}).cr === 0 && /étagère 1 · étage 3 · caisse A/.test(etgWords(etgParse({chemin: ['C31', 'A']}))) && etgParse({chemin: ['A', '11', '1']}).sh === 10 && (p => p.row === 'A' && p.sh === 20 && p.lv === 2 && p.pal === 2 && p.cr === null)(etgParse({chemin: ['A', '22', 'Palette 2']})) && etgCode(etgParse({chemin: ['A', '22', 'Palette 2']})) === 'A22 · Palette 2'"), 'codes d’emplacement compris (C45A, A / 11 / 1, A / 22 / Palette 2)')
+        ok(await pg.evaluate("(() => { const d = structuredClone(db); delete d.meta.ordEtageV; d.salles.push({id: 'sx21', code: 'E1.21'}, {id: 'sx22', code: 'E1.22'}); d.lieux.push({id: 'lx1', salleId: 'sx21', chemin: ['B10', 'A']}, {id: 'lx2', salleId: 'sx21', chemin: ['A10', 'A']}, {id: 'lx3', salleId: 'sx22', chemin: ['C31', 'A']}); d.reglages.rayons = {...(d.reglages.rayons || {}), 'sx21|A': {ord: 'etage', sens: 'd'}}; const r = migrate(d).reglages.rayons; return r['sx21|B'].ord === 'etagere' && r['sx21|A'].ord === 'etage' && r['sx21|A'].sens === 'd' && !r['sx22|C']; })()"), 'E1.21 garde sa lecture actuelle, les autres locaux suivent la règle étage d’abord')
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere.png'))
         # Dessin des rayons (Options) : rangée B lue « étage puis étagère », qui commence à droite (comme le local E1.21)
         await pg.evaluate("""(() => { const s = db.salles[0].id; tx(() => { for (let e = 0; e < 4; e++) for (let g = 1; g <= 3; g++) db.lieux.push({id: 'rb' + g + e, salleId: s, chemin: ['B' + g + e]}); }); S.rayK = s + '|B'; S.opt = 'rayons'; go('options'); })()"""); await pg.wait_for_timeout(400)
@@ -391,7 +392,7 @@ async def main():
         for gy in range(25, 85, 2):
             for gx in range(20, 80, 2):
                 await pg.mouse.move(box[0] + box[2] * gx / 100, box[1] + box[3] * gy / 100)
-                if 'C43C' in (await pg.inner_text('.hl-read')): found = True; break
+                if 'C34C' in (await pg.inner_text('.hl-read')): found = True; break
             if found: break
         await pg.wait_for_timeout(900)
         ok(found and '1 pièce' in await pg.inner_text('.hl-read'), 'étagère : la caisse survolée dit son code et ses pièces')
@@ -414,7 +415,7 @@ async def main():
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-accueil-magasin.png'))
         await pg.evaluate("go('lieux')"); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("(() => { tx(() => { db.pieces.push({...structuredClone(getPiece('p1')), id: 'p0zero', ref: '77777', designation: 'Pièce épuisée', stock: [], photos: [], kks: []}); db.mouvements.push({id: 'mz', date: '2026-10-01T08:00:00', pieceId: 'p0zero', lieuId: 'et3', qte: -2, motif: ''}); }); go('pieces', 'p0zero'); const t = document.querySelector('.pv-kw').textContent; const ok = /d’habitude/.test(t) && /E9\\.99/.test(t) && !!document.querySelector('.pv-etg'); tx(() => { db.pieces = db.pieces.filter(p => p.id !== 'p0zero'); db.mouvements = db.mouvements.filter(m => m.id !== 'mz'); }); go('lieux'); return ok; })()"), 'pièce à 0 : on voit quand même où elle se range')
-        ok(await pg.evaluate("(p => p && p.arm && p.lv === 5 && p.row === 'Armoire F (informatique)' && etgCode(p) === 'F5')(etgParse({chemin: ['Armoire F (informatique)', 'F5']})) && lieuAuto({chemin: ['Armoire F (informatique)', 'F5']}).meuble === 'armoire' && lieuAuto({chemin: ['A', '12', 'Palette 1']}).rang === 'palette' && lieuAuto({chemin: ['C45', 'A']}).rang === 'bac'"), 'emplacements : armoire (F5 = étage 5), palette et bac reconnus dans les codes')
+        ok(await pg.evaluate("(p => p && p.arm && p.lv === 5 && p.row === 'Armoire F (informatique)' && etgCode(p) === 'F5')(etgParse({chemin: ['Armoire F (informatique)', 'F5']})) && lieuAuto({chemin: ['Armoire F (informatique)', 'F5']}).meuble === 'armoire' && lieuAuto({chemin: ['A', '21', 'Palette 1']}).rang === 'palette' && lieuAuto({chemin: ['C54', 'A']}).rang === 'bac'"), 'emplacements : armoire (F5 = étage 5), palette et bac reconnus dans les codes')
         await pg.evaluate("S.etg = etgAllRows().find(R => R.arm).key; S.sel.lieux = null; render()"); await pg.wait_for_timeout(400)
         ok(await pg.evaluate("document.querySelector('[data-hairline=etagere]').dataset.kind === 'armoire' && document.querySelector('[data-hairline=etagere]').dataset.rows === '5' && document.querySelector('.etg-h b').textContent === 'Armoire F (informatique)'"), 'armoire dessinée à part, 5 étages (1 en bas)')
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-armoire.png'))
@@ -469,14 +470,14 @@ async def main():
         # Recherche dans Emplacements : la caisse trouvée sort, avec un repère jusqu'au sol
         await pg.evaluate("S.sel.lieux = null; S.etg = null; render()"); await pg.wait_for_timeout(200)
         await pg.fill('#q-lieux', 'contacteur'); await pg.wait_for_timeout(1000)
-        ok(await pg.evaluate("JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.focus).includes('et3') && document.querySelectorAll('[data-hairline=etagere] svg path.dash').length === 1 && /C43C/.test(document.querySelector('.hl-read').textContent)"), 'recherche : la caisse trouvée sort, avec un repère')
+        ok(await pg.evaluate("JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.focus).includes('et3') && document.querySelectorAll('[data-hairline=etagere] svg path.dash').length === 1 && /C34C/.test(document.querySelector('.hl-read').textContent)"), 'recherche : la caisse trouvée sort, avec un repère')
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere-recherche.png'))
         await pg.fill('#q-lieux', ''); await pg.wait_for_timeout(300)
         # Pièce ajoutée dans une caisse affichée : elle sort et dit « +3 rangés »
         await pg.evaluate("tx(() => { db.pieces[0].stock.find(x => x.lieuId === 'et3').qte += 3; }); render()"); await pg.wait_for_timeout(400)
-        ok(await pg.evaluate("/C43C · \\+3 rangés/.test(document.querySelector('.hl-read').textContent)"), 'stock changé : la caisse sort et dit +3 rangés')
+        ok(await pg.evaluate("/C34C · \\+3 rangés/.test(document.querySelector('.hl-read').textContent)"), 'stock changé : la caisse sort et dit +3 rangés')
         await pg.evaluate("go('pieces'); S.sel.pieces = db.pieces[0].id; render()"); await pg.wait_for_timeout(500)
-        ok(await pg.evaluate("!!document.querySelector('.pv-etg [data-hairline=etagere] svg') && JSON.parse(document.querySelector('.pv-etg [data-hairline]').dataset.focus).includes('et3') && /étagère 40 · étage 3 · caisse C/.test(document.querySelector('.pv-etg').textContent)"), 'fiche pièce : sur l’étagère, sa caisse sortie et sa position en mots')
+        ok(await pg.evaluate("!!document.querySelector('.pv-etg [data-hairline=etagere] svg') && JSON.parse(document.querySelector('.pv-etg [data-hairline]').dataset.focus).includes('et3') && /étagère 4 · étage 3 · caisse C/.test(document.querySelector('.pv-etg').textContent)"), 'fiche pièce : sur l’étagère, sa caisse sortie et sa position en mots')
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-piece-etagere.png'))
         await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(300)
         await pg.evaluate("document.querySelector('.pv-etg').scrollIntoView()"); await pg.wait_for_timeout(300)
@@ -489,7 +490,7 @@ async def main():
         await pg.wait_for_timeout(500)
         ok(await pg.evaluate("_st.classList.contains('hl-hold') && (_tt('touchmove', 5, 5), _tt('touchend', 5, 5), S.view === 'pieces')"), 'appui long puis doigt lâché hors de l’étagère : rien ne se passe')
         await pg.evaluate("_tt('touchstart', ..._c)"); await pg.wait_for_timeout(500)
-        ok(await pg.evaluate("(_st._hlIdx = JSON.parse(_st.dataset.ids).indexOf('et3'), _tt('touchmove', _c[0] + 2, _c[1]), /C43C/.test(document.querySelector('.hl-tip')?.textContent || ''))"), 'appui long : une bulle au-dessus du doigt dit le code de la caisse')
+        ok(await pg.evaluate("(_st._hlIdx = JSON.parse(_st.dataset.ids).indexOf('et3'), _tt('touchmove', _c[0] + 2, _c[1]), /C34C/.test(document.querySelector('.hl-tip')?.textContent || ''))"), 'appui long : une bulle au-dessus du doigt dit le code de la caisse')
         ok(await pg.evaluate("(_st._hlIdx = JSON.parse(_st.dataset.ids).indexOf('et3'), _tt('touchend', ..._c), S.view === 'lieux' && !document.querySelector('.hl-tip'))"), 'appui long puis doigt lâché sur la caisse : elle s’ouvre')
         await pg.evaluate("go('pieces'); S.sel.pieces = db.pieces[0].id; render()"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("""(() => { const st = document.querySelector('.pv-etg [data-hairline]'), r = st.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;

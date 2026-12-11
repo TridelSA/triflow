@@ -1779,10 +1779,10 @@ OPT.rayons = () => {
         R,
         'ord',
         [
-          ['', `${r}41 : étagère 4, étage 1`],
-          ['etage', `${r}41 : étage 4, étagère 1`]
+          ['etage', `${r}31 : étage 3, étagère 1`],
+          ['etagere', `${r}31 : étagère 3, étage 1`]
         ],
-        o.ord || ''
+        o.ord || 'etage'
       )}</label>
       <label><span>Commence</span>${sel(
         R,

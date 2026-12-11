@@ -1431,6 +1431,23 @@ function migrate(d) {
     seedTaches(d);
   }
   d.meta.tachesV = 1;
+  /* Décembre 2026 : partout, « C31A » = rangée C, étage 3, étagère 1, caisse A (étage d'abord).
+     Le local E1.21 garde l'affichage qu'il avait : ses rangées sans réglage reçoivent l'ancienne lecture (étagère d'abord). */
+  if (!d.meta.ordEtageV) {
+    const ray = {...(d.reglages.rayons || {})};
+    for (const s of d.salles || []) {
+      const code = s.code || `${s.batiment || 'E'}${s.etage}.${s.numero}`;
+      if (String(code).replace(/\s/g, '').toUpperCase() !== 'E1.21') continue;
+      for (const l of d.lieux || []) {
+        if (l.salleId !== s.id) continue;
+        const m = (Array.isArray(l.chemin) ? l.chemin.join('') : String(l.code || '')).replace(/[\s./-]/g, '').match(/^([A-Za-z])\d\d/);
+        const k = s.id + '|' + (m ? m[1].toUpperCase() : '');
+        if (m && !ray[k]?.ord) ray[k] = {...(ray[k] || {}), ord: 'etagere'};
+      }
+    }
+    d.reglages.rayons = ray;
+    d.meta.ordEtageV = 1;
+  }
   /* Codes de panne (liste modifiable dans Options › Listes) */
   if (!Array.isArray(d.listes.pannes)) d.listes.pannes = PANNES_DEF.slice();
   d.version = 2;
