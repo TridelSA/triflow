@@ -428,6 +428,11 @@ async def main():
         await pg.evaluate("go('pieces'); S.sel.pieces = db.pieces[0].id; render()"); await pg.wait_for_timeout(500)
         ok(await pg.evaluate("!!document.querySelector('.pv-etg [data-hairline=etagere] svg') && JSON.parse(document.querySelector('.pv-etg [data-hairline]').dataset.focus).includes('et3') && /étagère 40 · étage 3 · caisse C/.test(document.querySelector('.pv-etg').textContent)"), 'fiche pièce : sur l’étagère, sa caisse sortie et sa position en mots')
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-piece-etagere.png'))
+        await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(300)
+        await pg.evaluate("document.querySelector('.pv-etg').scrollIntoView()"); await pg.wait_for_timeout(300)
+        await capture('tel-piece-etagere')
+        ok(await pg.evaluate("(r => r.width >= 330)(document.querySelector('.pv-etg .hl-etagere').getBoundingClientRect())"), 'téléphone : l’étagère de la fiche pièce est dessinée en grand')
+        await pg.set_viewport_size({'width': 1300, 'height': 820}); await pg.wait_for_timeout(300)
         # Au doigt : appui court = infos sans changer de page ; appui long puis lâcher hors du dessin = rien ; lâcher sur la caisse = l'ouvre
         ok(await pg.evaluate("!document.querySelector('.pd-mbar') && (() => { const st = document.querySelector('.pv-etg [data-hairline]'); st.releasePointerCapture = () => {}; st.dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'touch', bubbles: true})); st.click(); return S.view === 'pieces'; })()"), 'fiche pièce au doigt : un appui sur l’étagère ne change pas de page (plus de boutons vides)')
         await pg.evaluate("window._st = document.querySelector('.pv-etg [data-hairline]'); window._tt = (type, x, y) => { const t = new Touch({identifier: 1, target: _st, clientX: x, clientY: y}); _st.dispatchEvent(new TouchEvent(type, {touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true})); }; const r = _st.getBoundingClientRect(); window._c = [r.left + r.width / 2, r.top + r.height / 2]; _tt('touchstart', ..._c)")
