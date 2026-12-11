@@ -704,15 +704,78 @@ function hlMount() {
         return out ? out.textContent : '';
       }
     };
-    if (!was)
-      stage.addEventListener('click', () => {
+    if (!was) {
+      const open = () => {
         const id = JSON.parse(stage.dataset.ids || '[]')[stage._hlIdx];
         if (id) ACT.goto({view: 'lieux', id});
+      };
+      stage.addEventListener('click', () => {
+        if (!stage._hlTouch) open();
       });
+      hlTouch(stage, open);
+    }
     const m = {h: fig.mount({stage, svg, read}, fig.range[1]), sig, focus: '', q: null};
     HL_ON.set(stage, m);
     hlUpdate(stage, m);
   }
+}
+/** Au doigt : un appui court montre la caisse (comme le survol de la souris) sans changer de page.
+    Appui long : on promène le doigt sur l'étagère (la page ne défile plus), les infos suivent ;
+    lâcher sur une caisse l'ouvre, lâcher hors du dessin ne fait rien. */
+function hlTouch(stage, open) {
+  let tm = 0,
+    x0 = 0,
+    y0 = 0,
+    long = false,
+    last = null;
+  const feel = (t, type) =>
+    stage.dispatchEvent(new PointerEvent(type, {clientX: t.clientX, clientY: t.clientY, pointerType: 'touch', bubbles: true}));
+  const inside = t => {
+    const r = stage.getBoundingClientRect();
+    return t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom;
+  };
+  stage.addEventListener('pointerdown', e => (stage._hlTouch = e.pointerType !== 'mouse'));
+  stage.addEventListener(
+    'touchstart',
+    e => {
+      const t = e.touches[0];
+      x0 = t.clientX;
+      y0 = t.clientY;
+      long = false;
+      last = t;
+      clearTimeout(tm);
+      tm = setTimeout(() => {
+        long = true;
+        stage.classList.add('hl-hold');
+        navigator.vibrate?.(8);
+        feel(last, 'pointermove');
+      }, 380);
+    },
+    {passive: true}
+  );
+  stage.addEventListener(
+    'touchmove',
+    e => {
+      const t = e.touches[0];
+      last = t;
+      if (long) {
+        e.preventDefault();
+        feel(t, inside(t) ? 'pointermove' : 'pointerleave');
+      } else if (Math.hypot(t.clientX - x0, t.clientY - y0) > 10) clearTimeout(tm);
+    },
+    {passive: false}
+  );
+  const end = e => {
+    clearTimeout(tm);
+    stage.classList.remove('hl-hold');
+    if (!long) return;
+    long = false;
+    if (e.cancelable) e.preventDefault();
+    if (e.type === 'touchend' && last && inside(last)) open();
+  };
+  stage.addEventListener('touchend', end);
+  stage.addEventListener('touchcancel', end);
+  stage.addEventListener('contextmenu', e => e.preventDefault());
 }
 /** Après un nouvel affichage : caisses à sortir (recherche), et caisse qui bouge si son contenu a changé. */
 function hlUpdate(stage, m) {
