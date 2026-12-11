@@ -62,7 +62,7 @@ const ptsS = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
 const planLbl = R => (R.arm ? R.row.replace(/^armoire\s*/i, 'Arm. ') : R.gen ? R.row : R.row).slice(0, 16);
 
 /** Le local en 3D. hi = clé de la rangée à montrer (en vert, avec une épingle qui tombe). */
-function planIsoSVG(salleId, hi, cls = '') {
+function planIsoSVG(salleId, hi, cls = '', zoom = false) {
   const {rows, w, h} = planLayout(salleId);
   if (!rows.length) return '';
   const pts = [];
@@ -78,7 +78,8 @@ function planIsoSVG(salleId, hi, cls = '') {
   g += `<polygon class="pl-wall l" points="${ptsS([planIso(0, 0, 0), planIso(0, h, 0), planIso(0, h, 1.3), planIso(0, 0, 1.3)])}"/>`;
   // rangées, de la plus éloignée à la plus proche
   const sorted = [...rows].sort((a, b) => a.x + a.y - (b.x + b.y));
-  let pin = '';
+  let pin = '',
+    hp = null;
   for (const o of sorted) {
     const c = planCorners(o),
       on = o.R.key === hi;
@@ -111,6 +112,7 @@ function planIsoSVG(salleId, hi, cls = '') {
       f += `<line class="pl-div" x1="${a1[0].toFixed(1)}" y1="${a1[1].toFixed(1)}" x2="${a2[0].toFixed(1)}" y2="${a2[1].toFixed(1)}"/>`;
     }
     const top = planIso(o.x, o.y, o.H);
+    if (on) hp = planIso(o.x, o.y, o.H * 0.6);
     pts.push(...c.map(([x, y]) => planIso(x, y, o.H)), [top[0], top[1] - (on ? 56 : 18)]);
     g += `<g class="pl-row${on ? ' pl-hi' : ''}" data-act="plan-row" data-k="${esc(o.R.key)}" tabindex="0" role="button" aria-label="${esc(etgName(o.R))}"><title>${esc(etgName(o.R))}</title>${f}<text class="pl-t" x="${top[0].toFixed(1)}" y="${(top[1] - (on ? 48 : 5)).toFixed(1)}">${esc(planLbl(o.R))}</text></g>`;
     if (on)
@@ -122,7 +124,16 @@ function planIsoSVG(salleId, hi, cls = '') {
     y0 = Math.min(...ys) - 8,
     vw = Math.max(...xs) + 8 - x0,
     vh = Math.max(...ys) + 8 - y0;
-  return `<div class="plan-iso ${cls}" data-anim="${esc(hi || '')}"><svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${vw.toFixed(0)} ${vh.toFixed(0)}" role="img" aria-label="Plan du local ${esc(salleCode(getSalle(salleId)))}">${g}${pin}</svg></div>`;
+  // zoom (fiche pièce) : la caméra s'approche de la rangée, sans sortir du local ; dessin rogné au cadre (pas de bord vide)
+  let cam = '';
+  if (zoom && hp) {
+    // origine du repère (0, 0) : la rangée vient au centre du cadre, agrandie z fois
+    const z = Math.min(2.2, Math.max(1.1, vw / 300)),
+      tx = x0 + vw / 2 - z * hp[0],
+      ty = y0 + vh * 0.6 - z * hp[1]; // un peu sous le milieu : l'épingle a la place au-dessus
+    cam = `transform-origin:0 0;transform:translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${z.toFixed(2)})`;
+  }
+  return `<div class="plan-iso ${cls}${cam ? ' pl-zm' : ''}" data-anim="${esc(hi || '')}"><svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${vw.toFixed(0)} ${vh.toFixed(0)}" ${cam ? 'preserveAspectRatio="xMidYMid slice" ' : ''}role="img" aria-label="Plan du local ${esc(salleCode(getSalle(salleId)))}">${cam ? `<g class="pl-cam" style="${cam}">${g}${pin}</g>` : g + pin}</svg></div>`;
 }
 /** Rejoue l'animation (épingle qui tombe, rangée qui s'allume) quand le plan montre une autre rangée. */
 function planAnim() {

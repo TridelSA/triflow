@@ -840,7 +840,7 @@ const etgPieces = R =>
 /** Quantité totale rangée dans un emplacement (pour voir ce qui change). */
 const etgQty = id => contentsOf(id).reduce((a, x) => a + (+x.qte || 0), 0);
 /** Le dessin d'une rangée. focus = emplacements à sortir (recherche, pièce), rest = texte sous le dessin. */
-function etgStage(R, focus, rest, cls = '') {
+function etgStage(R, focus, rest, cls = '', delay = 0) {
   const rows = Math.max(R.arm ? 5 : 3, ...R.units.flatMap(u => Object.keys(u.lvs).map(Number)));
   const items = [],
     labels = [],
@@ -864,7 +864,7 @@ function etgStage(R, focus, rest, cls = '') {
         ids.push(x.l.id);
       }
   });
-  return `<div class="hl-etagere ${cls}" data-hairline="etagere" role="img" aria-label="${esc(etgName(R))} : chaque caisse est un emplacement" data-kind="${R.arm ? 'armoire' : 'rayon'}" data-units="${R.units.length}" data-rows="${rows}" data-items="${esc(JSON.stringify(items))}" data-labels="${esc(JSON.stringify(labels))}" data-ids="${esc(JSON.stringify(ids))}" data-focus="${esc(JSON.stringify((focus || []).filter(id => ids.includes(id))))}" data-rest="${esc(rest)}"></div><p class="hl-read" aria-live="polite">${esc(rest)}</p>`;
+  return `<div class="hl-etagere ${cls}" data-hairline="etagere" role="img" aria-label="${esc(etgName(R))} : chaque caisse est un emplacement" data-kind="${R.arm ? 'armoire' : 'rayon'}" data-units="${R.units.length}" data-rows="${rows}" data-items="${esc(JSON.stringify(items))}" data-labels="${esc(JSON.stringify(labels))}" data-ids="${esc(JSON.stringify(ids))}" data-focus="${esc(JSON.stringify((focus || []).filter(id => ids.includes(id))))}" data-rest="${esc(rest)}"${delay ? ` data-fdelay="${delay}"` : ''}></div><p class="hl-read" aria-live="polite">${esc(rest)}</p>`;
 }
 /** Emplacements d'une rangée qui répondent à la recherche (code, note, pièce rangée). */
 function etgMatch(R, q) {
@@ -933,12 +933,13 @@ function etgPieceHTML(p) {
       : '';
   return `<section class="pv-etg"><div class="pv-etg-t"><div><span class="pv-kl">${R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span><b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span></div>${tabs}</div>
     <ul class="pv-etg-w">${here.map(x => `<li>${icon('box')}<span>${esc(etgWords(x))}</span></li>`).join('')}</ul>
-    ${planIsoSVG(R.salleId, R.key, 'pl-pv')}
+    ${planIsoSVG(R.salleId, R.key, 'pl-pv', true)}
     ${etgStage(
       R,
       here.map(x => x.l.id),
       `${etgName(R)} · ${here.map(etgCode).join(', ')}`,
-      'small'
+      'small',
+      1300
     )}</section>`;
 }
 /** Fiche d'un emplacement : le dessin de sa rangée, lui sorti. */
@@ -947,7 +948,7 @@ function etgLieuHTML(l) {
   if (!R) return '';
   const x = R.units.flatMap(u => Object.values(u.lvs).flat()).find(x => x.l.id === l.id);
   return `<section class="block pv-etg lieu-etg"><div class="pv-etg-t"><div><span class="pv-kl">${R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span><b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span></div></div>
-    <ul class="pv-etg-w"><li>${icon('box')}<span>${esc(etgWords(x))}</span></li></ul>${planIsoSVG(R.salleId, R.key, 'pl-pv')}${etgStage(R, [l.id], `${etgName(R)} · ${etgCode(x)}`, 'small')}</section>`;
+    <ul class="pv-etg-w"><li>${icon('box')}<span>${esc(etgWords(x))}</span></li></ul>${planIsoSVG(R.salleId, R.key, 'pl-pv', true)}${etgStage(R, [l.id], `${etgName(R)} · ${etgCode(x)}`, 'small', 1300)}</section>`;
 }
 /** Liste de gauche, en texte : une ligne par rangée (cliquer = l'ouvrir et la voir dessinée à droite) ;
  *  ouverte, une ligne par étagère et par étage (du haut vers le bas), avec ses emplacements en pastilles. Rend {html, rest}. */
@@ -1191,8 +1192,14 @@ function hlUpdate(stage, m) {
     labels = JSON.parse(stage.dataset.labels || '[]');
   if (m.h.focus && stage.dataset.focus !== m.focus) {
     m.focus = stage.dataset.focus;
-    const f = JSON.parse(m.focus || '[]');
-    m.h.focus(f.map(id => ids.indexOf(id)).filter(i => i >= 0));
+    const f = JSON.parse(m.focus || '[]'),
+      go = () => m.h.focus(f.map(id => ids.indexOf(id)).filter(i => i >= 0));
+    // fiche pièce : le tiroir s'ouvre une fois que le plan a zoomé sur la rangée (première fois seulement)
+    const d = !m.opened && f.length && !matchMedia('(prefers-reduced-motion: reduce)').matches ? +stage.dataset.fdelay || 0 : 0;
+    m.opened = true;
+    clearTimeout(m.ft);
+    if (d) m.ft = setTimeout(go, d);
+    else go();
   }
   const q = ids.map(id => (id ? etgQty(id) : 0));
   if (m.q && m.h.show) {

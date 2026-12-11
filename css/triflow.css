@@ -2992,3 +2992,15 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 @media (max-width:760px){.pe-g{grid-template-columns:1fr}.plan-iso.pl-wide svg{max-height:150px}}
 /* Téléphone : le plan reste petit au-dessus de l'étagère, pour qu'elle reste visible sans défiler */
 @media (max-width:760px){.etg-mob .plan-iso svg{max-height:120px}.etg-mob .plan-iso{margin:0 0 4px}.pv-etg .plan-iso svg{max-height:150px}.pe-svg{max-height:62vh}.pe-btns .btn{min-height:44px;min-width:56px}}
+/* Plan plus grand ; fiche pièce : zoom de la caméra sur la rangée, rogné au cadre (pas de bord vide), puis épingle et tiroir */
+.plan-iso.pl-wide svg{max-height:320px}
+.plan-iso.pl-zm svg{height:260px;max-height:none;overflow:hidden;border-radius:var(--r-md);background:var(--pl-floor)}
+.pv-etg .plan-iso.pl-zm svg{max-height:none}
+.pl-cam{transform-box:view-box}
+.plan-iso.pl-zm.go .pl-cam{animation:pl-zoom 1.1s .15s cubic-bezier(.45,0,.2,1) both}
+.plan-iso.pl-zm.go .pl-drop{animation-delay:1.05s}
+.plan-iso.pl-zm.go .pl-shadow{animation-delay:1.05s}
+.plan-iso.pl-zm.go .pl-hi .pl-top{animation-delay:1.2s}
+@keyframes pl-zoom{from{transform:none}}
+@media (prefers-reduced-motion:reduce){.plan-iso.pl-zm.go .pl-cam{animation:none}}
+@media (max-width:760px){.etg-mob .plan-iso svg{max-height:210px}.plan-iso.pl-wide svg{max-height:210px}.plan-iso.pl-zm svg{height:230px}}
