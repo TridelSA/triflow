@@ -930,6 +930,7 @@ VIEWS.lieux = {
       <div class="d-actions"><button class="btn primary" data-act="labels-here" data-id="${l.id}" ${withStock.length ? '' : 'disabled'}>${icon('qr')}Étiquettes du matériel (${withStock.length})</button>
         ${menu([['edit-lieu', 'Modifier l’emplacement', 'edit', {id: l.id}], ['edit-salle', 'Modifier le local', 'edit', {id: l.salleId}], ['labels-loc', 'Imprimer l’étiquette de l’emplacement', 'tag', {ids: l.id}], '-', ['arch', 'Archiver l’emplacement', 'archive', {col: 'lieux', id: l.id}]])}</div></div>
       <section class="block"><h3>Rangé ici</h3>${items.length ? `<div class="tbl-wrap"><table class="tbl compact"><tbody>${items.map(x => `<tr data-act="goto" data-view="pieces" data-id="${x.p.id}" tabindex="0"><td><span class="ref">${esc(x.p.ref)}</span> ${esc(x.p.designation)}</td><td class="num qty">${num(x.qte)} <span class="muted">${esc(x.p.unite)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-line">Emplacement vide</p>'}</section>
+      ${etgLieuHTML(l)}
       ${l.note ? `<section class="block"><h3>Note</h3><p class="pre">${esc(l.note)}</p></section>` : ''}`;
   }
 };

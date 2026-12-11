@@ -462,10 +462,10 @@ const etgCount = R => {
   return `${n} étages`;
 };
 /** Nom d'une rangée ou d'une armoire, pour les titres. */
-const etgName = R => (R.arm ? R.row : 'Rangée ' + R.row);
+const etgName = R => (R.arm || R.gen ? R.row : 'Rangée ' + R.row);
 /** Code court affiché : C45A, A22 · Palette 2, B31 · Moteurs ; armoire : F5, F5 / A. */
 const etgCode = x =>
-  x.arm
+  x.arm || x.gen
     ? x.code
     : x.row +
       (x.sw ? '' + x.lv + x.sh / 10 : '' + x.sh / 10 + x.lv) +
@@ -530,7 +530,61 @@ function etgRows(ls) {
   const rows = [...by.values()]
     .map(R => ({...R, units: [...R.units.values()].sort((a, b) => a.sh - b.sh).slice(0, 10)}))
     .sort((a, b) => coll.compare(a.row, b.row));
-  return {rows, rest};
+  // tout le reste est dessiné aussi : rangées « automatiques »
+  return {rows: [...rows, ...etgGen(rest.filter(l => !isStatut(l)))], rest: rest.filter(isStatut)};
+}
+/** Dessin automatique des emplacements sans code d'étagère reconnu (ex. « Étagère 3 / Bac 12 », « Sol ») :
+ *  regroupés par local et par première partie du chemin, puis rangés dans l'ordre sur des étagères de 4 étages,
+ *  2 caisses par étage, de gauche à droite et de bas en haut (80 par dessin au plus). */
+function etgGen(ls) {
+  const by = new Map();
+  for (const l of ls) {
+    const parts = pathOf(l)
+        .map(x => String(x).trim())
+        .filter(Boolean),
+      name = parts.length > 1 ? parts[0] : salleCode(getSalle(l.salleId)) || 'Emplacements',
+      k = l.salleId + '|~' + name;
+    if (!by.has(k)) by.set(k, {name, salleId: l.salleId, ls: []});
+    by.get(k).ls.push({l, code: parts.join(' / ') || lieuCode(l), short: (parts.length > 1 ? parts.slice(1) : parts).join(' / ')});
+  }
+  const out = [];
+  for (const [k, g] of by) {
+    g.ls.sort((a, b) => coll.compare(a.code, b.code));
+    for (let c = 0; c * 80 < g.ls.length; c++) {
+      const part = g.ls.slice(c * 80, c * 80 + 80),
+        units = [];
+      part.forEach((x, i) => {
+        const ui = Math.floor(i / 8),
+          j = i % 8,
+          lv = Math.floor(j / 2) + 1;
+        if (!units[ui]) units[ui] = {sh: ui * 10, lvs: {}};
+        (units[ui].lvs[lv] ||= []).push({
+          l: x.l,
+          row: g.name,
+          sh: ui * 10,
+          lv,
+          cr: j % 2,
+          pal: null,
+          nm: '',
+          gen: 1,
+          code: x.code,
+          short: x.short,
+          rang: lieuKind(x.l).rang === 'palette' ? 'palette' : 'bac'
+        });
+      });
+      out.push({
+        key: k + (c ? '~' + c : ''),
+        row: g.name + (c ? ` (${c + 1})` : ''),
+        gen: 1,
+        arm: 0,
+        sw: 0,
+        sens: '',
+        salleId: g.salleId,
+        units
+      });
+    }
+  }
+  return out.sort((a, b) => coll.compare(a.row, b.row));
 }
 /** Toutes les rangées du magasin. */
 function etgAllRows() {
@@ -604,14 +658,16 @@ function etagereHTML(text) {
   const np = etgPieces(R),
     rest = q
       ? hits.length
-        ? `${hits.length} ${plural(hits.length, 'emplacement trouvé', 'emplacements trouvés')} dans ${R.arm ? esc(R.row) : 'la rangée ' + R.row}`
+        ? `${hits.length} ${plural(hits.length, 'emplacement trouvé', 'emplacements trouvés')} dans ${R.arm || R.gen ? esc(R.row) : 'la rangée ' + R.row}`
         : 'Rien trouvé ici'
       : text;
   return `<div class="placeholder hl-wrap"><div class="etg-h">${nav(-1, 'Rangée précédente')}<div><b>${esc(etgName(R))}</b><span>${esc(R.salle)} · ${etgCount(R)} · ${np} ${plural(np, 'pièce', 'pièces')}</span></div>${nav(1, 'Rangée suivante')}</div>${etgStage(R, hits, rest)}</div>`;
 }
 /** Position en mots, pour la fiche pièce : « étagère 40 · étage 3 · caisse C ». */
 const etgWords = x =>
-  `${x.arm ? '' : `étagère ${x.sw ? x.sh / 10 : x.sh} · `}étage ${x.lv}${x.cr != null ? ' · caisse ' + ('ABCDEFGH'[x.cr] || '') : x.pal != null ? ' · palette ' + x.pal : x.nm ? ' · ' + x.nm : ''}`;
+  x.gen
+    ? x.code
+    : `${x.arm ? '' : `étagère ${x.sw ? x.sh / 10 : x.sh} · `}étage ${x.lv}${x.cr != null ? ' · caisse ' + ('ABCDEFGH'[x.cr] || '') : x.pal != null ? ' · palette ' + x.pal : x.nm ? ' · ' + x.nm : ''}`;
 /** Fiche pièce : « Sur l'étagère » = la rangée où elle est rangée, sa caisse sortie, et la position en mots.
  *  Plusieurs emplacements sur étagère : un bouton par rangée (S.petg). Rien si aucun emplacement n'a de code d'étagère. */
 function etgPieceHTML(p) {
@@ -641,6 +697,14 @@ function etgPieceHTML(p) {
       'small'
     )}</section>`;
 }
+/** Fiche d'un emplacement : le dessin de sa rangée, lui sorti. */
+function etgLieuHTML(l) {
+  const R = etgAllRows().find(R => R.units.some(u => Object.values(u.lvs).some(a => a.some(x => x.l.id === l.id))));
+  if (!R) return '';
+  const x = R.units.flatMap(u => Object.values(u.lvs).flat()).find(x => x.l.id === l.id);
+  return `<section class="block pv-etg lieu-etg"><div class="pv-etg-t"><div><span class="pv-kl">${R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span><b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span></div></div>
+    <ul class="pv-etg-w"><li>${icon('box')}<span>${esc(etgWords(x))}</span></li></ul>${etgStage(R, [l.id], `${etgName(R)} · ${etgCode(x)}`, 'small')}</section>`;
+}
 /** Liste de gauche, en texte : une ligne par rangée (cliquer = l'ouvrir et la voir dessinée à droite) ;
  *  ouverte, une ligne par étagère et par étage (du haut vers le bas), avec ses emplacements en pastilles. Rend {html, rest}. */
 function etgListHTML(ls, selId) {
@@ -648,8 +712,9 @@ function etgListHTML(ls, selId) {
   if (!rows.length) return {html: '', rest};
   const chip = x => {
     const n = etgN(x.l),
-      txt =
-        x.k === 'c'
+      txt = x.gen
+        ? x.short
+        : x.k === 'c'
           ? 'Caisse ' + ('ABCDEFGH'[x.cr] || '')
           : x.k === 'p'
             ? x.pal != null
@@ -672,7 +737,7 @@ function etgListHTML(ls, selId) {
                 .map(Number)
                 .filter(lv => u.lvs[lv].length)
                 .sort((a, b) => b - a);
-              return `<div class="eg-sh"><span class="eg-t">${R.arm ? `${icon('shelf')}<small>armoire</small>` : `${esc(R.sw ? R.row + 'x' + u.sh / 10 : R.row + u.sh)}<small>étagère</small>`}</span><div class="eg-lvs">${lvs
+              return `<div class="eg-sh"><span class="eg-t">${R.arm ? `${icon('shelf')}<small>armoire</small>` : R.gen ? `${u.sh / 10 + 1}<small>étagère</small>` : `${esc(R.sw ? R.row + 'x' + u.sh / 10 : R.row + u.sh)}<small>étagère</small>`}</span><div class="eg-lvs">${lvs
                 .map(
                   lv =>
                     `<div class="eg-lv"><span class="eg-n" title="Étage ${lv}">${lv}</span><div class="eg-g">${etgLayout(u.lvs[lv], lv)
