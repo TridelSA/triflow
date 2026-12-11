@@ -565,15 +565,27 @@ const DESSINS = [
 const dessinMots = k => db.reglages.dessins?.[k] || DESSINS.find(d => d[0] === k)[3];
 /** Objet dessiné pour un emplacement : choisi dans « Modifier l'emplacement » (l.objet, 'aucun' = rien de spécial),
  *  sinon d'après les pièces qui y sont rangées (le dessin qui a le plus de pièces). */
+const NORM_D = new WeakMap(), // désignation sans accents, par pièce (refaite si la désignation change)
+  normD = p => {
+    let c = NORM_D.get(p);
+    if (!c || c[0] !== p.designation) NORM_D.set(p, (c = [p.designation, norm(p.designation || '')]));
+    return c[1];
+  };
+let MOTS_C = {k: null, v: null};
+const motsNorm = () => {
+  const k = JSON.stringify(db.reglages.dessins || 0);
+  if (MOTS_C.k !== k) MOTS_C = {k, v: DESSINS.map(([d]) => [d, dessinMots(d).map(norm).filter(Boolean)])};
+  return MOTS_C.v;
+};
 function lieuObj(l) {
   if (l.objet) return l.objet === 'aucun' ? '' : l.objet;
-  const ps = contentsOf(l.id).map(x => norm(x.p.designation || ''));
-  if (!ps.length) return '';
+  const cs = contentsOf(l.id);
+  if (!cs.length) return '';
+  const ps = cs.map(x => normD(x.p));
   let best = '',
     bn = 0;
-  for (const [k] of DESSINS) {
-    const mots = dessinMots(k).map(norm).filter(Boolean),
-      n = ps.filter(t => mots.some(m => t.includes(m))).length;
+  for (const [k, mots] of motsNorm()) {
+    const n = ps.filter(t => mots.some(m => t.includes(m))).length;
     if (n > bn) [best, bn] = [k, n];
   }
   return best;
@@ -631,7 +643,17 @@ function armParse0(parts) {
  *  ord 'etage' = le premier chiffre est l'étage, le second l'étagère (B21 = étage 2, étagère 1) ;
  *  sens 'd' = la rangée commence à droite. */
 const rayOpt = (salleId, row) => db.reglages.rayons?.[salleId + '|' + row] || {};
+/* Lecture d'un emplacement gardée en mémoire jusqu'à la prochaine modification (copie rendue : on peut la compléter) */
+const ETG_PMEMO = new WeakMap();
 function etgParse(l) {
+  const k = etgKey().join(),
+    c = ETG_PMEMO.get(l);
+  if (c && c.k === k) return c.v && {...c.v};
+  const v = etgParse1(l);
+  ETG_PMEMO.set(l, {k, v});
+  return v && {...v};
+}
+function etgParse1(l) {
   const parts = pathOf(l).map(x => String(x).trim());
   let r = (lieuKind(l).meuble === 'armoire' ? armParse0(parts) : null) || etgParse0(parts) || armParse0(parts);
   if (r && !r.arm && rayOpt(l.salleId, r.row).ord === 'etage') r = {...r, sh: r.lv * 10, lv: r.sh / 10, sw: 1};
@@ -678,7 +700,17 @@ function etgLayout(arr, lv) {
 }
 const etgN = l => contentsOf(l.id).filter(x => x.qte > 0).length;
 /** Rangées d'une liste d'emplacements : [{key, row, salle, units: [{sh, lvs: {lv: [..]}}]}], plus le reste. */
+/* Même mémoire pour les rangées d'une liste d'emplacements (liste de gauche, recherche) */
+const ETG_RMEMO = {k: '', m: new Map()};
 function etgRows(ls) {
+  const k = etgKey().join() + '|' + (db === ETG_RMEMO.db && db.lieux === ETG_RMEMO.l && db.pieces === ETG_RMEMO.p);
+  if (ETG_RMEMO.k !== k) Object.assign(ETG_RMEMO, {k: etgKey().join() + '|true', db, l: db.lieux, p: db.pieces, m: new Map()});
+  const id = ls.map(l => l.id).join(',');
+  let r = ETG_RMEMO.m.get(id);
+  if (!r) ETG_RMEMO.m.set(id, (r = etgRows0(ls)));
+  return r;
+}
+function etgRows0(ls) {
   const by = new Map(),
     rest = [];
   for (const l of ls) {
@@ -770,7 +802,26 @@ function etgGen(ls) {
   return out.sort((a, b) => coll.compare(a.row, b.row));
 }
 /** Toutes les rangées du magasin. */
+/* Toutes les rangées : calcul coûteux (des milliers d'emplacements), gardé en mémoire.
+ * Refait après chaque modification (REV change dans tx) ou donnée reçue du réseau (CLOUD.ver, listes remplacées). */
+let ETG_MEMO = null;
+const etgKey = () => [REV, CLOUD.ver || 0, db.lieux.length, db.pieces.length, db.salles.length];
 function etgAllRows() {
+  const k = etgKey();
+  if (
+    ETG_MEMO &&
+    ETG_MEMO.db === db &&
+    ETG_MEMO.l === db.lieux &&
+    ETG_MEMO.p === db.pieces &&
+    ETG_MEMO.s === db.salles &&
+    ETG_MEMO.k.every((v, i) => v === k[i])
+  )
+    return ETG_MEMO.rows;
+  const rows = etgAllRows0();
+  ETG_MEMO = {k, db, l: db.lieux, p: db.pieces, s: db.salles, rows};
+  return rows;
+}
+function etgAllRows0() {
   return db.salles
     .filter(live)
     .flatMap(s =>
@@ -917,7 +968,8 @@ function etgListHTML(ls, selId) {
     return `<button class="eg-c k-${x.k} ${n ? 'full' : ''} ${selId === x.l.id ? 'sel' : ''}" data-act="select" data-id="${x.l.id}" title="${esc(etgCode(x))} · ${n ? n + ' ' + plural(n, 'pièce', 'pièces') : 'vide'}">${esc(txt)}${n ? `<small>${n}</small>` : ''}</button>`;
   };
   // ouverte : celle choisie, sinon celle qui a le plus de pièces (comme le dessin de droite)
-  const openKey = S.etg ?? rows.reduce((a, b) => (etgPieces(b) > etgPieces(a) ? b : a)).key;
+  // une seule rangée ouverte dans toute la liste (moins de lignes, liste plus rapide) : la plus remplie, comme le dessin de droite
+  const openKey = S.etg ?? etgAllRows().reduce((a, b) => (etgPieces(b) > etgPieces(a) ? b : a), rows[0]).key;
   const html = rows
     .map(R => {
       const all = R.units.flatMap(u => Object.values(u.lvs).flat()),

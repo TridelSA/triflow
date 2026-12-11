@@ -92,6 +92,7 @@ const CLOUD = {
     return out;
   },
   putLocal(c, v) {
+    this.ver = (this.ver || 0) + 1;
     if (c === 'config') Object.assign(db, {meta: v.meta, reglages: v.reglages, listes: v.listes});
     else if (db[c]) {
       const i = db[c].findIndex(x => x.id === v.id);
@@ -394,6 +395,7 @@ const CLOUD = {
       this.synced.delete(k);
       this.revs.delete(k);
       if (db[row.collection]) db[row.collection] = db[row.collection].filter(x => x.id !== row.id);
+      this.ver = (this.ver || 0) + 1;
     } else {
       if ((ev.new.rev || 0) <= (this.revs.get(k) || 0)) return;
       const base = this.synced.has(k) ? JSON.parse(this.synced.get(k)) : null,

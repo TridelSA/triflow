@@ -112,7 +112,7 @@ function planIsoSVG(salleId, hi, cls = '') {
     }
     const top = planIso(o.x, o.y, o.H);
     pts.push(...c.map(([x, y]) => planIso(x, y, o.H)), [top[0], top[1] - (on ? 56 : 18)]);
-    g += `<g class="pl-row${on ? ' pl-hi' : ''}" data-act="plan-row" data-k="${esc(o.R.key)}" tabindex="0" role="button" aria-label="${esc(etgName(o.R))}"><title>${esc(etgName(o.R))}</title>${f}<text class="pl-t" x="${top[0].toFixed(1)}" y="${(top[1] - 5).toFixed(1)}">${esc(planLbl(o.R))}</text></g>`;
+    g += `<g class="pl-row${on ? ' pl-hi' : ''}" data-act="plan-row" data-k="${esc(o.R.key)}" tabindex="0" role="button" aria-label="${esc(etgName(o.R))}"><title>${esc(etgName(o.R))}</title>${f}<text class="pl-t" x="${top[0].toFixed(1)}" y="${(top[1] - (on ? 48 : 5)).toFixed(1)}">${esc(planLbl(o.R))}</text></g>`;
     if (on)
       pin = `<g class="pl-pin" style="--px:${top[0].toFixed(1)}px;--py:${top[1].toFixed(1)}px"><ellipse class="pl-shadow" cx="${top[0].toFixed(1)}" cy="${top[1].toFixed(1)}" rx="7" ry="3.5"/><g class="pl-drop"><line x1="${top[0].toFixed(1)}" y1="${(top[1] - 30).toFixed(1)}" x2="${top[0].toFixed(1)}" y2="${top[1].toFixed(1)}"/><circle cx="${top[0].toFixed(1)}" cy="${(top[1] - 36).toFixed(1)}" r="7"/><circle class="pl-dot" cx="${top[0].toFixed(1)}" cy="${(top[1] - 36).toFixed(1)}" r="2.6"/></g></g>`;
   }
@@ -127,8 +127,8 @@ function planIsoSVG(salleId, hi, cls = '') {
 /** Rejoue l'animation (épingle qui tombe, rangée qui s'allume) quand le plan montre une autre rangée. */
 function planAnim() {
   for (const el of $$('.plan-iso')) {
-    if (el.dataset.played === el.dataset.anim) continue;
-    el.dataset.played = el.dataset.anim;
+    if (el._played === el.dataset.anim) continue; // propriété JS : morph() ne l'efface pas (un attribut serait retiré à chaque mise à jour)
+    el._played = el.dataset.anim;
     el.classList.remove('go');
     void el.offsetWidth;
     el.classList.add('go');

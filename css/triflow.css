@@ -2990,3 +2990,5 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 .pe-vt{margin:0 0 8px;font-size:var(--t-sm);color:var(--muted)}
 .pe-v .plan-iso svg{max-height:420px}
 @media (max-width:760px){.pe-g{grid-template-columns:1fr}.plan-iso.pl-wide svg{max-height:150px}}
+/* Téléphone : le plan reste petit au-dessus de l'étagère, pour qu'elle reste visible sans défiler */
+@media (max-width:760px){.etg-mob .plan-iso svg{max-height:120px}.etg-mob .plan-iso{margin:0 0 4px}.pv-etg .plan-iso svg{max-height:150px}.pe-svg{max-height:62vh}.pe-btns .btn{min-height:44px;min-width:56px}}

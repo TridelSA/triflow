@@ -457,6 +457,10 @@ async def main():
         await pg.click('[data-act=plan-rot][data-d="90"]'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("db.reglages.plans[db.salles[0].id].p['" + r[0] + "'].a === 90 && /90°/.test(document.querySelector('.pe-sel').textContent)"), 'Options › Plan : tourner une rangée de 90°')
         await capture('options-plans')
+        await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(500)
+        ok(await pg.evaluate("document.documentElement.scrollWidth <= 392 && document.querySelector('.pe-svg').getBoundingClientRect().width > 250 && document.querySelector('.pe-btns .btn').getBoundingClientRect().height >= 44"), 'téléphone : Plan des locaux tient dans l’écran, boutons assez grands')
+        await capture('tel-options-plans')
+        await pg.set_viewport_size({'width': 1300, 'height': 820}); await pg.wait_for_timeout(300)
         await pg.evaluate("tx(() => { delete db.reglages.plans; }); S.view = 'lieux'; S.sel.lieux = null; S.etg = null; render()"); await pg.wait_for_timeout(200)
         # Recherche dans Emplacements : la caisse trouvée sort, avec un repère jusqu'au sol
         await pg.evaluate("S.sel.lieux = null; S.etg = null; render()"); await pg.wait_for_timeout(200)
