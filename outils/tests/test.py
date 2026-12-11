@@ -397,6 +397,9 @@ async def main():
           const drawn = new Set(rows.flatMap(R => R.units.flatMap(u => Object.values(u.lvs).flat().map(x => x.l.id))));
           for (const id of ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8']) if (!drawn.has(id)) err.push('pas dessiné ' + id);
           const box = document.createElement('div'); box.innerHTML = etgStage(rows[0], [], ''); const st = box.firstChild, it = JSON.parse(st.dataset.items), ids = JSON.parse(st.dataset.ids), at = id => it[ids.indexOf(id)];
+          const u21 = rows[0].units.find(u => Object.values(u.lvs).flat().some(x => x.l.id === 'd1'));
+          for (const id of ['d2', 'd3', 'd7']) if (!(u21.lvs[2] || []).some(x => x.l.id === id)) err.push(id + ' pas sur étagère 1, étage 2');
+          if (rows[0].units.some(u => u.g && Object.values(u.lvs).flat().some(x => ['d1', 'd2', 'd3', 'd4', 'd6', 'd7'].includes(x.l.id)))) err.push('code lisible dans « autres »');
           if (at('d4')[1] !== 0 || at('d1')[1] !== 2 || at('d6')[1] !== 9 || +st.dataset.rows !== 10) err.push('étages ' + [at('d4')[1], at('d1')[1], at('d6')[1], st.dataset.rows]);
           tx(() => { db.lieux = db.lieux.filter(l => l.salleId !== sid); db.salles = db.salles.filter(s => s.id !== sid); });
           return err.join(' ; '); })()""")

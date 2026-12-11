@@ -686,7 +686,8 @@ function etgLayout(arr, lv) {
     const a = [...arr].sort((p, q) => (p.pal ?? 99) - (q.pal ?? 99) || coll.compare(p.nm || '', q.nm || '')).slice(0, 4);
     return a.map((x, i) => ({...x, k: isP(x) ? 'p' : 'v', x: i, st: a.length, up: 0}));
   }
-  const a = [...arr].sort((p, q) => (p.cr ?? -1) - (q.cr ?? -1));
+  // caisses dans l'ordre des lettres, puis ce qui n'a pas de lettre (tout l'étage)
+  const a = [...arr].sort((p, q) => (p.cr ?? 99) - (q.cr ?? 99));
   if (a.length === 1) {
     const r = a[0].rang;
     // un seul emplacement : son genre s'il est connu (bac, palette, vrac), sinon palette en bas et vrac plus haut
@@ -738,13 +739,8 @@ function etgRows0(ls) {
     if (!R.units.has(c.sh)) R.units.set(c.sh, {sh: c.sh, lvs: {}});
     (R.units.get(c.sh).lvs[c.lv] ||= []).push({l, ...c});
   }
-  for (const R of by.values())
-    for (const u of R.units.values())
-      for (const [lv, arr] of Object.entries(u.lvs))
-        if (arr.length > 1 && arr.some(x => x.cr == null && x.pal == null && !x.nm)) {
-          rest.push(...arr.filter(x => x.cr == null && x.pal == null && !x.nm).map(x => x.l));
-          u.lvs[lv] = arr.filter(x => x.cr != null || x.pal != null || x.nm);
-        }
+  // un code sans caisse (D21, « D / 21 ») reste à sa place, sur son étage et son étagère, à côté des caisses (D21A, D21B) :
+  // jamais renvoyé dans une étagère « autres » au bout de la rangée (c'était un doublon du même numéro)
   const rows = [...by.values()]
     .map(R => {
       const units = [...R.units.values()].sort((a, b) => a.sh - b.sh).slice(0, 10);
@@ -997,7 +993,9 @@ function etgListHTML(ls, selId) {
       txt = x.gen
         ? x.short
         : x.k === 'c'
-          ? 'Caisse ' + ('ABCDEFGH'[x.cr] || '')
+          ? x.cr == null
+            ? 'Tout l’étage'
+            : 'Caisse ' + ('ABCDEFGH'[x.cr] || '')
           : x.k === 'p'
             ? x.pal != null
               ? 'Palette ' + x.pal
