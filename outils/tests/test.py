@@ -391,6 +391,16 @@ async def main():
           const p = t(['C', '31', 'Palette 2']); if (!p || p.lv !== 3 || p.sh !== 10 || p.pal !== 2) err.push('palette');
           return err.join(' '); })()""")
         ok(bad2 == '', 'C31A compris quelle que soit l’écriture (C31 / A, C / 31 / A, c31a, C3.1A, palette) ' + bad2)
+        bad3 = await pg.evaluate("""(() => { const sid = 'sdup'; tx(() => { db.salles.push({id: sid, code: 'E7.78', nom: 'Doublons'}); for (const [id, ch] of [['d1', ['D21A']], ['d2', ['D21B']], ['d3', ['D', '21']], ['d4', ['D01A']], ['d5', ['D', 'Sol']], ['d6', ['D91A']], ['d7', ['D21']], ['d8', ['D', '1', 'A']]]) db.lieux.push({id, salleId: sid, chemin: ch}); });
+          const rows = etgAllRows().filter(R => R.salleId === sid), err = [];
+          if (rows.length !== 1 || rows[0].row !== 'D') err.push('rangées : ' + rows.map(R => R.row).join(','));
+          const drawn = new Set(rows.flatMap(R => R.units.flatMap(u => Object.values(u.lvs).flat().map(x => x.l.id))));
+          for (const id of ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8']) if (!drawn.has(id)) err.push('pas dessiné ' + id);
+          const box = document.createElement('div'); box.innerHTML = etgStage(rows[0], [], ''); const st = box.firstChild, it = JSON.parse(st.dataset.items), ids = JSON.parse(st.dataset.ids), at = id => it[ids.indexOf(id)];
+          if (at('d4')[1] !== 0 || at('d1')[1] !== 2 || at('d6')[1] !== 9 || +st.dataset.rows !== 10) err.push('étages ' + [at('d4')[1], at('d1')[1], at('d6')[1], st.dataset.rows]);
+          tx(() => { db.lieux = db.lieux.filter(l => l.salleId !== sid); db.salles = db.salles.filter(s => s.id !== sid); });
+          return err.join(' ; '); })()""")
+        ok(bad3 == '', 'une seule rangée par lettre : D21A, D / 21, D01A (au sol), D91A (étage 9), « D / Sol » tous dans la rangée D ' + bad3)
         ok(bad == '', 'règle partout : 720 codes (A-D, étages 1-9, étagères 0-9) tous à leur place, C31A = étagère 1 (la 2e), étage 3, caisse A ' + bad)
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere.png'))
         # Dessin des rayons (Options) : rangée B lue « étage puis étagère », qui commence à droite (comme le local E1.21)
