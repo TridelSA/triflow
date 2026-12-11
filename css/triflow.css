@@ -2877,3 +2877,7 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
   body[data-view=accueil] .sideday{padding:8px}
 }
 .pv-usual{margin:0 0 6px;font-size:var(--t-sm);color:var(--muted)}
+/* « À planifier » : les pastilles de métier passent à la ligne au lieu d'élargir la page (plus de barre de défilement de côté) */
+.ps-met{flex-wrap:wrap !important;min-width:0}
+.pwrap > .pside{min-width:0}
+.pwrap{min-width:0}

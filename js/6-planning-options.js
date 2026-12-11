@@ -136,8 +136,11 @@ function planVueChips() {
   const cur = items.find(x => x.on);
   return `<div class="fbar pvue">${fmenu('Afficher', cur ? cur.l : 'Tout le monde', items)}</div>`;
 }
-function planHide() {
-  const h = db.reglages.planHide;
+/* Le choix est daté : chaque enregistrement vaut à partir de la semaine en cours (reglages.planHideH = [{from, g, p}]),
+   les semaines passées gardent le choix d'alors. Une personne absente toute la semaine reste masquée quoi qu'il arrive (enConge). */
+function planHide(mon = S.pweek || planWeek()) {
+  const H = (db.reglages.planHideH || []).filter(x => x.from <= mon).sort((a, b) => a.from.localeCompare(b.from)),
+    h = H.length ? H[H.length - 1] : db.reglages.planHide;
   if (h) return {g: new Set(h.g || []), p: new Set(h.p || [])};
   const P = PLANS[(S.pweek || todayISO()).slice(0, 4)];
   let last = null;
@@ -154,7 +157,8 @@ function planHide() {
   return {g: new Set(['Équipe', 'Administration']), p: new Set(last ? [last] : [])};
 }
 function planHideDialog() {
-  const h = planHide(),
+  const now = mondayOf(todayISO()),
+    h = planHide((S.pweek || planWeek()) < now ? now : S.pweek || planWeek()),
     ppl = db.personnes.filter(p => live(p) && p.actif !== false).sort(persSort),
     grps = db.listes.groupes.filter(g => ppl.some(p => p.groupe === g));
   planPeople();
@@ -168,7 +172,7 @@ function planHideDialog() {
     title: 'Qui apparaît dans le planning ?',
     saveLabel: 'Enregistrer',
     wide: true,
-    body: `<p class="hint">Réglage commun à tous les postes. Décochez un groupe entier, ou seulement certaines personnes.<br>Les personnes cochées mais <b>sans R, PIQ, EN, PI ou CA</b> dans la semaine sont masquées automatiquement (indiqué en gris).</p>${grps
+    body: `<p class="hint">Réglage commun à tous les postes, valable <b>à partir de cette semaine (semaine ${isoWeek(now)})</b> : les semaines passées ne changent pas. Décochez un groupe entier, ou seulement certaines personnes (cochez par exemple une seule personne d’un groupe).<br>Les personnes cochées mais <b>sans R, PIQ, EN, PI ou CA</b> dans la semaine sont masquées automatiquement (indiqué en gris).</p>${grps
       .map(
         g =>
           `<fieldset data-g="${esc(g)}"><legend><label class="chk"><input type="checkbox" name="g" value="${esc(g)}"> ${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}</label></legend><div class="pdchk">${ppl
@@ -208,7 +212,13 @@ function planHideDialog() {
         else ps.filter(x => !x.checked).forEach(x => pp.push(x.value));
       });
       tx(() => {
-        db.reglages.planHide = {g, p: pp};
+        /* première fois : l'ancien choix reste celui des semaines passées */
+        const H = (db.reglages.planHideH || []).filter(x => x.from < now);
+        if (!H.length) {
+          const o = planHide('0000-00-00');
+          H.push({from: '0000-00-00', g: [...o.g], p: [...o.p]});
+        }
+        db.reglages.planHideH = [...H, {from: now, g, p: pp}];
       });
       render();
       toast('Planning mis à jour', '', true);
