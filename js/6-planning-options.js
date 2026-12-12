@@ -707,7 +707,7 @@ function planSideHTML(days, ppl) {
   };
   const card = (t, cls) => {
     const k = getKks(t.kksId);
-    return `<div class="ps-t ${cls} ${S.ppick === t.id ? 'picked' : ''}" draggable="true" data-tid="${t.id}" data-act="plan-pick" data-id="${t.id}" tabindex="0" title="Glissez dans une case, ou cliquez puis cliquez la case"><span class="t">${mdot(tMet(t))}${esc(t.titre)}</span><small>${isPetit(t) && prioOf(t) === 'haute' ? '<span class="chip prio bad">Haute</span>' : ''}${k ? `<span class="kks">${esc(k.code)}</span>` : ''}${t.assign?.v ? `<span class="who">${esc(assignLabel(t.assign))}</span>` : ''}${isPetit(t) ? '' : `<span class="rep" title="${esc(freqLabel(t.freq))}">${icon('repeat')}</span>`}<span class="when">${when(t)}</span></small></div>`;
+    return `<div class="ps-t ${cls} ${S.ppick === t.id ? 'picked' : ''}" draggable="false" data-tid="${t.id}" data-act="plan-pick" data-id="${t.id}" tabindex="0" title="Glissez dans une case, ou cliquez puis cliquez la case"><span class="t">${mdot(tMet(t))}${esc(t.titre)}</span><small>${isPetit(t) && prioOf(t) === 'haute' ? '<span class="chip prio bad">Haute</span>' : ''}${k ? `<span class="kks">${esc(k.code)}</span>` : ''}${t.assign?.v ? `<span class="who">${esc(assignLabel(t.assign))}</span>` : ''}${isPetit(t) ? '' : `<span class="rep" title="${esc(freqLabel(t.freq))}">${icon('repeat')}</span>`}<span class="when">${when(t)}</span></small></div>`;
   };
   const block = (key, title, cls, open = true) => {
     const l = sec[key];
@@ -791,6 +791,7 @@ document.addEventListener('pointerdown', e => {
   const up = () => {
     removeEventListener('pointermove', move);
     removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', cancel);
     document.body.classList.remove('filling');
     $$('.pc.fillon').forEach(z => z.classList.remove('fillon'));
     if (!tgt || (tgt.dataset.who === x.who && tgt.dataset.date === x.date)) return;
@@ -808,8 +809,16 @@ document.addEventListener('pointerdown', e => {
       !!n
     );
   };
+  const cancel = () => {
+    removeEventListener('pointermove', move);
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', cancel);
+    document.body.classList.remove('filling');
+    $$('.pc.fillon').forEach(z => z.classList.remove('fillon'));
+  };
   addEventListener('pointermove', move);
   addEventListener('pointerup', up);
+  addEventListener('pointercancel', cancel);
 });
 document.addEventListener(
   'click',
@@ -821,47 +830,120 @@ document.addEventListener(
   },
   true
 );
-document.addEventListener('dragstart', e => {
-  const t = e.target.closest?.('[data-tid]');
-  if (!t) return;
-  e.dataTransfer.setData('text/plain', 'tid:' + t.dataset.tid);
-  e.dataTransfer.effectAllowed = 'copy';
-  t.classList.add('drag');
-  document.body.classList.add('placing');
-  planSuggest(t.dataset.tid);
-});
-document.addEventListener('dragend', e => {
-  e.target.closest?.('[data-tid]')?.classList.remove('drag');
-  $$('.pc.drop').forEach(x => x.classList.remove('drop'));
-  if (!S.ppick) {
-    document.body.classList.remove('placing');
-    planSuggest(null);
-  }
-});
-document.addEventListener('dragover', e => {
-  const c = e.target.closest?.('.pc[data-who]');
-  if (!c) return;
-  e.preventDefault();
-  e.dataTransfer.dropEffect = 'copy';
-  if (!c.classList.contains('drop')) {
+/* Glisser un travail du panneau « À planifier » dans une case : souris = glisser ; doigt = appui long (0,25 s) puis glisser.
+   Un aperçu suit le pointeur, la case visée s'éclaire, la page défile toute seule près des bords ; Échap ou geste
+   interrompu = rien n'est placé. Un simple clic garde « cliquer puis cliquer la case ». */
+(() => {
+  let D = null;
+  const cellAt = (x, y) => document.elementFromPoint(x, y)?.closest?.('.wkgrid .pc[data-who][data-date]') || null;
+  const clean = () => {
+    if (!D) return;
+    clearTimeout(D.lt);
+    cancelAnimationFrame(D.raf);
+    D.ghost?.remove();
+    D.t.classList.remove('drag');
     $$('.pc.drop').forEach(x => x.classList.remove('drop'));
-    c.classList.add('drop');
-  }
-});
-document.addEventListener('dragleave', e => {
-  const c = e.target.closest?.('.pc[data-who]');
-  if (c && !c.contains(e.relatedTarget)) c.classList.remove('drop');
-});
-document.addEventListener('drop', e => {
-  const c = e.target.closest?.('.pc[data-who]');
-  if (!c) return;
-  e.preventDefault();
-  c.classList.remove('drop');
-  const v = e.dataTransfer.getData('text/plain') || '';
-  if (!v.startsWith('tid:')) return;
-  document.body.classList.remove('placing');
-  placeTask(v.slice(4), c.dataset.who, c.dataset.date);
-});
+    document.body.classList.remove('dragging-t');
+    if (!S.ppick) {
+      document.body.classList.remove('placing');
+      planSuggest(null);
+    }
+    D = null;
+  };
+  const begin = () => {
+    D.on = true;
+    const r = D.t.getBoundingClientRect();
+    D.dx = D.x - r.left;
+    D.dy = D.y - r.top;
+    D.ghost = document.body.appendChild(D.t.cloneNode(true));
+    D.ghost.className = 'ps-t ps-ghost';
+    D.ghost.style.width = r.width + 'px';
+    D.t.classList.add('drag');
+    document.body.classList.add('placing', 'dragging-t');
+    planSuggest(D.tid);
+    navigator.vibrate?.(8);
+    follow();
+    // la page défile toute seule quand le pointeur approche du bord
+    const tick = () => {
+      if (!D?.on) return;
+      const e = 60,
+        vy = D.y < e ? -(e - D.y) / 3 : D.y > innerHeight - e ? (D.y - innerHeight + e) / 3 : 0;
+      if (vy) {
+        scrollBy(0, vy);
+        over();
+      }
+      D.raf = requestAnimationFrame(tick);
+    };
+    D.raf = requestAnimationFrame(tick);
+  };
+  const follow = () => {
+    D.ghost.style.transform = `translate(${D.x - D.dx}px, ${D.y - D.dy}px) rotate(-1.5deg)`;
+    over();
+  };
+  const over = () => {
+    const c = cellAt(D.x, D.y);
+    if (c === D.c) return;
+    D.c?.classList.remove('drop');
+    D.c = c;
+    c?.classList.add('drop');
+  };
+  document.addEventListener('pointerdown', e => {
+    const t = e.target.closest?.('.ps-t[data-tid]');
+    if (!t || e.button > 0 || S.view !== 'planning') return;
+    clean();
+    D = {
+      t,
+      tid: t.dataset.tid,
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      x0: e.clientX,
+      y0: e.clientY,
+      touch: e.pointerType !== 'mouse',
+      on: false
+    };
+    if (D.touch) D.lt = setTimeout(() => D && !D.on && begin(), 250);
+  });
+  addEventListener('pointermove', e => {
+    if (!D || e.pointerId !== D.id) return;
+    D.x = e.clientX;
+    D.y = e.clientY;
+    if (!D.on) {
+      const far = Math.hypot(D.x - D.x0, D.y - D.y0) > (D.touch ? 10 : 5);
+      if (far && D.touch) return clean(); // le doigt a bougé avant l'appui long : on fait défiler la page
+      if (far) begin();
+      return;
+    }
+    follow();
+  });
+  // au doigt, une fois le glisser commencé, la page ne défile plus sous le doigt
+  document.addEventListener(
+    'touchmove',
+    e => {
+      if (D?.on) e.preventDefault();
+    },
+    {passive: false}
+  );
+  addEventListener('pointerup', e => {
+    if (!D || e.pointerId !== D.id) return;
+    if (!D.on) return clean();
+    const c = cellAt(e.clientX, e.clientY),
+      tid = D.tid;
+    // le clic qui suit le lâcher ne doit pas « choisir » le travail
+    const eat = ev => (ev.stopPropagation(), ev.preventDefault());
+    addEventListener('click', eat, {capture: true, once: true});
+    setTimeout(() => removeEventListener('click', eat, {capture: true}), 350);
+    clean();
+    if (c) placeTask(tid, c.dataset.who, c.dataset.date);
+  });
+  addEventListener('pointercancel', e => {
+    if (D && e.pointerId === D.id && !D.on) clean();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && D?.on) clean();
+  });
+  addEventListener('blur', clean);
+})();
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && S.ppick && S.view === 'planning') {
     S.ppick = null;

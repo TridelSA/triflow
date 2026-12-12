@@ -326,6 +326,14 @@ async def main():
         tue = await pg.evaluate("isoAdd(S.pweek, 1)"); tid = await pg.evaluate("document.querySelector('.pside .ps-t[data-tid]').dataset.tid"); n_plan = await pg.evaluate("db.plan.length")
         await pg.drag_and_drop(f'.pside .ps-t[data-tid="{tid}"]', f'.wkgrid .pc[data-who="{who}"][data-date="{tue}"]'); await pg.wait_for_timeout(1500)
         ok(await pg.evaluate(f"db.plan.length === {n_plan} + 1 && db.plan.some(x => x.tacheId === '{tid}' && x.who === '{who}' && x.date === '{tue}') && !!document.querySelector('.wkgrid .pc[data-who=\"{who}\"][data-date=\"{tue}\"] .pit.task') && [...__srv.rows.values()].some(r => r.collection === 'plan' && r.data.tacheId === '{tid}')"), 'glisser un travail dans le planning : il reste dans la case et part dans la base')
+        # au doigt : appui long sur un travail puis glisser jusqu'à une case (aperçu qui suit, case éclairée)
+        wed = await pg.evaluate("isoAdd(S.pweek, 2)"); n_plan = await pg.evaluate("db.plan.length")
+        tid2 = await pg.evaluate("(document.querySelector('.pside .ps-t[data-tid]') || {}).dataset?.tid || ''")
+        if tid2:
+            await pg.evaluate(f"(() => {{ const t = document.querySelector('.pside .ps-t[data-tid=\"{tid2}\"]'), r = t.getBoundingClientRect(); window._pd = (type, x, y, el) => (el || window).dispatchEvent(new PointerEvent(type, {{pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true}})); _pd('pointerdown', r.x + 10, r.y + 10, t); }})()")
+            await pg.wait_for_timeout(350)
+            ok(await pg.evaluate(f"(() => {{ const c = document.querySelector('.wkgrid .pc[data-who=\"{who}\"][data-date=\"{wed}\"]'); c.scrollIntoView({{block: 'center'}}); const r = c.getBoundingClientRect(); _pd('pointermove', r.x + r.width / 2, r.y + r.height / 2); const ok1 = !!document.querySelector('.ps-ghost') && c.classList.contains('drop'); _pd('pointerup', r.x + r.width / 2, r.y + r.height / 2); return ok1 && !document.querySelector('.ps-ghost') && db.plan.some(x => x.tacheId === '{tid2}' && x.date === '{wed}'); }})()"), 'planning au doigt : appui long, glisser, la case s’éclaire et reçoit le travail')
+            await pg.wait_for_timeout(1300)
         # Poignée de recopie : étirer le travail sur mercredi et jeudi, puis le copier pour une autre personne
         thu = await pg.evaluate(f"isoAdd('{tue}', 2)")
         other = await pg.evaluate(f"document.querySelector('.wkgrid .pc[data-who]:not([data-who=\"{who}\"]):not([data-who^=\"row:\"])').dataset.who")
@@ -373,7 +381,7 @@ async def main():
           tx(() => { for (const [id, ch] of [['et1', ['C14', 'A']], ['et2', ['C14', 'B']], ['et3', ['C34', 'C']], ['et4', ['C54', 'A']], ['et6', ['C14', 'C']], ['et5', ['A11', 'B']], ['et7', ['A', '21', 'Palette 1']], ['et8', ['A', '21', 'Palette 2']], ['et9', ['Armoire F (informatique)', 'F1']], ['et10', ['Armoire F (informatique)', 'F5']]]) db.lieux.push({id, salleId: s, chemin: ch});
             db.pieces[0].stock.push({lieuId: 'et3', qte: 2}); });
           S.view = 'lieux'; S.sel.lieux = null; S.etg = null; render(); })()"""); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("document.querySelectorAll('[data-hairline=etagere] svg path.caisse').length === 5 && document.querySelector('[data-hairline=etagere]').dataset.rows === '5' && JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).map(c => c.slice(0, 6).join()).join(' ') === '4,0,c,0,0,0 4,0,c,0,1,0 4,0,c,1,0,0.5 4,2,c,0,0,0 4,4,c,0,0,0' && document.querySelector('[data-hairline=etagere]').dataset.units === '5'"), 'rangée C dessinée à l’étagère 4 (0 à 3 vides à leur place) : 3 emplacements = 2 caisses empilées + 1 plus haut, 1 seul avec une lettre = une caisse')
+        ok(await pg.evaluate("document.querySelectorAll('[data-hairline=etagere] svg path.caisse').length === 5 && document.querySelector('[data-hairline=etagere]').dataset.rows === '5' && JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).map(c => c.slice(0, 6).join()).join(' ') === '0,0,c,0,0,0 0,0,c,0,1,0 0,0,c,1,0,0.5 0,2,c,0,0,0 0,4,c,0,0,0' && document.querySelector('[data-hairline=etagere]').dataset.units === '1'"), 'rangée C : seule l’étagère 4 est dessinée (aucune étagère vide) : 3 emplacements = 2 caisses empilées + 1 plus haut, 1 seul avec une lettre = une caisse')
         ok(await pg.evaluate("etgLayout([{cr: 0}], 1)[0].k === 'p' && etgLayout([{cr: 0}, {cr: 1}], 2).every(x => x.k === 'c' && !x.st) && etgLayout([0, 1, 2, 3].map(cr => ({cr})), 2).filter(x => x.st).length === 2"), 'étage : 1 en bas = palette, 2 côte à côte, 4 = 2 × 2')
         ok(await pg.evaluate("document.querySelectorAll('#list .eg-row').length >= 3 && document.querySelectorAll('#list .eg-row.open').length === 1 && document.querySelectorAll('#list .eg-row.open .eg-sh').length === 1 && document.querySelectorAll('#list .eg-row.open .eg-c').length === 5 && document.querySelector('#list .eg-c.full').textContent.startsWith('Caisse') && document.querySelector('#list').scrollWidth <= document.querySelector('#list').clientWidth + 1"), 'liste en texte : rangées, la rangée dessinée ouverte, ses étages en pastilles, sans défilement de côté')
         ok(await pg.evaluate("etgParse({chemin: ['C54', 'A']}).lv === 5 && etgParse({chemin: ['C54', 'A']}).row === 'C' && etgParse({chemin: ['C31', 'A']}).lv === 3 && etgParse({chemin: ['C31', 'A']}).sh === 10 && etgParse({chemin: ['C31', 'A']}).cr === 0 && /étagère 1 · étage 3 · caisse A/.test(etgWords(etgParse({chemin: ['C31', 'A']}))) && etgParse({chemin: ['A', '11', '1']}).sh === 10 && (p => p.row === 'A' && p.sh === 20 && p.lv === 2 && p.pal === 2 && p.cr === null)(etgParse({chemin: ['A', '22', 'Palette 2']})) && etgCode(etgParse({chemin: ['A', '22', 'Palette 2']})) === 'A22 · Palette 2'"), 'codes d’emplacement compris (C45A, A / 11 / 1, A / 22 / Palette 2)')
@@ -428,7 +436,7 @@ async def main():
               for (const R of rows) {
                 if (R.gen) { err.push(tag + ' rangée automatique ' + R.row); continue; }
                 const shs = R.units.map(u => u.sh);
-                if (shs.some((v, i) => v !== i * 10)) err.push(tag + ' ' + R.key + ' étagères ' + shs);
+                if (shs.some((v, i) => i && v <= shs[i - 1])) err.push(tag + ' ' + R.key + ' étagères ' + shs);
                 if (R.units.some(u => u.g)) err.push(tag + ' ' + R.key + ' étagère « autres »');
                 if (etgCount(R) !== R.units.length + ' ' + plural(R.units.length, 'étagère', 'étagères')) err.push(tag + ' compte ' + R.key);
                 for (const u of R.units) for (const [lv, arr] of Object.entries(u.lvs)) for (const x of arr) {
@@ -444,7 +452,9 @@ async def main():
                 if (ids.length !== nb || new Set(ids).size !== nb) err.push(tag + ' dessin ' + R.key + ' ' + ids.length + '/' + nb);
                 if (+st.dataset.units !== R.units.length) err.push(tag + ' largeur ' + R.key);
                 ids.forEach((id, i) => {
-                  const e = exp.get(id), pos = R.sens === 'd' ? R.units.length - 1 - e.eg : e.eg;
+                  const e = exp.get(id), k = R.units.findIndex(u => !u.g && u.sh === e.eg * 10), pos = R.sens === 'd' ? R.units.length - 1 - k : k;
+                  if (k < 0) err.push(tag + ' étagère absente ' + id);
+                  if (R.units.some(u => !Object.values(u.lvs).some(a => a.length))) err.push(tag + ' étagère vide dessinée ' + R.key);
                   if (it[i][0] !== pos || it[i][1] !== e.et - (R.b ?? 1)) err.push(tag + ' place dessinée ' + id);
                 });
                 S.etg = R.key;
@@ -531,7 +541,7 @@ async def main():
         await pg.evaluate("S.sel.lieux = null; render()"); await pg.wait_for_timeout(100)
         await pg.click('#list .eg-rh'); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("document.querySelector('.etg-h b').textContent === 'Rangée A' && document.querySelector('#list .eg-row.open .eg-rh b').textContent === 'Rangée A'"), 'liste : un clic sur une rangée l’ouvre et la montre à droite')
-        ok(await pg.evaluate("(t => t.includes('Palette 1') && t.includes('Palette 2'))(document.querySelector('#list .eg-row.open').textContent) && (s => s.includes('1,1,p,0,2,0') && s.includes('1,1,p,1,2,0'))(JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).map(c => c.slice(0, 6).join()).join(' '))"), 'palettes numérotées : côte à côte sur leur étage')
+        ok(await pg.evaluate("(t => t.includes('Palette 1') && t.includes('Palette 2'))(document.querySelector('#list .eg-row.open').textContent) && (s => /(^| )\\d+,1,p,0,2,0/.test(s) && /(^| )\\d+,1,p,1,2,0/.test(s))(JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).map(c => c.slice(0, 6).join()).join(' '))"), 'palettes numérotées : côte à côte sur leur étage')
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere-palettes.png'))
         await pg.evaluate("tx(() => { getLieu('et5').chemin = ['A', '11', 'Palette 1']; }); render()"); await pg.wait_for_timeout(500)
         ok(await pg.evaluate("JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).some(q => q[1] === 0 && q[2] === 'p')"), 'étagère : palette tout en bas (posée par terre)')
@@ -606,8 +616,13 @@ async def main():
         r = await pg.evaluate("(() => { const k = etgAllRows().find(R => R.row === 'A').key, g = document.querySelector('.pe-svg [data-pk=\"' + CSS.escape(k) + '\"] rect').getBoundingClientRect(); return [k, g.x + g.width / 2, g.y + g.height / 2, document.querySelector('.pe-svg').getBoundingClientRect().width / (+document.querySelector('.pe-svg').viewBox.baseVal.width), planLayout(db.salles[0].id).rows.find(o => o.R.key === k).x]; })()")
         await pg.mouse.move(r[1], r[2]); await pg.mouse.down(); await pg.mouse.move(r[1] + r[3] * 2, r[2] + r[3], steps=5); await pg.mouse.up(); await pg.wait_for_timeout(400)
         ok(await pg.evaluate("(p => p && Math.abs(p.x - " + str(r[4]) + " - 2) < 0.3 && S.planSel === '" + r[0] + "')(db.reglages.plans?.[db.salles[0].id]?.p?.['" + r[0] + "'])"), 'Options › Plan : glisser une rangée la déplace')
+        # toujours dans le local, et le geste interrompu ne déplace rien
+        await pg.mouse.move(r[1] + r[3] * 2, r[2] + r[3]); await pg.mouse.down(); await pg.mouse.move(r[1] + r[3] * 60, r[2] - r[3] * 40, steps=6); await pg.mouse.up(); await pg.wait_for_timeout(400)
+        ok(await pg.evaluate("(sid => { const L = planLayout(sid), o = L.rows.find(x => x.R.key === '" + r[0] + "'), b = planBox(o); return b[0] >= -0.01 && b[1] >= -0.01 && b[2] <= L.w + 0.01 && b[3] <= L.h + 0.01; })(db.salles[0].id)"), 'Options › Plan : une rangée glissée hors du local reste dedans, collée au mur')
+        ok(await pg.evaluate("(sid => { const L = planLayout(sid), o = L.rows.find(x => x.R.key === '" + r[0] + "'), p = planSnap(o, -planBox(o, 0, 0)[0] + 0.07, o.y, L); return Math.abs(planBox(o, p.x, p.y)[0]) < 0.01 && p.guides.some(g => g[0] === 'v' && g[1] === 0); })(db.salles[0].id)"), 'Options › Plan : près d’un mur, la rangée s’y colle d’équerre (trait d’aide)')
         await pg.click('[data-act=plan-rot][data-d="90"]'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("db.reglages.plans[db.salles[0].id].p['" + r[0] + "'].a === 90 && /90°/.test(document.querySelector('.pe-sel').textContent)"), 'Options › Plan : tourner une rangée de 90°')
+        ok(await pg.evaluate("(sid => { const L = planLayout(sid), b = planBox(L.rows.find(x => x.R.key === '" + r[0] + "')); return b[0] >= -0.01 && b[1] >= -0.01 && b[2] <= L.w + 0.01 && b[3] <= L.h + 0.01; })(db.salles[0].id)"), 'Options › Plan : une rangée tournée reste dans le local')
         await capture('options-plans')
         await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(500)
         ok(await pg.evaluate("document.documentElement.scrollWidth <= 392 && document.querySelector('.pe-svg').getBoundingClientRect().width > 250 && document.querySelector('.pe-btns .btn').getBoundingClientRect().height >= 44"), 'téléphone : Plan des locaux tient dans l’écran, boutons assez grands')

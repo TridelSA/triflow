@@ -103,6 +103,18 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false) {
       if (nx + ny <= 0.001) continue;
       const face = [planIso(a[0], a[1], 0), planIso(b[0], b[1], 0), planIso(b[0], b[1], o.H), planIso(a[0], a[1], o.H)];
       f += `<polygon class="pl-side ${nx > ny ? 'dk' : ''}" points="${ptsS(face)}"/>`;
+      // les montants : un trait à chaque étagère (comme le dessin du rayon), sur les grands côtés visibles
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]),
+        nU = Math.round(len / PL_U);
+      if (!o.R.arm && len > o.D + 0.01)
+        for (let k = 1; k < nU; k++) {
+          const t = k / nU,
+            x = a[0] + (b[0] - a[0]) * t,
+            y = a[1] + (b[1] - a[1]) * t,
+            p = planIso(x, y, 0),
+            q = planIso(x, y, o.H);
+          f += `<line class="pl-post" x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}"/>`;
+        }
       // les étages : un trait par tablette sur les côtés visibles
       if (!o.R.arm)
         for (let z = PL_LV; z < o.H - 0.1; z += PL_LV) {
@@ -241,7 +253,9 @@ OPT.plans = () => {
       <rect x="${-o.L / 2}" y="${-o.D / 2}" width="${o.L}" height="${o.D}" rx="0.06"/>${o.R.units
         .slice(1)
         .map((u, k) => `<line x1="${-o.L / 2 + (k + 1) * PL_U}" y1="${-o.D / 2}" x2="${-o.L / 2 + (k + 1) * PL_U}" y2="${o.D / 2}"/>`)
-        .join('')}</g><text class="pe-lbl" x="${o.x.toFixed(2)}" y="${o.y.toFixed(2)}" style="font-size:.3px">${esc(planLbl(o.R))}</text>`
+        .join(
+          ''
+        )}</g><text class="pe-lbl" data-lk="${esc(o.R.key)}" x="${o.x.toFixed(2)}" y="${o.y.toFixed(2)}" style="font-size:.3px">${esc(planLbl(o.R))}</text>`
     )
     .join('');
   const tools = sel
@@ -254,7 +268,7 @@ OPT.plans = () => {
       <label class="pe-size">Largeur<input type="number" min="3" max="80" step="1" value="${w}" data-change="plan-size" data-f="w" data-id="${s.id}" ${edit ? '' : 'disabled'}> m</label>
       <label class="pe-size">Profondeur<input type="number" min="3" max="80" step="1" value="${h}" data-change="plan-size" data-f="h" data-id="${s.id}" ${edit ? '' : 'disabled'}> m</label>
       ${edit ? `<button class="btn small" data-act="plan-auto" data-id="${s.id}">${icon('repeat')}Ranger tout seul</button>` : ''}</div>
-    <div class="pe-g"><div class="pe-ed"><svg class="pe-svg${edit ? ' can' : ''}" data-salle="${s.id}" viewBox="-0.3 -0.3 ${w + 0.6} ${h + 0.6}" role="img" aria-label="Plan vu de dessus"><rect class="pe-room" x="0" y="0" width="${w}" height="${h}"/>${grid.join('')}${rects}</svg>${tools}</div>
+    <div class="pe-g"><div class="pe-ed"><svg class="pe-svg${edit ? ' can' : ''}" ${edit ? 'tabindex="0"' : ''} data-salle="${s.id}" viewBox="-0.3 -0.3 ${w + 0.6} ${h + 0.6}" role="img" aria-label="Plan vu de dessus"><rect class="pe-room" x="0" y="0" width="${w}" height="${h}"/>${grid.join('')}${rects}</svg>${tools}</div>
     <div class="pe-v"><p class="pe-vt">Ce que tout le monde voit</p>${planIsoSVG(s.id, sel ? sel.R.key : '')}</div></div></section>`;
 };
 /** Enregistre la place d'une rangée (toutes les places du local sont figées au premier réglage). */
@@ -268,44 +282,123 @@ function planPut(salleId, key, v) {
     db.reglages.plans = {...(db.reglages.plans || {}), [salleId]: {w: cur.w || L.w, h: cur.h || L.h, ...cur, p}};
   });
 }
-/* Glisser une rangée sur la vue de dessus (pas de 25 cm) */
+/* Glisser une rangée sur la vue de dessus : pas de 25 cm, toujours dans le local, et « d'équerre » :
+   ses bords se collent aux murs et aux bords des autres rangées quand ils sont à moins de 20 cm (traits d'aide). */
+const planBox = (o, x = o.x, y = o.y) => {
+  const c = planCorners({...o, x, y});
+  return [Math.min(...c.map(p => p[0])), Math.min(...c.map(p => p[1])), Math.max(...c.map(p => p[0])), Math.max(...c.map(p => p[1]))];
+};
+/** Place proposée pour (x, y) : bloquée dans le local, collée aux murs et aux autres rangées. Renvoie aussi les traits d'aide. */
+function planSnap(o, x, y, L) {
+  x = Math.round(x * 4) / 4;
+  y = Math.round(y * 4) / 4;
+  const b0 = planBox(o, 0, 0),
+    others = L.rows.filter(r => r.R.key !== o.R.key).map(r => planBox(r)),
+    xs = [0, L.w, ...others.flatMap(b => [b[0], b[2]])],
+    ys = [0, L.h, ...others.flatMap(b => [b[1], b[3]])],
+    guides = [];
+  const near = (vals, edges) => {
+    let best = null;
+    for (const e of edges)
+      for (const v of vals) if (Math.abs(v - e.at) < 0.2 && (!best || Math.abs(v - e.at) < Math.abs(best.d))) best = {d: v - e.at, v};
+    return best;
+  };
+  const sx = near(xs, [{at: x + b0[0]}, {at: x + b0[2]}]),
+    sy = near(ys, [{at: y + b0[1]}, {at: y + b0[3]}]);
+  if (sx) {
+    x += sx.d;
+    guides.push(['v', sx.v]);
+  }
+  if (sy) {
+    y += sy.d;
+    guides.push(['h', sy.v]);
+  }
+  // toujours entièrement dans le local
+  x = Math.min(Math.max(x, -b0[0]), L.w - b0[2]);
+  y = Math.min(Math.max(y, -b0[1]), L.h - b0[3]);
+  return {x: +x.toFixed(2), y: +y.toFixed(2), guides};
+}
 document.addEventListener('pointerdown', e => {
   const g = e.target.closest?.('.pe-svg.can [data-pk]');
-  if (!g) return;
+  if (!g || e.button > 0) return;
   const svg = g.ownerSVGElement,
     sid = svg.dataset.salle,
     key = g.dataset.pk,
+    lbl = svg.querySelector(`[data-lk="${CSS.escape(key)}"]`),
     m = svg.getScreenCTM().inverse(),
     at = ev => {
       const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m);
       return [p.x, p.y];
     };
-  const o = planLayout(sid).rows.find(r => r.R.key === key);
+  const L = planLayout(sid),
+    o = L.rows.find(r => r.R.key === key);
   if (!o) return;
   e.preventDefault();
-  const [sx, sy] = at(e);
-  let nx = o.x,
-    ny = o.y,
+  const [sx, sy] = at(e),
+    x0 = e.clientX,
+    y0 = e.clientY;
+  let pos = {x: o.x, y: o.y},
     moved = false;
   g.setPointerCapture?.(e.pointerId);
-  const move = ev => {
-    const [x, y] = at(ev);
-    nx = Math.round((o.x + x - sx) * 4) / 4;
-    ny = Math.round((o.y + y - sy) * 4) / 4;
-    if (Math.abs(x - sx) + Math.abs(y - sy) > 0.05) moved = true;
-    g.setAttribute('transform', `translate(${nx} ${ny}) rotate(${o.a})`);
+  const gl = svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'g'));
+  gl.setAttribute('class', 'pe-guides');
+  const place = p => {
+    g.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${o.a})`);
+    lbl?.setAttribute('x', p.x);
+    lbl?.setAttribute('y', p.y);
   };
-  const up = () => {
+  const move = ev => {
+    if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return; // un simple clic ne déplace rien
+    if (!moved) {
+      moved = true;
+      svg.classList.add('dragging');
+      g.classList.add('drag');
+    }
+    const [x, y] = at(ev);
+    pos = planSnap(o, o.x + x - sx, o.y + y - sy, L);
+    place(pos);
+    gl.innerHTML = pos.guides
+      .map(([k, v]) =>
+        k === 'v' ? `<line x1="${v}" y1="-0.3" x2="${v}" y2="${L.h + 0.3}"/>` : `<line x1="-0.3" y1="${v}" x2="${L.w + 0.3}" y2="${v}"/>`
+      )
+      .join('');
+  };
+  const end = ev => {
     g.removeEventListener('pointermove', move);
-    g.removeEventListener('pointerup', up);
-    g.removeEventListener('pointercancel', up);
+    g.removeEventListener('pointerup', end);
+    g.removeEventListener('pointercancel', end);
+    gl.remove();
+    svg.classList.remove('dragging');
+    g.classList.remove('drag');
     S.planSel = key;
-    if (moved) planPut(sid, key, {x: nx, y: ny});
+    if (ev.type === 'pointercancel')
+      place(o); // geste interrompu : la rangée revient à sa place
+    else if (moved && (pos.x !== o.x || pos.y !== o.y)) planPut(sid, key, {x: pos.x, y: pos.y});
     render();
   };
   g.addEventListener('pointermove', move);
-  g.addEventListener('pointerup', up);
-  g.addEventListener('pointercancel', up);
+  g.addEventListener('pointerup', end);
+  g.addEventListener('pointercancel', end);
+});
+/* Au clavier : flèches = 25 cm (Maj : 1 m), R = tourner de 90° */
+document.addEventListener('keydown', e => {
+  const svg = e.target.closest?.('.pe-svg.can');
+  if (!svg || !S.planSel) return;
+  const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
+  if (!d && e.key.toLowerCase() !== 'r') return;
+  const L = planLayout(svg.dataset.salle),
+    o = L.rows.find(r => r.R.key === S.planSel);
+  if (!o) return;
+  e.preventDefault();
+  if (!d) planPut(svg.dataset.salle, o.R.key, {a: (o.a + 90) % 360});
+  else {
+    const st = e.shiftKey ? 1 : 0.25,
+      x = Math.min(Math.max(o.x + d[0] * st, -planBox(o, 0, 0)[0]), L.w - planBox(o, 0, 0)[2]),
+      y = Math.min(Math.max(o.y + d[1] * st, -planBox(o, 0, 0)[1]), L.h - planBox(o, 0, 0)[3]);
+    planPut(svg.dataset.salle, o.R.key, {x: +x.toFixed(2), y: +y.toFixed(2)});
+  }
+  render();
+  $('.pe-svg.can')?.focus();
 });
 /* Sélection au clic, même pour qui ne peut pas modifier */
 document.addEventListener('click', e => {
@@ -343,7 +436,13 @@ Object.assign(ACT, {
     const s = $('.pe-svg')?.dataset.salle,
       o = s && planLayout(s).rows.find(r => r.R.key === S.planSel);
     if (!o) return;
-    planPut(s, o.R.key, {a: (((o.a + +d.d) % 360) + 360) % 360});
+    // tournée, la rangée reste entièrement dans le local
+    const L = planLayout(s),
+      a = (((o.a + +d.d) % 360) + 360) % 360,
+      b0 = planBox({...o, a}, 0, 0),
+      x = Math.min(Math.max(o.x, -b0[0]), L.w - b0[2]),
+      y = Math.min(Math.max(o.y, -b0[1]), L.h - b0[3]);
+    planPut(s, o.R.key, {a, x: +x.toFixed(2), y: +y.toFixed(2)});
     render();
   },
   'plan-auto': d => {

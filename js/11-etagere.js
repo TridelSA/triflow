@@ -747,9 +747,7 @@ function etgRows0(ls) {
   // jamais renvoyé dans une étagère « autres » au bout de la rangée (c'était un doublon du même numéro)
   const rows = [...by.values()]
     .map(R => {
-      // chaque étagère à sa place, comptée depuis 0 à gauche : celles qui n'ont encore rien sont dessinées vides
-      const max = R.arm ? 0 : Math.max(...R.units.keys());
-      for (let sh = 0; sh < max; sh += 10) if (!R.units.has(sh)) R.units.set(sh, {sh, lvs: {}});
+      // pas d'étagère vide : seules les étagères qui ont des emplacements sont dessinées (demande de Thomas, décembre 2026)
       const units = [...R.units.values()].sort((a, b) => a.sh - b.sh);
       // étage 0 (au sol) : le dessin commence à 0 au lieu de 1
       return {...R, units, b: units.some(u => u.lvs[0]?.length) ? 0 : 1};

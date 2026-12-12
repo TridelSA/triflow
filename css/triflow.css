@@ -3044,3 +3044,27 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 .pv-scene:is([data-v=room],[data-v=zoom]) .plan-iso{pointer-events:auto}
 @media (max-width:760px){.placeholder .pv-scene{min-height:clamp(220px,62vw,300px)}
   .etg-mob .pv-scene .hl-etagere{width:100%;margin:0;justify-self:stretch}}
+/* Plan du local au style des rayons (Hairline) : surfaces blanches, filets fins, la rangée choisie au trait vert */
+.plan-iso{--pl-floor:var(--surface);--pl-grid:color-mix(in srgb,var(--line) 55%,transparent);--pl-wall:transparent;--pl-top:var(--surface);--pl-side:var(--surface);--pl-dk:color-mix(in srgb,var(--ink) 4%,var(--surface));--pl-ln:color-mix(in srgb,var(--ink) 50%,var(--surface));--pl-lo:color-mix(in srgb,var(--ink) 18%,var(--surface));--pl-t:var(--muted);--pl-hi:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+.pl-floor{stroke:var(--pl-lo);stroke-width:.6}
+.pl-wall{fill:none;stroke:var(--pl-lo);stroke-width:.5}
+.pl-side,.pl-top{stroke:var(--pl-ln);stroke-width:.7;transition:fill .25s ease,stroke .25s ease}
+.pl-lv{stroke:var(--pl-lo);stroke-width:.5;opacity:1}
+.pl-post,.pl-div{stroke:var(--pl-ln);stroke-width:.5;opacity:.75}
+.pl-hi .pl-top,.pl-hi .pl-side,.pl-hi .pl-side.dk{fill:var(--pl-hi);stroke:var(--accent);stroke-width:1}
+.pl-hi .pl-lv,.pl-hi .pl-post,.pl-hi .pl-div{stroke:color-mix(in srgb,var(--accent) 45%,var(--surface))}
+@media (hover:hover){.pl-row:hover .pl-top,.pl-row:hover .pl-side{fill:color-mix(in srgb,var(--accent) 7%,var(--surface))}}
+.pl-row.pl-hov .pl-top,.pl-row.pl-hov .pl-side{fill:color-mix(in srgb,#ffd24a 30%,var(--surface));stroke:#b8860b}
+@keyframes pl-glow{0%{fill:var(--pl-top)}30%{fill:color-mix(in srgb,#ffd24a 45%,var(--surface))}100%{fill:var(--pl-hi)}}
+/* Glisser-déposer : planning (aperçu qui suit le pointeur) et plan des locaux (traits d'aide d'équerre) */
+.ps-t{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.ps-ghost{position:fixed;left:0;top:0;z-index:1000;pointer-events:none;margin:0;opacity:.95;box-shadow:0 10px 28px rgba(0,0,0,.18);border-color:var(--accent) !important;background:var(--surface) !important;will-change:transform}
+body.dragging-t,body.dragging-t *{cursor:grabbing !important}
+.wkgrid .pc{transition:background-color .12s ease,box-shadow .12s ease}
+[data-fill]{touch-action:none}
+.pe-guides line{stroke:var(--accent);stroke-width:.03;stroke-dasharray:.12 .08;pointer-events:none}
+.pe-row.drag rect{stroke:var(--accent);stroke-width:.06;fill:var(--accent-soft)}
+.pe-svg.dragging .pe-row:not(.drag){opacity:.75}
+.pe-svg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pe-room{stroke:color-mix(in srgb,var(--ink) 70%,var(--surface));stroke-width:.035}
+.pe-row rect{stroke-width:.03}
