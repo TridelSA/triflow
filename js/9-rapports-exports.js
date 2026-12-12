@@ -526,7 +526,8 @@ function interventionDialog(it, kksId, tache, opts = {}) {
       data.res = !take && merged.size > 0;
       const went = take && it?.res && merged.size > 0;
       const filed = data.statut === 'terminee' && it?.statut !== 'terminee'; // rapport validé : film de l'archivage
-      let recNum = '';
+      let recNum = '',
+        recT = null;
       tx(() => {
         const numero = isNew ? nextNum(date) : it.num;
         if (take)
@@ -552,8 +553,9 @@ function interventionDialog(it, kksId, tache, opts = {}) {
           rec.tacheFait = true;
         }
         recNum = rec.num;
+        recT = tt || null;
       });
-      if (filed) archiveFilm(recNum);
+      if (filed) archiveFilm(recNum, recT);
       if (T && isNew) {
         S.view = 'taches';
         render();

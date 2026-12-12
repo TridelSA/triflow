@@ -74,6 +74,31 @@ function usineSVG(big = false) {
     <path class="u-flow" d="M64 150H158H250V120H368V60H454V20"/><path class="u-flow st" d="M296 70H476V130H504"/><path class="u-flow st" d="M578 186V206"/>
     ${zones}<path class="u-ground" d="M8 203H632"/></svg>`;
 }
+/* Une partie de l'usine dont un retard vient d'être rattrapé (depuis la dernière visite de l'accueil) passe au vert un instant.
+   Le compte des retards par partie est gardé pour la session (sessionStorage tf-uz : même après un rechargement). */
+function uzFixed(calm) {
+  const now = Object.fromEntries(Object.entries(uzCounts()).map(([z, x]) => [z, x.late]));
+  let prev = null;
+  try {
+    prev = JSON.parse(sessionStorage.getItem('tf-uz') || 'null');
+    sessionStorage.setItem('tf-uz', JSON.stringify(now));
+  } catch (e) {}
+  if (!prev || calm) return;
+  for (const [z, n] of Object.entries(now)) {
+    const k = (prev[z] || 0) - n,
+      g = k > 0 && $(`.usine [data-uz="${z}"]`);
+    if (!g) continue;
+    g.classList.add('uz-ok');
+    g._keep = el => el.classList.add('uz-ok'); // une mise à jour de la page pendant l'animation ne la coupe pas
+    setTimeout(() => {
+      g.classList.remove('uz-ok');
+      g._keep = null;
+    }, 2600);
+    const r = $('.uz-read'),
+      u = USINE.find(x => x.z === z);
+    if (r && u) r.textContent = `${u.n} : ${nbs(k, 'retard rattrapé', 'retards rattrapés')}`;
+  }
+}
 function homeUsine() {
   const c = uzCounts(),
     late = Object.values(c).reduce((a, x) => a + x.late, 0);
@@ -381,6 +406,8 @@ function homeAfter() {
       });
   }
   if (!HOME.fil) filRefresh();
+  fxMount();
+  uzFixed(calm);
   const newest = db.mouvements[0]?.id || '';
   if (!calm && !HOME.timer) {
     HOME.timer = setInterval(() => magTick(), 4200);

@@ -3109,10 +3109,23 @@ body.dragging-t,body.dragging-t *{cursor:grabbing !important}
 .pv-etg.pick{margin-top:14px}
 
 /* Archivage d'un rapport (14-archive.js) : la feuille s'enroule et tombe dans le carton */
-.arch-fx{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--ink) 12%,transparent);animation:archIn .2s ease-out;cursor:pointer}
+.arch-fx{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--ink) 12%,transparent);animation:archIn .2s ease-out}
 .arch-fx.out{opacity:0;transition:opacity .3s ease-in}
 .arch-card{width:min(420px,100%);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:8px 16px 16px;text-align:center}
 .arch-card p{margin:0;color:var(--muted);font-variant-numeric:tabular-nums}
 .arch-card b{color:var(--ink);font-weight:600}
 .arch-stage{width:100%;margin:0 auto}
 @keyframes archIn{from{opacity:0}}
+/* chemin depuis l'entrée du local, après un scan (planIsoSVG, PL_SCAN) */
+.pl-walk{stroke-width:1.6}
+.pl-start{fill:var(--accent);stroke:none}
+/* Accueil : le carton des rapports du jour (homeCarton, 14-films.js) */
+.hcarton{display:grid;justify-items:center;gap:4px;margin:4px 0 8px}
+.hcarton .hc-stage{width:min(100%,240px)}
+.hcarton .hl-read{margin:0;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:center}
+.arch-card small{color:var(--muted);font-size:13px}
+.arch-fx{pointer-events:none}
+/* L'usine : une partie dont un retard vient d'être rattrapé passe du rouge au vert (uzFixed) */
+.usine .uz.uz-ok .uz-a{animation:uzOk 2.4s ease-out}
+@keyframes uzOk{0%{fill:color-mix(in srgb,var(--bad) 16%,transparent);stroke:var(--bad)}35%,65%{fill:color-mix(in srgb,var(--accent) 22%,transparent);stroke:var(--accent)}}
+@media (prefers-reduced-motion:reduce){.usine .uz.uz-ok .uz-a{animation:none}}

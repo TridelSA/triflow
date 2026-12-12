@@ -326,7 +326,7 @@ function linkPieceToReport(i, p, lieuId, q) {
   }
   i.pieces = i.pieces.filter(x => x.qte > 0);
 }
-function quickMove(p) {
+function quickMove(p, opts = {}) {
   const places = sortedStock(p).filter(x => !isStatut(getLieu(x.lieuId))),
     mp = mainPlace(p),
     reps = [...new Set([...rapportsPourPieces().slice(0, 30), ...rapportsAvecPiece(p).slice(0, 10)])];
@@ -337,7 +337,7 @@ function quickMove(p) {
   const d = dialog({
     title: esc(p.designation),
     saveLabel: '− Sortir',
-    body: `<p class="qm-ref"><span class="ref">${esc(p.ref)}</span> · ${num(dispo(p))} ${esc(p.unite)} en magasin</p>
+    body: `<p class="qm-ref"><span class="ref">${esc(p.ref)}</span> · ${num(dispo(p))} ${esc(p.unite)} en magasin</p>${opts.scan ? `<div class="qm-where">${etgPieceHTML(p)}</div>` : ''}
       ${places.length ? `<fieldset class="qm-locs"><legend>Où ?</legend>${places.map(place).join('')}</fieldset>` : `<label>Emplacement<input name="lieuTxt" list="dl-lieux" autocomplete="off" placeholder="ex. E1.11 C45 A"></label>`}
       <div class="qm-step" role="group" aria-label="Quantité"><button type="button" class="btn" data-q="-1" aria-label="Un de moins">−</button><input name="qte" type="number" inputmode="decimal" min="0" step="any" value="1" aria-label="Quantité"><button type="button" class="btn" data-q="1" aria-label="Un de plus">+</button></div>
       ${reps.length ? `<label>Pour quel rapport ? <span class="muted">(facultatif)</span><select name="rap"><option value="">Aucun</option>${reps.map(i => `<option value="${i.id}">${esc(i.num)} · ${esc(i.titre || 'Sans titre')}${i.statut !== 'terminee' ? ' (en cours)' : ''}</option>`).join('')}</select></label>` : ''}
@@ -355,6 +355,7 @@ function quickMove(p) {
         go('pieces', p.id);
       };
       dd.classList.add('qm');
+      if (opts.scan) hlMount(); // scanné : la caisse sort de l'étagère, avec le chemin depuis l'entrée du local
       const foot = $('footer', dd),
         inB = document.createElement('button');
       inB.type = 'button';
@@ -395,6 +396,7 @@ function quickMove(p) {
       if (i) linkPieceToReport(i, p, l.id, -sign * q);
     });
     render();
+    if (sign < 0) sortieFilm(p, l, q, i);
     toast(`${p.ref} : ${sign < 0 ? '−' : '+'}${num(q)} ${p.unite}${i ? ' · ' + i.num : ''} · reste ${num(dispo(p))}`, '', true);
   }
   return d;
@@ -501,6 +503,7 @@ function moveDialog(p0, type = 'sortie') {
         }
       });
       render();
+      if (t === 'sortie') sortieFilm(p, l, q, ri);
       toast(`${p.ref} : ${num(total(p))} ${p.unite} en stock`, '', true);
     }
   });

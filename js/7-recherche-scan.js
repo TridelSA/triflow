@@ -184,12 +184,17 @@ function openCode(raw, quick = false) {
   const c = normCode(v);
   const p = (!m || m[1] === 'piece') && (db.pieces.find(x => x.ref.toUpperCase() === c) || (!m ? null : findPiece(v)));
   if (p) {
-    if (quick) quickMove(p);
+    {
+      const full = p.stock.filter(x => x.qte > 0).map(x => x.lieuId);
+      planScanSet(full.length ? full : usualPlaces(p)); // les mêmes endroits que la fiche (etgPieceHTML)
+    }
+    if (quick) quickMove(p, {scan: true});
     else go('pieces', p.id);
     return true;
   }
   const l = (!m || m[1] === 'lieu') && findLieu(c);
   if (l) {
+    planScanSet([l.id]);
     go('lieux', l.id);
     return true;
   }

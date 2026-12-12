@@ -186,7 +186,9 @@ const ACT = {
     const a3 = d.f === 'a3';
     document.body.classList.add('land');
     document.body.classList.toggle('a3', a3);
-    doPrint(fitSheet(planSheetHTML(), a3 ? 396 : 277, a3 ? 271 : 188));
+    printFilm(`Planning, semaine ${isoWeek(S.pweek || planWeek())}`, () =>
+      doPrint(fitSheet(planSheetHTML(), a3 ? 396 : 277, a3 ? 271 : 188))
+    );
   },
   me: () => meDialog(),
   help: () => helpDialog(),

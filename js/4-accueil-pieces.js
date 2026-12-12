@@ -130,6 +130,7 @@ VIEWS.accueil = {
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.num || '').localeCompare(a.num || ''));
     const wk = done.filter(i => i.date >= mon).length;
     const rapports = `<section class="btile bt-r"><div class="bt-h"><span class="bt-i r">${icon('report')}</span><h2>Rapports</h2><span class="bt-badge" title="${plural(wk, 'rapport fait cette semaine', 'rapports faits cette semaine')}"><b>${wk}</b><span class="bb-t"> cette semaine</span></span><button class="bt-go" data-act="wtab" data-w="fait">Ouvrir ›</button></div>
+      ${homeCarton()}
       ${
         done.length
           ? `<ul class="bt-rows br-list">${done

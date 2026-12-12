@@ -72,6 +72,17 @@ const ptsS = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
 const planLbl = R => (R.arm ? R.row.replace(/^armoire\s*/i, 'Arm. ') : R.gen ? R.row : R.row).slice(0, 16);
 
 /** Le local en 3D. hi = clé de la rangée à montrer (en vert, avec une épingle qui tombe). */
+let PL_SCAN = null; // {k: rangée, t} : ouverte par un scan il y a moins de 3 min (le plan montre le chemin depuis l'entrée)
+function planScanSet(ids) {
+  const R = etgAllRows().find(R =>
+    R.units.some(u =>
+      Object.values(u.lvs)
+        .flat()
+        .some(x => ids.includes(x.l.id))
+    )
+  );
+  PL_SCAN = R ? {k: R.key, t: Date.now()} : null;
+}
 function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
   const {rows, w, h} = planLayout(salleId);
   if (!rows.length) return '';
@@ -86,6 +97,20 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
     g += `<line class="pl-grid" x1="${planIso(0, y, 0)[0]}" y1="${planIso(0, y, 0)[1]}" x2="${planIso(w, y, 0)[0]}" y2="${planIso(w, y, 0)[1]}"/>`;
   g += `<polygon class="pl-wall" points="${ptsS([planIso(0, 0, 0), planIso(w, 0, 0), planIso(w, 0, 1.3), planIso(0, 0, 1.3)])}"/>`;
   g += `<polygon class="pl-wall l" points="${ptsS([planIso(0, 0, 0), planIso(0, h, 0), planIso(0, h, 1.3), planIso(0, 0, 1.3)])}"/>`;
+  /* ouvert par un scan (PL_SCAN) : le chemin à pied depuis l'entrée du local (milieu du mur de devant), le long de l'allée,
+     jusque devant la rangée ; tracé au sol, sous les rangées */
+  const ho = PL_SCAN && PL_SCAN.k === hi && Date.now() - PL_SCAN.t < 180000 ? rows.find(o => o.R.key === hi) : null;
+  if (ho) {
+    const r = (ho.a * Math.PI) / 180,
+      n = Math.cos(r) >= 0 ? [-Math.sin(r), Math.cos(r)] : [Math.sin(r), -Math.cos(r)],
+      off = ho.D / 2 + 0.45,
+      F = [ho.x + n[0] * off, ho.y + n[1] * off],
+      E = [w / 2, h],
+      W = [E, [E[0], Math.min(h - 0.4, Math.max(F[1], 0.4))], [F[0], Math.min(h - 0.4, Math.max(F[1], 0.4))], F].map(([x, y]) =>
+        planIso(x, y, 0)
+      );
+    g += `<polyline class="pl-route pl-walk" points="${ptsS(W)}"/><circle class="pl-start" cx="${W[0][0].toFixed(1)}" cy="${W[0][1].toFixed(1)}" r="3"/>`;
+  }
   // rangées, de la plus éloignée à la plus proche
   const sorted = [...rows].sort((a, b) => a.x + a.y - (b.x + b.y));
   let pin = '',
@@ -292,7 +317,10 @@ function scenePlay(sc, now) {
         if (!sc.isConnected || sc._user || sc._v !== 'room') return;
         p.classList.add('go');
         p._keep = plKeep;
-        sc._tm.push(setTimeout(() => sceneSet(sc, 'zoom'), 1100), setTimeout(() => sceneSet(sc, 'rayon'), 3700));
+        sc._tm.push(
+          setTimeout(() => sceneSet(sc, 'zoom'), 1100),
+          setTimeout(() => sceneSet(sc, 'rayon'), 3700)
+        );
       });
     }, 280)
   ];
