@@ -373,7 +373,7 @@ async def main():
           tx(() => { for (const [id, ch] of [['et1', ['C14', 'A']], ['et2', ['C14', 'B']], ['et3', ['C34', 'C']], ['et4', ['C54', 'A']], ['et6', ['C14', 'C']], ['et5', ['A11', 'B']], ['et7', ['A', '21', 'Palette 1']], ['et8', ['A', '21', 'Palette 2']], ['et9', ['Armoire F (informatique)', 'F1']], ['et10', ['Armoire F (informatique)', 'F5']]]) db.lieux.push({id, salleId: s, chemin: ch});
             db.pieces[0].stock.push({lieuId: 'et3', qte: 2}); });
           S.view = 'lieux'; S.sel.lieux = null; S.etg = null; render(); })()"""); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("document.querySelectorAll('[data-hairline=etagere] svg path.caisse').length === 5 && document.querySelector('[data-hairline=etagere]').dataset.rows === '5' && JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).map(c => c.slice(0, 6).join()).join(' ') === '0,0,c,0,0,0 0,0,c,0,1,0 0,0,c,1,0,0.5 0,2,c,0,0,0 0,4,c,0,0,0'"), 'rangée C dessinée : 3 emplacements = 2 caisses empilées + 1 plus haut, 1 seul avec une lettre = une caisse')
+        ok(await pg.evaluate("document.querySelectorAll('[data-hairline=etagere] svg path.caisse').length === 5 && document.querySelector('[data-hairline=etagere]').dataset.rows === '5' && JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).map(c => c.slice(0, 6).join()).join(' ') === '4,0,c,0,0,0 4,0,c,0,1,0 4,0,c,1,0,0.5 4,2,c,0,0,0 4,4,c,0,0,0' && document.querySelector('[data-hairline=etagere]').dataset.units === '5'"), 'rangée C dessinée à l’étagère 4 (0 à 3 vides à leur place) : 3 emplacements = 2 caisses empilées + 1 plus haut, 1 seul avec une lettre = une caisse')
         ok(await pg.evaluate("etgLayout([{cr: 0}], 1)[0].k === 'p' && etgLayout([{cr: 0}, {cr: 1}], 2).every(x => x.k === 'c' && !x.st) && etgLayout([0, 1, 2, 3].map(cr => ({cr})), 2).filter(x => x.st).length === 2"), 'étage : 1 en bas = palette, 2 côte à côte, 4 = 2 × 2')
         ok(await pg.evaluate("document.querySelectorAll('#list .eg-row').length >= 3 && document.querySelectorAll('#list .eg-row.open').length === 1 && document.querySelectorAll('#list .eg-row.open .eg-sh').length === 1 && document.querySelectorAll('#list .eg-row.open .eg-c').length === 5 && document.querySelector('#list .eg-c.full').textContent.startsWith('Caisse') && document.querySelector('#list').scrollWidth <= document.querySelector('#list').clientWidth + 1"), 'liste en texte : rangées, la rangée dessinée ouverte, ses étages en pastilles, sans défilement de côté')
         ok(await pg.evaluate("etgParse({chemin: ['C54', 'A']}).lv === 5 && etgParse({chemin: ['C54', 'A']}).row === 'C' && etgParse({chemin: ['C31', 'A']}).lv === 3 && etgParse({chemin: ['C31', 'A']}).sh === 10 && etgParse({chemin: ['C31', 'A']}).cr === 0 && /étagère 1 · étage 3 · caisse A/.test(etgWords(etgParse({chemin: ['C31', 'A']}))) && etgParse({chemin: ['A', '11', '1']}).sh === 10 && (p => p.row === 'A' && p.sh === 20 && p.lv === 2 && p.pal === 2 && p.cr === null)(etgParse({chemin: ['A', '22', 'Palette 2']})) && etgCode(etgParse({chemin: ['A', '22', 'Palette 2']})) === 'A22 · Palette 2'"), 'codes d’emplacement compris (C45A, A / 11 / 1, A / 22 / Palette 2)')
@@ -397,10 +397,114 @@ async def main():
           const drawn = new Set(rows.flatMap(R => R.units.flatMap(u => Object.values(u.lvs).flat().map(x => x.l.id))));
           for (const id of ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8']) if (!drawn.has(id)) err.push('pas dessiné ' + id);
           const box = document.createElement('div'); box.innerHTML = etgStage(rows[0], [], ''); const st = box.firstChild, it = JSON.parse(st.dataset.items), ids = JSON.parse(st.dataset.ids), at = id => it[ids.indexOf(id)];
+          const u21 = rows[0].units.find(u => Object.values(u.lvs).flat().some(x => x.l.id === 'd1'));
+          for (const id of ['d2', 'd3', 'd7']) if (!(u21.lvs[2] || []).some(x => x.l.id === id)) err.push(id + ' pas sur étagère 1, étage 2');
+          if (rows[0].units.some(u => u.g && Object.values(u.lvs).flat().some(x => ['d1', 'd2', 'd3', 'd4', 'd6', 'd7'].includes(x.l.id)))) err.push('code lisible dans « autres »');
           if (at('d4')[1] !== 0 || at('d1')[1] !== 2 || at('d6')[1] !== 9 || +st.dataset.rows !== 10) err.push('étages ' + [at('d4')[1], at('d1')[1], at('d6')[1], st.dataset.rows]);
           tx(() => { db.lieux = db.lieux.filter(l => l.salleId !== sid); db.salles = db.salles.filter(s => s.id !== sid); });
           return err.join(' ; '); })()""")
         ok(bad3 == '', 'une seule rangée par lettre : D21A, D / 21, D01A (au sol), D91A (étage 9), « D / Sol » tous dans la rangée D ' + bad3)
+        # Contrôle complet des rayons : 14 locaux tirés au hasard (graine fixe), toutes les écritures de code,
+        # lecture « étage d'abord » et « étagère d'abord », sens droite, puis ajout d'étagères, d'étages, de rangées.
+        bad4 = await pg.evaluate("""(() => {
+          let seed = 7; const rnd = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+          const err = [], exp = new Map(), sids = [];
+          const write = (L, a, b, tail, st) => {
+            const d = '' + a + b, l = st % 2 ? L.toLowerCase() : L;
+            if (!tail) return st % 3 === 0 ? [l + d] : [l, d];
+            if (/^Palette/.test(tail)) return [l, d, tail];
+            return [[l + d + tail], [l + d, tail], [l, d, tail], [l + ' ' + d + ' / ' + tail.toLowerCase()]][st % 4];
+          };
+          let n = 0;
+          const add = (sid, L, eg, et, tail, ord) => {
+            const id = 'rz' + (n++), [a, b] = ord === 'etagere' ? [eg, et] : [et, eg];
+            db.lieux.push({id, salleId: sid, chemin: write(L, a, b, tail, rnd(12))});
+            exp.set(id, {sid, L, eg, et});
+          };
+          const verify = tag => {
+            const all = etgAllRows();
+            for (const sid of sids) {
+              const rows = all.filter(R => R.salleId === sid), seen = new Map();
+              for (const R of rows) {
+                if (R.gen) { err.push(tag + ' rangée automatique ' + R.row); continue; }
+                const shs = R.units.map(u => u.sh);
+                if (shs.some((v, i) => v !== i * 10)) err.push(tag + ' ' + R.key + ' étagères ' + shs);
+                if (R.units.some(u => u.g)) err.push(tag + ' ' + R.key + ' étagère « autres »');
+                if (etgCount(R) !== R.units.length + ' ' + plural(R.units.length, 'étagère', 'étagères')) err.push(tag + ' compte ' + R.key);
+                for (const u of R.units) for (const [lv, arr] of Object.entries(u.lvs)) for (const x of arr) {
+                  const e = exp.get(x.l.id);
+                  if (seen.has(x.l.id)) err.push(tag + ' deux fois ' + x.l.id);
+                  seen.set(x.l.id, 1);
+                  if (!e) { err.push(tag + ' inconnu ' + x.l.id); continue; }
+                  if (R.row !== e.L || u.sh !== e.eg * 10 || +lv !== e.et || x.sh !== u.sh) err.push(tag + ' ' + x.l.chemin.join('/') + ' lu ' + R.row + ' ét.' + u.sh / 10 + ' étage ' + lv + ' attendu ' + e.L + ' ét.' + e.eg + ' étage ' + e.et);
+                }
+                const box = document.createElement('div');
+                box.innerHTML = etgStage(R, [], '');
+                const st = box.firstChild, it = JSON.parse(st.dataset.items), ids = JSON.parse(st.dataset.ids), nb = R.units.flatMap(u => Object.values(u.lvs).flat()).length;
+                if (ids.length !== nb || new Set(ids).size !== nb) err.push(tag + ' dessin ' + R.key + ' ' + ids.length + '/' + nb);
+                if (+st.dataset.units !== R.units.length) err.push(tag + ' largeur ' + R.key);
+                ids.forEach((id, i) => {
+                  const e = exp.get(id), pos = R.sens === 'd' ? R.units.length - 1 - e.eg : e.eg;
+                  if (it[i][0] !== pos || it[i][1] !== e.et - (R.b ?? 1)) err.push(tag + ' place dessinée ' + id);
+                });
+                S.etg = R.key;
+                const li = document.createElement('div');
+                li.innerHTML = etgListHTML(db.lieux.filter(l => l.salleId === sid && liveLieu(l)), null).html;
+                const chips = [...li.querySelectorAll('.eg-row.open [data-id]')].map(b => b.dataset.id).filter(id => exp.get(id)?.L === R.row);
+                if (chips.length !== nb || new Set(chips).size !== nb) err.push(tag + ' liste ' + R.key + ' ' + chips.length + '/' + nb);
+              }
+              for (const [id, e] of exp) if (e.sid === sid && !seen.has(id)) err.push(tag + ' manque ' + id);
+            }
+          };
+          tx(() => {
+            for (let s = 0; s < 14; s++) {
+              const sid = 'rzs' + s; sids.push(sid);
+              db.salles.push({id: sid, code: 'E8.' + (10 + s), nom: 'Contrôle ' + s});
+              for (const L of 'ABCDEFGH'.slice(0, 1 + rnd(5))) {
+                const ord = rnd(4) === 0 ? 'etagere' : 'etage';
+                db.reglages.rayons = {...(db.reglages.rayons || {}), [sid + '|' + L]: {ord, sens: rnd(3) === 0 ? 'd' : ''}};
+                for (let eg = 0; eg < 10; eg++) {
+                  if (rnd(3) === 0) continue;
+                  for (let et = 0; et < 10; et++) {
+                    const k = rnd(9);
+                    if (k < 4) continue;
+                    if (k === 4) add(sid, L, eg, et, '', ord);
+                    else if (k === 5) { add(sid, L, eg, et, '', ord); add(sid, L, eg, et, 'A', ord); add(sid, L, eg, et, 'B', ord); }
+                    else if (k === 6) for (const c of 'ABCDEF'.slice(0, 1 + rnd(6))) add(sid, L, eg, et, c, ord);
+                    else if (k === 7) { add(sid, L, eg, et, 'Palette 1', ord); add(sid, L, eg, et, 'Palette 2', ord); }
+                    else add(sid, L, eg, et, 'ABCD'[rnd(4)], ord);
+                  }
+                }
+              }
+            }
+          });
+          verify('départ');
+          // ajouter une étagère au bout, une étagère au milieu, un étage tout en haut, une nouvelle rangée
+          tx(() => {
+            add('rzs0', 'A', 9, 9, 'A', (db.reglages.rayons['rzs0|A'] || {}).ord);
+            add('rzs1', 'A', 0, 0, '', (db.reglages.rayons['rzs1|A'] || {}).ord);
+            add('rzs2', 'A', 5, 9, 'C', (db.reglages.rayons['rzs2|A'] || {}).ord);
+            add('rzs3', 'Z', 3, 4, 'B', 'etage');
+            add('rzs3', 'Z', 3, 4, '', 'etage');
+          });
+          verify('ajout');
+          // changer la lecture d'une rangée : tout est relu
+          tx(() => {
+            const k = 'rzs0|A', o = db.reglages.rayons[k].ord || 'etage', nw = o === 'etage' ? 'etagere' : 'etage';
+            db.reglages.rayons[k] = {ord: nw};
+            for (const [id, e] of exp) if (e.sid === 'rzs0' && e.L === 'A') exp.set(id, {...e, eg: e.et, et: e.eg});
+          });
+          verify('lecture changée');
+          // le dessin se monte vraiment dans la page, sans erreur
+          const host = document.createElement('div'); document.body.appendChild(host);
+          host.innerHTML = etgAllRows().filter(R => sids.includes(R.salleId)).slice(0, 6).map(R => etgStage(R, [], '')).join('');
+          hlMount();
+          if (host.querySelectorAll('svg').length < 6) err.push('dessins non montés ' + host.querySelectorAll('svg').length);
+          host.remove(); hlMount();
+          tx(() => { db.lieux = db.lieux.filter(l => !sids.includes(l.salleId)); db.salles = db.salles.filter(s => !sids.includes(s.id)); for (const k of Object.keys(db.reglages.rayons)) if (sids.some(s => k.startsWith(s + '|'))) delete db.reglages.rayons[k]; });
+          return err.length + ' erreurs sur ' + exp.size + ' emplacements' + (err.length ? ' : ' + err.slice(0, 12).join(' ; ') : '');
+        })()""")
+        ok(bad4.startswith('0 erreurs'), 'contrôle complet des rayons (14 locaux, ajout d’étagères, d’étages, de rangées, lecture changée) : ' + bad4)
         ok(bad == '', 'règle partout : 720 codes (A-D, étages 1-9, étagères 0-9) tous à leur place, C31A = étagère 1 (la 2e), étage 3, caisse A ' + bad)
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere.png'))
         # Dessin des rayons (Options) : rangée B lue « étage puis étagère », qui commence à droite (comme le local E1.21)
@@ -411,10 +515,11 @@ async def main():
         await capture('options-rayons')
         ok(await pg.evaluate("(st => { const it = JSON.parse(st.dataset.items), ids = JSON.parse(st.dataset.ids); return st.dataset.units === '4' && st.dataset.rows === '3' && it[ids.indexOf('rb10')][0] === 3 && it[ids.indexOf('rb10')][1] === 0 && it[ids.indexOf('rb30')][1] === 2 && it[ids.indexOf('rb13')][0] === 0; })(document.querySelector('.ray-v [data-hairline]')) && etgCode(etgParse(get('lieux', 'rb21'))) === 'B21' && /étagère 1 · étage 2/.test(etgWords(etgParse(get('lieux', 'rb21'))))"), 'rangée B : B10 en bas à droite, B30 au-dessus, Bx3 à gauche')
         await pg.evaluate("tx(() => { db.lieux = db.lieux.filter(l => !/^rb/.test(l.id)); delete db.reglages.rayons; }); S.view = 'lieux'; S.sel.lieux = null; S.etg = null; render()"); await pg.wait_for_timeout(300)
-        box = await pg.evaluate("(() => { const r = document.querySelector('[data-hairline=etagere]').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()")
+        box = await pg.evaluate("(() => { const e = document.querySelector('[data-hairline=etagere]'); e.scrollIntoView({block: 'center'}); const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()")
+        await pg.wait_for_timeout(300)
         found = False
-        for gy in range(25, 85, 2):
-            for gx in range(20, 80, 2):
+        for gy in range(10, 95, 2):
+            for gx in range(4, 98, 2):
                 await pg.mouse.move(box[0] + box[2] * gx / 100, box[1] + box[3] * gy / 100)
                 if 'C34C' in (await pg.inner_text('.hl-read')): found = True; break
             if found: break
@@ -426,7 +531,7 @@ async def main():
         await pg.evaluate("S.sel.lieux = null; render()"); await pg.wait_for_timeout(100)
         await pg.click('#list .eg-rh'); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("document.querySelector('.etg-h b').textContent === 'Rangée A' && document.querySelector('#list .eg-row.open .eg-rh b').textContent === 'Rangée A'"), 'liste : un clic sur une rangée l’ouvre et la montre à droite')
-        ok(await pg.evaluate("(t => t.includes('Palette 1') && t.includes('Palette 2'))(document.querySelector('#list .eg-row.open').textContent) && (s => s.includes('0,1,p,0,2,0') && s.includes('0,1,p,1,2,0'))(JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).map(c => c.slice(0, 6).join()).join(' '))"), 'palettes numérotées : côte à côte sur leur étage')
+        ok(await pg.evaluate("(t => t.includes('Palette 1') && t.includes('Palette 2'))(document.querySelector('#list .eg-row.open').textContent) && (s => s.includes('1,1,p,0,2,0') && s.includes('1,1,p,1,2,0'))(JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).map(c => c.slice(0, 6).join()).join(' '))"), 'palettes numérotées : côte à côte sur leur étage')
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere-palettes.png'))
         await pg.evaluate("tx(() => { getLieu('et5').chemin = ['A', '11', 'Palette 1']; }); render()"); await pg.wait_for_timeout(500)
         ok(await pg.evaluate("JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).some(q => q[1] === 0 && q[2] === 'p')"), 'étagère : palette tout en bas (posée par terre)')
