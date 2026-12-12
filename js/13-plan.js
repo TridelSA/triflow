@@ -89,7 +89,8 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false) {
   // rangées, de la plus éloignée à la plus proche
   const sorted = [...rows].sort((a, b) => a.x + a.y - (b.x + b.y));
   let pin = '',
-    hp = null;
+    hp = null,
+    hb = null;
   for (const o of sorted) {
     const c = planCorners(o),
       on = o.R.key === hi;
@@ -122,7 +123,11 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false) {
       f += `<line class="pl-div" x1="${a1[0].toFixed(1)}" y1="${a1[1].toFixed(1)}" x2="${a2[0].toFixed(1)}" y2="${a2[1].toFixed(1)}"/>`;
     }
     const top = planIso(o.x, o.y, o.H);
-    if (on) hp = planIso(o.x, o.y, o.H * 0.6);
+    if (on) {
+      hp = planIso(o.x, o.y, o.H * 0.6);
+      const q = c.flatMap(([x, y]) => [planIso(x, y, 0), planIso(x, y, o.H)]);
+      hb = [Math.min(...q.map(p => p[0])), Math.min(...q.map(p => p[1])), Math.max(...q.map(p => p[0])), Math.max(...q.map(p => p[1]))];
+    }
     pts.push(...c.map(([x, y]) => planIso(x, y, o.H)), [top[0], top[1] - (on ? 56 : 18)]);
     g += `<g class="pl-row${on ? ' pl-hi' : ''}" data-act="plan-row" data-k="${esc(o.R.key)}" tabindex="0" role="button" aria-label="${esc(etgName(o.R))}"><title>${esc(etgName(o.R))}</title>${f}<text class="pl-t" x="${top[0].toFixed(1)}" y="${(top[1] - (on ? 48 : 5)).toFixed(1)}">${esc(planLbl(o.R))}</text></g>`;
     if (on)
@@ -137,13 +142,15 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false) {
   // zoom (fiche pièce) : la caméra s'approche de la rangée, sans sortir du local ; dessin rogné au cadre (pas de bord vide)
   let cam = '';
   if (zoom && hp) {
-    // origine du repère (0, 0) : la rangée vient au centre du cadre, agrandie z fois
-    const z = Math.min(2.2, Math.max(1.1, vw / 300)),
-      tx = x0 + vw / 2 - z * hp[0],
-      ty = y0 + vh * 0.6 - z * hp[1]; // un peu sous le milieu : l'épingle a la place au-dessus
+    // départ : tout le local dans le cadre ; arrivée : le rayon en grand, au centre
+    const bw = hb[2] - hb[0],
+      bh = hb[3] - hb[1],
+      z = Math.min(6, Math.max(1, Math.min(vw / (bw * 1.4), vh / (bh * 1.4)))),
+      tx = x0 + vw / 2 - z * (hb[0] + bw / 2),
+      ty = y0 + vh / 2 - z * (hb[1] + bh / 2);
     cam = `transform-origin:0 0;transform:translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${z.toFixed(2)})`;
   }
-  return `<div class="plan-iso ${cls}${cam ? ' pl-zm' : ''}" data-anim="${esc(hi || '')}"><svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${vw.toFixed(0)} ${vh.toFixed(0)}" ${cam ? 'preserveAspectRatio="xMidYMid slice" ' : ''}role="img" aria-label="Plan du local ${esc(salleCode(getSalle(salleId)))}">${cam ? `<g class="pl-cam" style="${cam}">${g}${pin}</g>` : g + pin}</svg></div>`;
+  return `<div class="plan-iso ${cls}${cam ? ' pl-zm' : ''}" data-anim="${esc(hi || '')}"><svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${vw.toFixed(0)} ${vh.toFixed(0)}" role="img" aria-label="Plan du local ${esc(salleCode(getSalle(salleId)))}">${cam ? `<g class="pl-cam" style="${cam}">${g}${pin}</g>` : g + pin}</svg></div>`;
 }
 /** Rejoue l'animation (épingle qui tombe, rangée qui s'allume) quand le plan montre une autre rangée. */
 function planAnim() {
@@ -258,6 +265,12 @@ document.addEventListener('click', e => {
   render();
 });
 Object.assign(ACT, {
+  'plan-replay': (d, el) => {
+    const p = el.closest('.pv-scene')?.querySelector('.plan-iso');
+    if (!p) return;
+    p._played = null;
+    planAnim();
+  },
   'plan-row': d => {
     S.etg = d.k;
     S.sel.lieux = null;

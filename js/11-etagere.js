@@ -254,7 +254,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     for (let u = 0; u < UNITS; u++) {
       const X = u * (W1 + SG),
         // rayonnage : chaque étagère s'arrête à son dernier étage occupé (pas d'étage vide ni de toit au-dessus)
-        tu = ARM ? ROWS - 1 : Math.max(0, ...list.filter(q => q[0] === u).map(q => q[1])),
+        tu = ROWS - 1, // même hauteur pour toutes les étagères du rayonnage (le dernier étage peut être vide)
         Hu = ARM ? H : zl(tu); // montants coupés au dernier étage : le matériel est posé dessus, rien au-dessus
       if (ARM) {
         // armoire : fond, côté gauche et socle pleins (le côté droit est dessiné après le contenu)
@@ -866,7 +866,7 @@ const etgPieces = R =>
 /** Quantité totale rangée dans un emplacement (pour voir ce qui change). */
 const etgQty = id => contentsOf(id).reduce((a, x) => a + (+x.qte || 0), 0);
 /** Le dessin d'une rangée. focus = emplacements à sortir (recherche, pièce), rest = texte sous le dessin. */
-function etgStage(R, focus, rest, cls = '', delay = 0) {
+function etgStage(R, focus, rest, cls = '', delay = 0, before = '') {
   const b = R.b ?? 1,
     rows =
       Math.max(
@@ -901,7 +901,7 @@ function etgStage(R, focus, rest, cls = '', delay = 0) {
         ids.push(x.l.id);
       }
   });
-  return `<div class="hl-etagere ${cls}" data-hairline="etagere" role="img" aria-label="${esc(etgName(R))} : chaque caisse est un emplacement" data-kind="${R.arm ? 'armoire' : 'rayon'}" data-units="${R.units.length}" data-rows="${rows}" data-items="${esc(JSON.stringify(items))}" data-labels="${esc(JSON.stringify(labels))}" data-ids="${esc(JSON.stringify(ids))}" data-focus="${esc(JSON.stringify((focus || []).filter(id => ids.includes(id))))}" data-rest="${esc(rest)}"${delay ? ` data-fdelay="${delay}"` : ''}></div><p class="hl-read" aria-live="polite">${esc(rest)}</p>`;
+  return `${before ? `<div class="pv-scene">${before}` : ''}<div class="hl-etagere ${cls}" data-hairline="etagere" role="img" aria-label="${esc(etgName(R))} : chaque caisse est un emplacement" data-kind="${R.arm ? 'armoire' : 'rayon'}" data-units="${R.units.length}" data-rows="${rows}" data-items="${esc(JSON.stringify(items))}" data-labels="${esc(JSON.stringify(labels))}" data-ids="${esc(JSON.stringify(ids))}" data-focus="${esc(JSON.stringify((focus || []).filter(id => ids.includes(id))))}" data-rest="${esc(rest)}"${delay ? ` data-fdelay="${delay}"` : ''}></div>${before ? '</div>' : ''}<p class="hl-read" aria-live="polite">${esc(rest)}</p>`;
 }
 /** Emplacements d'une rangée qui répondent à la recherche (code, note, pièce rangée). */
 function etgMatch(R, q) {
@@ -970,22 +970,26 @@ function etgPieceHTML(p) {
       : '';
   return `<section class="pv-etg"><div class="pv-etg-t"><div><span class="pv-kl">${R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span><b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span></div>${tabs}</div>
     <ul class="pv-etg-w">${here.map(x => `<li>${icon('box')}<span>${esc(etgWords(x))}</span></li>`).join('')}</ul>
-    ${planIsoSVG(R.salleId, R.key, 'pl-pv', true)}
     ${etgStage(
       R,
       here.map(x => x.l.id),
       `${etgName(R)} · ${here.map(etgCode).join(', ')}`,
       'small',
-      1300
+      2400,
+      etgSceneHTML(R)
     )}</section>`;
 }
+/** Fiche pièce ou emplacement : d'abord tout le local, la caméra zoome sur le rayon, puis le rayon prend la place du plan
+ *  (même case, `.pv-scene`) et le tiroir s'ouvre. « Le local » rejoue l'animation. */
+const etgSceneHTML = R =>
+  `${planIsoSVG(R.salleId, R.key, 'pl-pv', true)}<button type="button" class="pv-loc" data-act="plan-replay" title="Revoir le local">${icon('home')}<span>Le local</span></button>`;
 /** Fiche d'un emplacement : le dessin de sa rangée, lui sorti. */
 function etgLieuHTML(l) {
   const R = etgAllRows().find(R => R.units.some(u => Object.values(u.lvs).some(a => a.some(x => x.l.id === l.id))));
   if (!R) return '';
   const x = R.units.flatMap(u => Object.values(u.lvs).flat()).find(x => x.l.id === l.id);
   return `<section class="block pv-etg lieu-etg"><div class="pv-etg-t"><div><span class="pv-kl">${R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span><b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span></div></div>
-    <ul class="pv-etg-w"><li>${icon('box')}<span>${esc(etgWords(x))}</span></li></ul>${planIsoSVG(R.salleId, R.key, 'pl-pv', true)}${etgStage(R, [l.id], `${etgName(R)} · ${etgCode(x)}`, 'small', 1300)}</section>`;
+    <ul class="pv-etg-w"><li>${icon('box')}<span>${esc(etgWords(x))}</span></li></ul>${etgStage(R, [l.id], `${etgName(R)} · ${etgCode(x)}`, 'small', 2400, etgSceneHTML(R))}</section>`;
 }
 /** Liste de gauche, en texte : une ligne par rangée (cliquer = l'ouvrir et la voir dessinée à droite) ;
  *  ouverte, une ligne par étagère et par étage (du haut vers le bas), avec ses emplacements en pastilles. Rend {html, rest}. */

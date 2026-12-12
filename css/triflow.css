@@ -3009,3 +3009,24 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 .pl-row.pl-hov .pl-top{fill:#ffd24a}
 .pl-row.pl-hov .pl-side{fill:color-mix(in srgb,#ffd24a 45%,var(--pl-side))}
 .pl-row.pl-hov .pl-t{fill:var(--pl-t);font-weight:600}
+/* Fiche pièce / emplacement : une seule case (.pv-scene) : le local entier, zoom sur le rayon, puis le rayon apparaît à sa place */
+.pv-scene{grid-column:2;grid-row:1 / span 3;position:relative;display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:340px;justify-self:center;overflow:hidden;border-radius:var(--r-md)}
+.pv-etg .pv-scene > *{grid-area:1 / 1}
+.pv-etg .pv-scene .hl-etagere{max-width:none}
+.pv-scene .plan-iso{position:relative;margin:0;z-index:1;opacity:0;pointer-events:none;align-self:stretch}
+.pv-scene .plan-iso svg{position:absolute;inset:0;width:100%;height:100% !important;max-height:none !important;border-radius:0;background:var(--pl-floor)}
+.pv-scene .plan-iso.go{animation:pl-out 2.1s linear both}
+.pv-scene .plan-iso.go .pl-cam{animation:pl-zoom2 1.2s .6s cubic-bezier(.45,0,.2,1) both}
+.pv-scene .plan-iso.go .pl-drop,.pv-scene .plan-iso.go .pl-shadow{animation-delay:.1s}
+.pv-scene .plan-iso.go .pl-hi .pl-top{animation-delay:.2s}
+.pv-scene .plan-iso.go ~ .hl-etagere{animation:hl-in .5s 1.7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pl-out{0%,80%{opacity:1}100%{opacity:0}}
+@keyframes pl-zoom2{from{transform:none}}
+@keyframes hl-in{from{opacity:0;scale:.82}}
+.pv-loc{position:absolute;top:6px;left:6px;z-index:2;display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font:inherit;font-size:var(--t-sm);cursor:pointer;align-self:start;justify-self:start}
+.pv-loc .ico{width:14px;height:14px}
+@media (hover:hover){.pv-loc:hover{color:var(--ink);border-color:var(--accent-line)}}
+@media (prefers-reduced-motion:reduce){.pv-scene .plan-iso.go,.pv-scene .plan-iso.go .pl-cam,.pv-scene .plan-iso.go ~ .hl-etagere{animation:none}}
+@media (max-width:760px){.pv-scene{grid-column:1;grid-row:auto;max-width:none}.pv-loc{min-height:36px}}
+/* Ordinateur : la case local → rayon prend plus de place que le texte */
+@media (min-width:761px){.pv-etg{grid-template-columns:minmax(180px,.8fr) minmax(0,1.5fr)}.pv-scene{max-width:560px}}
