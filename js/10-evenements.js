@@ -236,6 +236,76 @@ const ACT = {
     S.sel.interventions = null;
     go('interventions');
   },
+  tsort(d) {
+    S.tsort = d.k || '';
+    render();
+  },
+  /* Choisir plusieurs travaux */
+  'tpick-on'() {
+    S.tpick = new Set();
+    S.sel.taches = null;
+    render();
+  },
+  'tpick-off'() {
+    S.tpick = null;
+    render();
+  },
+  tpick(d) {
+    if (!S.tpick) return;
+    S.tpick.has(d.id) ? S.tpick.delete(d.id) : S.tpick.add(d.id);
+    render();
+  },
+  'tpick-all'() {
+    const ids = filteredTaches().map(t => t.id);
+    S.tpick = ids.every(id => S.tpick.has(id)) ? new Set() : new Set(ids);
+    render();
+  },
+  'tpick-who'() {
+    const ts = [...S.tpick].map(id => get('taches', id)).filter(Boolean);
+    if (!ts.length) return;
+    const gs = db.listes.groupes.filter(g => db.personnes.some(p => p.groupe === g && p.actif !== false && live(p))),
+      ps = db.personnes.filter(p => p.actif !== false && live(p)).sort(persSort),
+      fs = db.listes.fournisseurs.filter(n => !(db.listes.fournArch || []).includes(n));
+    dialog({
+      title: `Donner ${ts.length} ${plural(ts.length, 'travail', 'travaux')} à…`,
+      saveLabel: 'Donner',
+      body: `<label>Pour qui ?<select name="who"><option value="">N’importe qui</option><optgroup label="Corps de métier">${gs.map(g => opt('g:' + g, g, '')).join('')}</optgroup><optgroup label="Personne">${ps.map(p => opt('p:' + p.id, persName(p), '')).join('')}</optgroup>${fs.length ? `<optgroup label="Entreprise">${fs.map(n => opt('f:' + n, n, '')).join('')}</optgroup>` : ''}</select></label>`,
+      onSave(f) {
+        const id = val(f, 'who'),
+          assign = id ? {type: {g: 'groupe', p: 'personne', f: 'four'}[id[0]], v: id.slice(2)} : {type: 'groupe', v: ''};
+        tx(() => ts.forEach(t => (t.assign = {...assign})));
+        render();
+        toast(
+          `${ts.length} ${plural(ts.length, 'travail donné', 'travaux donnés')} à ${id ? assignLabel(assign) : 'n’importe qui'}`,
+          '',
+          true
+        );
+      }
+    });
+  },
+  'tpick-prio'() {
+    const ts = [...S.tpick].map(id => get('taches', id)).filter(t => t && isPetit(t));
+    if (!ts.length) return toast('Les travaux qui reviennent n’ont pas d’urgence', 'bad');
+    dialog({
+      title: `Urgence de ${ts.length} ${plural(ts.length, 'travail', 'travaux')}`,
+      saveLabel: 'Changer',
+      body: `<div class="pills" role="radiogroup" aria-label="Urgence">${['basse', 'normale', 'haute'].map(k => sp('prio', k, PRIO[k][0], 'normale', 'p-' + k)).join('')}</div>`,
+      onSave(f) {
+        const pr = f.querySelector('input[name=prio]:checked')?.value || 'normale';
+        tx(() => ts.forEach(t => (t.prio = pr)));
+        render();
+        toast(`Urgence changée : ${PRIO[pr][0].toLowerCase()}`, '', true);
+      }
+    });
+  },
+  'tpick-arch'() {
+    const ts = [...S.tpick].map(id => get('taches', id)).filter(t => t && !t.arch);
+    if (!ts.length) return;
+    tx(() => ts.forEach(t => (t.arch = todayISO())));
+    S.tpick = new Set();
+    render();
+    toast(`${ts.length} ${plural(ts.length, 'travail archivé', 'travaux archivés')}`, '', true);
+  },
   tf(d) {
     if (S.view !== 'taches') {
       S.tf = d.f || '';

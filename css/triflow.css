@@ -3149,3 +3149,17 @@ body.dragging-t,body.dragging-t *{cursor:grabbing !important}
 .hl-etagere svg .vfd-scr{fill:#2c3a46}
 :where(:root[data-theme="dark"]) .hl-etagere svg .o-variateur{fill:#4b525a}
 @media (prefers-color-scheme:dark){:where(:root:not([data-theme="light"])) .hl-etagere svg .o-variateur{fill:#4b525a}}
+/* Travaux : « Choisir plusieurs » (cases à cocher, barre d'actions collée en haut de la liste) et saisie de plusieurs lignes */
+.tpick-bar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;padding:8px 10px;background:var(--surface);border:1px solid var(--accent);border-radius:12px}
+.tpick-bar .tp-n{font-variant-numeric:tabular-nums;margin-right:2px}
+.tpick-bar .tp-acts{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.trow.tpk td:first-child{position:relative;padding-left:44px}
+.tpk-box{position:absolute;left:12px;top:50%;translate:0 -50%;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--line);background:var(--surface);display:grid;place-items:center;color:#fff}
+.tpk-box .ico{width:14px;height:14px}
+.trow.tpk.sel .tpk-box{background:var(--accent);border-color:var(--accent)}
+textarea.t-title{resize:none;overflow:hidden;line-height:1.35;font-family:inherit;display:block;width:100%}
+.t-multi{margin:-4px 0 4px}
+@media (max-width:760px){.tpick-bar{top:0}.tpick-bar .btn{min-height:44px}}
+.tpick-bar{display:grid;grid-template-columns:auto auto 1fr auto}
+.tpick-bar .tp-acts{grid-column:1/-1;grid-row:2;flex-wrap:wrap}
+.tpick-bar [data-act=tpick-off]{grid-column:4}

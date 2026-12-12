@@ -110,6 +110,26 @@ function filteredTaches() {
       petitSort(a, b)
   );
 }
+/* Trier la liste des travaux : par date (groupes habituels), par qui, par installation */
+const T_SORT = [
+  ['', 'Par date'],
+  ['qui', 'Par qui'],
+  ['inst', 'Par installation']
+];
+function tSortKey(t) {
+  if (S.tsort === 'qui') return t.assign?.v ? assignLabel(t.assign) : '~Pour n’importe qui';
+  const k = getKks(t.kksId);
+  return k ? sysLabel(k.code) || k.code.slice(0, 4) : '~Sans équipement';
+}
+/* « Choisir plusieurs » : on coche des travaux, puis on les donne à quelqu'un, on change l'urgence ou on les archive d'un coup */
+function tpickBar(rows) {
+  if (!S.tpick) return '';
+  const n = S.tpick.size,
+    all = rows.length && rows.every(t => S.tpick.has(t.id));
+  return `<div class="tpick-bar" role="toolbar" aria-label="Travaux choisis"><span class="tp-n"><b>${n}</b> ${plural(n, 'choisi', 'choisis')}</span><button class="btn small" data-act="tpick-all">${all ? 'Aucun' : 'Tous'}</button>
+    <span class="tp-acts"><button class="btn small" data-act="tpick-who" ${n ? '' : 'disabled'}>${icon('person')}Donner à…</button><button class="btn small" data-act="tpick-prio" ${n ? '' : 'disabled'}>${icon('bell')}Urgence…</button><button class="btn small" data-act="tpick-arch" ${n ? '' : 'disabled'}>${icon('archive')}Archiver</button></span>
+    <button class="btn small primary" data-act="tpick-off">Fini</button></div>`;
+}
 /* Pastille « Par installation » (ou le système choisi, avec × pour l'enlever) */
 const wsysChip = () =>
   `<span class="fm fm-btn ${S.wsys ? 'set' : ''}"><button type="button" class="fm-b" data-act="wsys"><span class="fm-l">Installation</span><b class="fm-v">${S.wsys ? (uzOf(S.wsys) ? esc(uzOf(S.wsys).n) : `${esc(S.wsys)}<span class="ws-n"> · ${esc(sysName(S.wsys))}</span>`) : 'Toute l’usine'}</b>${icon('chev')}</button>${S.wsys ? `<button type="button" class="fm-x" data-act="wsys-clear" aria-label="Retirer le filtre d’installation">×</button>` : ''}</span>`;
@@ -198,7 +218,13 @@ function pourOther(on) {
 function tacheRow(t, withSel = true) {
   const k = getKks(t.kksId),
     run = openRun(t),
-    off = t.actif === false;
+    off = t.actif === false,
+    pick = withSel && S.tpick,
+    on = pick && S.tpick.has(t.id);
+  if (pick)
+    return `<tr data-act="tpick" data-id="${t.id}" class="trow tpk tk-${off ? 'fait' : run ? 'run' : tKey(t)} ${on ? 'sel' : ''}" tabindex="0" role="checkbox" aria-checked="${!!on}">
+    <td><span class="tpk-box">${on ? icon('check') : ''}</span><span class="des">${esc(t.titre)}</span><span class="sub">${k ? esc(k.code) + ' · ' : ''}${esc(t.assign?.v ? assignLabel(t.assign) : 'N’importe qui')}</span></td>
+    <td class="num"><span class="trow-r">${off ? '<span class="chip ok">Fait</span>' : dueInfo(t).chip}</span></td></tr>`;
   return `<tr data-act="${withSel ? 'select' : 'goto'}" ${withSel ? '' : 'data-view="taches"'} data-id="${t.id}" class="trow tk-${off ? 'fait' : run ? 'run' : tKey(t)} ${withSel && S.sel.taches === t.id ? 'sel' : ''}" tabindex="0">
     <td><span class="des">${t.demande && !t.demande.ok ? '<span class="chip info dem">Demande</span> ' : ''}${esc(t.titre)}</span><span class="sub">${k ? esc(k.code) + ' · ' : ''}${esc(assignLabel(t.assign))}${isPetit(t) ? '' : ` · <span class="rep">${icon('repeat')}${esc(freqLabel(t.freq))}</span>`}</span>${!off && !run ? `<span class="mdue">${dueInfo(t).chip}</span>` : ''}</td>
     <td class="num"><span class="trow-r">${off ? '<span class="chip ok">Fait</span>' : run ? '<span class="chip info">En cours</span>' : dueInfo(t).chip}${!off && !run && !t.arch ? `<button class="tick" data-act="do-tache" data-id="${t.id}" title="C’est fait" aria-label="C’est fait : ${esc(t.titre)}">${icon('check')}</button>` : ''}</span></td></tr>`;
@@ -241,7 +267,11 @@ VIEWS.taches = {
               on: S.tf === k
             }))
           ]
-        )}${wsysChip()}</div>`;
+        )}${wsysChip()}${fmenu(
+          'Trier',
+          T_SORT.find(x => x[0] === (S.tsort || ''))[1],
+          T_SORT.map(([k, l]) => ({act: 'tsort', data: {k}, l, on: (S.tsort || '') === k}))
+        )}${S.tpick ? '' : `<span class="fm fm-btn"><button type="button" class="fm-b" data-act="tpick-on"><span class="fm-l">Choisir</span><b class="fm-v">plusieurs</b></button></span>`}</div>${tpickBar(rows)}`;
     if (!rows.length)
       return (
         head +
@@ -257,6 +287,18 @@ VIEWS.taches = {
       );
     const grp = {},
       gk = t => tKey(t);
+    if (S.tsort) {
+      // trié par qui ou par installation : une section par valeur, dans l'ordre alphabétique, « sans » à la fin
+      const by = {};
+      for (const t of rows) (by[tSortKey(t)] ||= []).push(t);
+      const keys = Object.keys(by).sort((a, b) => (a[0] === '~') - (b[0] === '~') || coll.compare(a, b));
+      return `${head}${chips}<div class="tbl-wrap"><table class="tbl">${keys
+        .map(
+          k2 =>
+            `<tbody><tr class="grp"><th colspan="2"><span>${esc(k2.replace(/^~/, ''))}</span> <span class="muted" style="font-family:var(--f-body);font-size:.8rem">${by[k2].length}</span></th></tr>${by[k2].map(t => tacheRow(t)).join('')}</tbody>`
+        )
+        .join('')}</table></div>`;
+    }
     rows.forEach(t => (grp[gk(t)] ||= []).push(t));
     const sec = (key, title) =>
       grp[key]?.length
@@ -361,7 +403,11 @@ function tacheDialog(t, kksId) {
   dialog({
     title: isNew ? 'Nouveau travail' : 'Modifier le travail',
     cls: 'tdlg',
-    body: `<input class="t-title" name="titre" value="${esc(v.titre)}" required placeholder="Quel travail ? ex. Changer le néon de l’atelier" aria-label="Quel travail ?" autocomplete="off">
+    body: `${
+      isNew
+        ? `<textarea class="t-title" name="titre" rows="1" required placeholder="Quel travail ? ex. Changer le néon de l’atelier" aria-label="Quel travail ? (plusieurs : un par ligne)" autocomplete="off"></textarea><p class="hint t-multi">Plusieurs travaux d’un coup : un par ligne</p>`
+        : `<input class="t-title" name="titre" value="${esc(v.titre)}" required placeholder="Quel travail ? ex. Changer le néon de l’atelier" aria-label="Quel travail ?" autocomplete="off">`
+    }
       <p class="t-sum" data-sum aria-live="polite"></p>
       <div class="fgrp"><span class="fl">${icon('calendar')}Quand ?</span>
         <div class="pills" role="radiogroup" aria-label="Quand ?">${sp('quand', 'asap', 'Dès que possible', quand0)}${sp('quand', 'date', 'À une date', quand0)}${sp('quand', 'rec', `${icon('repeat')}Ça revient`, quand0)}</div>
@@ -443,7 +489,15 @@ function tacheDialog(t, kksId) {
           !rec && prio === 'haute' ? '<b class="hot">urgent</b>' : '',
           kk ? `sur <b class="mono">${esc(kk)}</b>` : ''
         ].filter(Boolean);
-        $('[data-sum]', d).innerHTML = bits.join(' · ');
+        // plusieurs lignes = plusieurs travaux : le bouton le dit
+        const nl = isNew ? f.elements.titre.value.split('\n').filter(x => x.trim()).length : 1;
+        if (isNew) {
+          const ta = f.elements.titre;
+          ta.style.height = 'auto';
+          ta.style.height = Math.min(ta.scrollHeight + 2, 260) + 'px';
+          $('button[type=submit]', d).textContent = nl > 1 ? `Créer ${nl} travaux` : 'Enregistrer';
+        }
+        $('[data-sum]', d).innerHTML = (nl > 1 ? `<b>${nl} travaux</b> · ` : '') + bits.join(' · ');
       };
       f.addEventListener('input', u);
       f.addEventListener('change', u);
@@ -491,11 +545,20 @@ function tacheDialog(t, kksId) {
         rapport: 'oui',
         ...(petit ? {kind: 'petit', prio: rv('prio') || 'normale'} : {kind: 'rec'})
       };
+      const lines = isNew
+        ? titre
+            .split('\n')
+            .map(x => x.trim())
+            .filter(Boolean)
+        : [titre];
       tx(() => {
         if (isNew) {
-          const x = {id: uid(), actif: true, ...data};
-          db.taches.push(x);
-          S.sel.taches = x.id;
+          for (const l of lines) {
+            const x = {id: uid(), actif: true, ...data, titre: l, points: [...data.points]};
+            db.taches.push(x);
+            S.sel.taches = x.id;
+          }
+          if (lines.length > 1) S.sel.taches = null;
         } else {
           Object.assign(t, data, petit && t.actif === false && isPetit(t) ? {} : {actif: true});
           delete t.arret;
@@ -504,7 +567,11 @@ function tacheDialog(t, kksId) {
       S.view = 'taches';
       S.tf = '';
       render();
-      toast(isNew ? 'Travail ajouté' : 'Enregistré');
+      toast(
+        isNew ? (lines.length > 1 ? `${lines.length} travaux ajoutés` : 'Travail ajouté') : 'Enregistré',
+        '',
+        isNew && lines.length > 1
+      );
     }
   });
 }
