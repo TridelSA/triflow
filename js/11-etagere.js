@@ -3,7 +3,7 @@
  * Une rangée = ses étagères côte à côte. Une étagère = 2 caisses de large, chaque étage 2 caisses de haut.
  * Ce qui est dessiné sur un étage dépend du nombre d'emplacements de cet étage (etgLayout) :
  *   0 → rien ; 1 → une palette à l'étage du bas, sinon des pièces en vrac (pas de caisse) ;
- *   2 → deux caisses côte à côte ; 3 → deux caisses l'une sur l'autre + une à côté un peu plus haut (sur une cale) ;
+ *   2 → deux caisses côte à côte ; 3 → trois caisses côte à côte (la place vide n'est pas dessinée) ;
  *   4 → 2 × 2 (A B en bas, C D dessus).
  * Page Emplacements : liste de gauche (etgListHTML) et dessin à droite quand rien n'est choisi (etagereHTML).
  * Survol = code + pièces, clic = ouvre l'emplacement, ‹ › = rangée précédente / suivante.
@@ -73,9 +73,9 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     [0, 0, 'p', 0, 0, 0],
     [0, 1, 'c', 0, 0, 0],
     [0, 1, 'c', 1, 0, 0],
-    [0, 2, 'c', 0, 0, 0],
-    [0, 2, 'c', 0, 1, 0],
-    [0, 2, 'c', 1, 0, 0.5],
+    [0, 2, 'c', 0, 0, 0, '', 3],
+    [0, 2, 'c', 1, 0, 0, '', 3],
+    [0, 2, 'c', 2, 0, 0, '', 3],
     [1, 0, 'p', 0, 0, 0],
     [1, 1, 'c', 0, 0, 0],
     [1, 1, 'c', 1, 0, 0],
@@ -377,8 +377,11 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
             it.s = it.objs[it.objs.length - 1];
           };
           if (q.k === 'c') {
-            it.x0 = X + SIDE + q.x * (CW + GAP);
-            it.x1 = it.x0 + CW;
+            // caisses : 2 de large d'habitude ; 3 côte à côte quand l'étage n'en a que trois (8e valeur = nombre de caisses en largeur)
+            const nc = q.kw >= 3 ? q.kw : 2,
+              cw = (2 * CW + GAP - (nc - 1) * GAP) / nc;
+            it.x0 = X + SIDE + q.x * (cw + GAP);
+            it.x1 = it.x0 + cw;
             it.z = z + (q.st + q.up) * CH;
             it.h = CH;
             if (q.up) block(g, it.x0 + 4, -CD, it.x1 - 4, -4, z, z + q.up * CH, 1, 0.8); // the block it sits on
@@ -878,12 +881,8 @@ function etgLayout(arr, lv) {
     return [{...a[0], k: r === 'palette' ? 'p' : r === 'vrac' ? 'v' : lv === 1 && !a[0].arm ? 'p' : 'v', x: 0, st: 0, up: 0}];
   }
   if (a.length === 2) return a.map((x, i) => ({...x, k: 'c', x: i, st: 0, up: 0}));
-  if (a.length === 3)
-    return [
-      {...a[0], k: 'c', x: 0, st: 0, up: 0},
-      {...a[1], k: 'c', x: 0, st: 1, up: 0},
-      {...a[2], k: 'c', x: 1, st: 0, up: 0.5}
-    ];
+  // trois caisses : côte à côte, sans place vide (demande de Thomas, décembre 2026 : la caisse qui manque n'est pas dessinée)
+  if (a.length === 3) return a.map((x, i) => ({...x, k: 'c', x: i, st: 0, up: 0, nc: 3}));
   return a.map((x, i) => ({...x, k: 'c', x: i % 2, st: Math.floor(i / 2), up: 0}));
 }
 const etgN = l => contentsOf(l.id).filter(x => x.qte > 0).length;
@@ -1115,7 +1114,7 @@ function etgStage(R, focus, rest, cls = '', delay = 0, before = '') {
                   : x.k === 'v'
                     ? 'en vrac · '
                     : '';
-        items.push([ui, +lv - b, x.k, x.x, x.st, x.up, x.k !== 'c' && x.o ? x.o : '', kw]);
+        items.push([ui, +lv - b, x.k, x.x, x.st, x.up, x.k !== 'c' && x.o ? x.o : '', x.k === 'c' ? x.nc || 0 : kw]);
         labels.push(`${etgCode(x)} · ${what}${n ? n + ' ' + plural(n, 'pièce', 'pièces') : 'vide'}`);
         ids.push(x.l.id);
       }
