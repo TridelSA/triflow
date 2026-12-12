@@ -72,7 +72,7 @@ const ptsS = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
 const planLbl = R => (R.arm ? R.row.replace(/^armoire\s*/i, 'Arm. ') : R.gen ? R.row : R.row).slice(0, 16);
 
 /** Le local en 3D. hi = clé de la rangée à montrer (en vert, avec une épingle qui tombe). */
-function planIsoSVG(salleId, hi, cls = '', zoom = false) {
+function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
   const {rows, w, h} = planLayout(salleId);
   if (!rows.length) return '';
   const pts = [];
@@ -91,6 +91,7 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false) {
   let pin = '',
     hp = null,
     hb = null;
+  const mk = []; // pièce rangée à plusieurs endroits : [numéro, haut de la rangée, choisie]
   for (const o of sorted) {
     const c = planCorners(o),
       on = o.R.key === hi;
@@ -135,6 +136,7 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false) {
       f += `<line class="pl-div" x1="${a1[0].toFixed(1)}" y1="${a1[1].toFixed(1)}" x2="${a2[0].toFixed(1)}" y2="${a2[1].toFixed(1)}"/>`;
     }
     const top = planIso(o.x, o.y, o.H);
+    if (marks?.[o.R.key]) mk.push([marks[o.R.key], top, on]);
     if (on) {
       hp = planIso(o.x, o.y, o.H * 0.6);
       const q = c.flatMap(([x, y]) => [planIso(x, y, 0), planIso(x, y, o.H)]);
@@ -144,6 +146,19 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false) {
     g += `<g class="pl-row${on ? ' pl-hi' : ''}" data-act="plan-row" data-k="${esc(o.R.key)}" tabindex="0" role="button" aria-label="${esc(etgName(o.R))}"><title>${esc(etgName(o.R))}</title>${f}<text class="pl-t" x="${top[0].toFixed(1)}" y="${(top[1] - (on ? 48 : 5)).toFixed(1)}">${esc(planLbl(o.R))}</text></g>`;
     if (on)
       pin = `<g class="pl-pin" style="--px:${top[0].toFixed(1)}px;--py:${top[1].toFixed(1)}px"><ellipse class="pl-shadow" cx="${top[0].toFixed(1)}" cy="${top[1].toFixed(1)}" rx="7" ry="3.5"/><g class="pl-drop"><line x1="${top[0].toFixed(1)}" y1="${(top[1] - 30).toFixed(1)}" x2="${top[0].toFixed(1)}" y2="${top[1].toFixed(1)}"/><circle cx="${top[0].toFixed(1)}" cy="${(top[1] - 36).toFixed(1)}" r="7"/><circle class="pl-dot" cx="${top[0].toFixed(1)}" cy="${(top[1] - 36).toFixed(1)}" r="2.6"/></g></g>`;
+  }
+  // plusieurs endroits dans ce local : un numéro sur chaque rangée, reliés par un chemin pointillé qui avance
+  if (mk.length) {
+    mk.sort((a, b) => a[0] - b[0]);
+    const P = mk.map(([, t, on]) => [t[0], t[1] - (on ? 0 : 14)]);
+    if (P.length > 1) pin = `<polyline class="pl-route" points="${ptsS(P)}"/>` + pin;
+    pin += mk
+      .filter(m => !m[2])
+      .map(
+        ([n, t]) =>
+          `<g class="pl-mark"><circle cx="${t[0].toFixed(1)}" cy="${(t[1] - 14).toFixed(1)}" r="7"/><text x="${t[0].toFixed(1)}" y="${(t[1] - 14).toFixed(1)}">${n}</text></g>`
+      )
+      .join('');
   }
   const xs = pts.map(p => p[0]),
     ys = pts.map(p => p[1]),
@@ -189,6 +204,16 @@ function scenePlay(sc) {
   sc._user = false;
   const p = sc.querySelector('.plan-iso');
   if (scnCalm()) return sceneSet(sc, 'rayon', true);
+  if (sc._travel) {
+    // autre endroit de la même pièce : on recule jusqu'au local (en douceur), puis on va sur le nouveau rayon
+    sc._travel = false;
+    sceneSet(sc, 'room');
+    p.classList.remove('go');
+    void p.offsetWidth;
+    p.classList.add('go');
+    sc._tm = [setTimeout(() => sceneSet(sc, 'zoom'), 1000), setTimeout(() => sceneSet(sc, 'rayon'), 3000)];
+    return;
+  }
   sceneSet(sc, 'room', true);
   p.classList.remove('go');
   void p.offsetWidth;
@@ -420,7 +445,9 @@ Object.assign(ACT, {
       sc._tm = [setTimeout(() => sceneSet(sc, 'rayon'), 1100)];
     } else sceneSet(sc, 'rayon', scnCalm());
   },
-  'plan-row': d => {
+  'plan-row': (d, el) => {
+    // au doigt, dans la case d'une fiche : un toucher (souvent le début d'un défilement) n'ouvre rien ; l'appui long le fait
+    if (el?.closest?.('.pv-scene') && Date.now() - (window._plTouch || 0) < 900) return;
     S.etg = d.k;
     S.sel.lieux = null;
     if (S.view === 'lieux') render();
@@ -509,6 +536,7 @@ document.addEventListener('change', e => {
     'touchstart',
     e => {
       const p = e.target.closest?.('.plan-iso');
+      if (p) window._plTouch = Date.now();
       if (!p || e.touches.length !== 1) return stop();
       stop();
       plan = p;
@@ -607,11 +635,11 @@ document.addEventListener(
   });
 })();
 /* Un appui sur la case pendant le film = on saute au rayon (sauf sur une autre rangée du plan, qui s'ouvre) */
-document.addEventListener('pointerdown', e => {
+document.addEventListener('click', e => {
   const sc = e.target.closest?.('.pv-scene');
   if (!sc || sc._user || !sc._tm?.length || e.target.closest('.pv-loc')) return;
   const row = e.target.closest('.pl-row');
-  if (row && !row.classList.contains('pl-hi')) return;
+  if (row && !row.classList.contains('pl-hi') && Date.now() - (window._plTouch || 0) > 900) return;
   sceneStop(sc);
   sc._user = true;
   sceneSet(sc, 'rayon');

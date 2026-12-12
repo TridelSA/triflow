@@ -446,8 +446,11 @@ const ACT = {
     S.sel.lieux = null;
     render();
   },
-  petg(d) {
+  petg(d, el) {
+    if (S.petg === d.k && el?.classList.contains('on')) return;
     S.petg = d.k;
+    const sc = $('.pv-etg .pv-scene');
+    if (sc && sc._v) sc._travel = true; // la caméra voyage d'un endroit à l'autre
     fillDetail();
   },
   theme(d) {

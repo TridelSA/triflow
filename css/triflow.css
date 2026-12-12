@@ -3068,3 +3068,26 @@ body.dragging-t,body.dragging-t *{cursor:grabbing !important}
 .pe-svg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pe-room{stroke:color-mix(in srgb,var(--ink) 70%,var(--surface));stroke-width:.035}
 .pe-row rect{stroke-width:.03}
+/* Pièce rangée à plusieurs endroits : un parcours numéroté, les mêmes numéros sur le plan reliés par un chemin */
+.pv-stops{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;counter-reset:none}
+.pv-stops li{position:relative}
+.pv-stops li + li::before{content:"";position:absolute;left:19px;top:-7px;height:8px;border-left:1.5px dashed var(--line)}
+.pv-stop{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 10px 6px 6px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);cursor:pointer;transition:border-color .2s ease,background-color .2s ease,transform .12s ease}
+.pv-stop:active{transform:scale(.98)}
+@media (hover:hover){.pv-stop:hover{border-color:var(--accent-line)}}
+.pv-stop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pv-stop.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.pv-n{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font:600 var(--t-sm)/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;transition:all .2s ease}
+.pv-stop.on .pv-n{border-color:var(--accent);background:var(--accent);color:#fff}
+.pv-sw{display:flex;flex-direction:column;min-width:0;flex:1}
+.pv-sw b{font-weight:600;font-size:var(--t-base)}
+.pv-sw small{color:var(--muted);font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pv-q{flex:none;font-weight:600;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:3px}
+.pv-q small{font-weight:400;color:var(--muted);font-size:var(--t-sm)}
+.pl-route{fill:none;stroke:var(--accent);stroke-width:1.2;stroke-dasharray:3 3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;animation:pl-walk 1.2s linear infinite}
+@keyframes pl-walk{to{stroke-dashoffset:-12}}
+.pl-mark circle{fill:var(--surface);stroke:var(--accent);stroke-width:1.2}
+.pl-mark text{font:600 8px Inter,system-ui,sans-serif;fill:var(--accent);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.plan-iso.go .pl-mark{animation:pl-pop .4s cubic-bezier(.3,1.4,.5,1) .6s both;transform-box:fill-box;transform-origin:center}
+@keyframes pl-pop{from{opacity:0;transform:scale(.3)}}
+@media (prefers-reduced-motion:reduce){.pl-route,.plan-iso.go .pl-mark{animation:none}}

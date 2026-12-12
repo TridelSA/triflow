@@ -964,12 +964,21 @@ function etgPieceHTML(p) {
   );
   if (!rows.length) return '';
   const R = rows.find(r => r.key === S.petg) || rows[0],
-    here = R.units.flatMap(u => Object.values(u.lvs).flat()).filter(x => mine.includes(x.l.id));
+    at = r => r.units.flatMap(u => Object.values(u.lvs).flat()).filter(x => mine.includes(x.l.id)),
+    here = at(R);
+  // rangée à plusieurs endroits : un parcours numéroté (1, 2, 3…) ; les mêmes numéros sur le plan, reliés par un chemin
+  const marks = rows.length > 1 ? Object.fromEntries(rows.map((r, i) => [r.key, i + 1])) : null;
   const tabs =
     rows.length > 1
-      ? `<span class="pv-etg-tabs">${rows.map(r => `<button class="btn small${r === R ? ' on' : ''}" data-act="petg" data-k="${esc(r.key)}">${esc(etgName(r))}</button>`).join('')}</span>`
+      ? `<ol class="pv-stops" aria-label="Rangée à ${rows.length} endroits">${rows
+          .map((r, i) => {
+            const xs = at(r),
+              q = p.stock.filter(s => xs.some(x => x.l.id === s.lieuId)).reduce((a, s) => a + (+s.qte || 0), 0);
+            return `<li><button class="pv-stop${r === R ? ' on' : ''}" data-act="petg" data-k="${esc(r.key)}" aria-pressed="${r === R}"><span class="pv-n">${i + 1}</span><span class="pv-sw"><b>${esc(etgName(r))}</b><small>${esc(r.salle)} · ${esc(xs.map(etgCode).join(', '))}</small></span>${q ? `<span class="pv-q">${num(q)}<small>${esc(p.unite || 'pce')}</small></span>` : ''}</button></li>`;
+          })
+          .join('')}</ol>`
       : '';
-  return `<section class="pv-etg"><div class="pv-etg-t"><div><span class="pv-kl">${R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span><b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span></div>${tabs}</div>
+  return `<section class="pv-etg${rows.length > 1 ? ' multi' : ''}"><div class="pv-etg-t"><div><span class="pv-kl">${rows.length > 1 ? `Rangée à ${rows.length} endroits` : R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span>${rows.length > 1 ? '' : `<b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span>`}</div>${tabs}</div>
     <ul class="pv-etg-w">${here.map(x => `<li>${icon('box')}<span>${esc(etgWords(x))}</span></li>`).join('')}</ul>
     ${etgStage(
       R,
@@ -977,13 +986,13 @@ function etgPieceHTML(p) {
       `${etgName(R)} · ${here.map(etgCode).join(', ')}`,
       'small',
       4900,
-      etgSceneHTML(R)
+      etgSceneHTML(R, marks)
     )}</section>`;
 }
 /** Fiche pièce ou emplacement : d'abord tout le local, la caméra zoome sur le rayon, puis le rayon prend la place du plan
  *  (même case, `.pv-scene`) et le tiroir s'ouvre. « Le local » rejoue l'animation. */
-const etgSceneHTML = R =>
-  `${planIsoSVG(R.salleId, R.key, 'pl-pv', true)}<button type="button" class="pv-loc" data-act="plan-replay" title="Molette ou deux doigts : du rayon au local entier">${icon('home')}<span class="l-room">Le local</span><span class="l-ray">Le rayon</span></button>`;
+const etgSceneHTML = (R, marks = null) =>
+  `${planIsoSVG(R.salleId, R.key, 'pl-pv', true, marks)}<button type="button" class="pv-loc" data-act="plan-replay" title="Molette ou deux doigts : du rayon au local entier">${icon('home')}<span class="l-room">Le local</span><span class="l-ray">Le rayon</span></button>`;
 /** Fiche d'un emplacement : le dessin de sa rangée, lui sorti. */
 function etgLieuHTML(l) {
   const R = etgAllRows().find(R => R.units.some(u => Object.values(u.lvs).some(a => a.some(x => x.l.id === l.id))));
