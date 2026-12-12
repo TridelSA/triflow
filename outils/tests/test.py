@@ -581,6 +581,14 @@ async def main():
         ok(await pg.evaluate("lieuObj(getLieu('oc')) === '' && dessinMots('cable')[0] === 'gaine'"), 'Options › Dessins : changer les mots change le dessin')
         await pg.evaluate("tx(() => { delete db.reglages.dessins; db.lieux = db.lieux.filter(l => !['oc', 'om', 'of'].includes(l.id)); db.pieces = db.pieces.filter(p => !['pc', 'pm'].includes(p.id)); }); S.view = 'lieux'; S.sel.lieux = null; render()"); await pg.wait_for_timeout(200)
         await pg.evaluate("tx(() => { db.lieux = db.lieux.filter(l => !/^g[xy]/.test(l.id)); }); S.sel.lieux = null; render()"); await pg.wait_for_timeout(200)
+        # Râtelier à sondes : 5 barres, une place par emplacement (numéro du code), les sondes debout entre les barres
+        rt = await pg.evaluate("""(() => { const sid = db.salles[0].id; tx(() => { for (const k of [1, 3]) db.lieux.push({id: 'rt' + k, salleId: sid, chemin: ['Râtelier à sondes', String(k)]}); db.lieux.push({id: 'rtx', salleId: sid, chemin: ['Râtelier à sondes', 'Sol']}); });
+          const R = etgAllRows().find(R => R.rat), ps = ratPlaces(R).map(x => x.l.id + ':' + (x.x + 1));
+          S.view = 'lieux'; S.sel.lieux = null; S.etg = R.key; render();
+          const st = document.querySelector('[data-hairline][data-kind=ratelier]');
+          return [lieuKind(getLieu('rt1')).meuble, ps.join(','), etgCount(R), !!st && st.querySelectorAll('svg .sonde').length, [...document.querySelectorAll('.eg-row.open .eg-c')].map(b => b.textContent).join(',')]; })()""")
+        ok(rt[0] == 'ratelier' and rt[1] == 'rt1:1,rtx:2,rt3:3' and rt[2] == '5 barres' and rt[3] == 6 and rt[4] == 'Place 1,Place 2,Place 3', f'râtelier à sondes : chaque emplacement à sa place, 5 barres, les sondes dessinées ({rt})')
+        await pg.evaluate("tx(() => { db.lieux = db.lieux.filter(l => !/^rt/.test(l.id)); }); S.etg = null; render()"); await pg.wait_for_timeout(200)
         # Plan des locaux : le local en 3D (rangée allumée), réglé dans Options (glisser, tourner)
         await pg.evaluate("window._noFilm = false; S.sel.lieux = null; S.etg = etgAllRows().find(R => R.row === 'A').key; render()"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("document.querySelectorAll('.placeholder .plan-iso .pl-row').length >= 2 && document.querySelectorAll('.placeholder .plan-iso .pl-hi').length === 1 && !!document.querySelector('.placeholder .plan-iso .pl-pin')"), 'plan du local : toutes les rangées, celle affichée allumée avec l’épingle')

@@ -1831,7 +1831,7 @@ OPT.dessins = () => {
 function rayList() {
   const by = new Map();
   for (const l of db.lieux) {
-    if (!liveLieu(l) || isStatut(l) || lieuKind(l).meuble === 'armoire') continue;
+    if (!liveLieu(l) || isStatut(l) || ['armoire', 'ratelier'].includes(lieuKind(l).meuble)) continue;
     const s = getSalle(l.salleId),
       c = s && live(s) ? etgParse0(pathOf(l).map(x => String(x).trim())) : null;
     if (!c) continue;

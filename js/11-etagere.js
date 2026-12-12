@@ -217,10 +217,17 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     const UNITS = clamp(Math.round(num('data-units', 1 + Math.max(...list.map(q => q[0])))), 1, 24);
     const ROWS = clamp(Math.round(num('data-rows', 1 + Math.max(...list.map(q => q[1])))), 1, 10);
     const ARM = stage.dataset.kind === 'armoire'; // armoire à étages : côtés pleins, fond, socle
+    // râtelier à sondes : barres fixées au mur, à la perpendiculaire ; les sondes debout entre deux barres
+    const RAT = stage.dataset.kind === 'ratelier',
+      RN = RAT ? Math.max(4, 1 + Math.max(...list.map(q => q[3]))) : 0, // places (5 barres = 4 places)
+      RS = 20, // largeur d'une place
+      RB = 3, // épaisseur d'une barre
+      RZ = 62, // hauteur des barres
+      RL = 26; // longueur des barres (depuis le mur)
     let pull = value;
 
-    const W = UNITS * W1 + (UNITS - 1) * SG,
-      H = FOOT + ROWS * LV + PT,
+    const W = RAT ? RN * RS + (RN + 1) * RB : UNITS * W1 + (UNITS - 1) * SG,
+      H = RAT ? RZ + 34 : FOOT + ROWS * LV + PT,
       zl = r => FOOT + r * LV;
     const SC = Math.min(2.1, 290 / (0.354 * (W + D + 30) + 0.866 * H), 330 / (0.707 * (W + D + 30)));
     const C = Cam(45, 0.5, SC);
@@ -251,7 +258,33 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
     };
 
     const items = [];
-    for (let u = 0; u < UNITS; u++) {
+    if (RAT) {
+      // le mur, puis de gauche à droite : une barre, les sondes de sa place, la barre suivante…
+      block(g, -2, -D - 2, W + 2, -D, 0, H + 4, 0.4, 0.3);
+      const bar = k => {
+        const x = k * (RS + RB);
+        block(g, x, -D, x + RB, -D + RL, RZ - RB, RZ, 0.8, 0.5);
+        block(g, x, -D + RL - RB, x + RB, -D + RL, RZ, RZ + 4, 0.8, 0.5); // bout relevé : la sonde ne glisse pas
+        block(g, x - 1, -D, x + RB + 1, -D + 1.2, RZ - RB - 4, RZ + 1, 0.4, 0.3); // patte fixée au mur
+      };
+      for (let k = 0; k <= RN; k++) {
+        bar(k);
+        list.forEach((q, i) => {
+          if (q[3] !== k) return;
+          const it = {i, u: 0, r: 0, k: 's', x: k, st: RN, o: '', d: tween(0), last: -1, parts: []};
+          it.x0 = RB + k * (RS + RB);
+          it.x1 = it.x0 + RS;
+          it.z = 0;
+          it.h = H - 4;
+          // deux sondes de longueurs un peu différentes, posées contre le mur
+          it.pr = [0, 1].map(j => ({x: it.x0 + 6 + j * 8, L: RZ + 12 + [0, 9, 4][(j + i) % 3], rod: solid(g), head: solid(g)}));
+          it.pr.forEach(pr => pr.head.sil.classList.add('sonde'));
+          it.s = it.pr[0].head;
+          items[i] = it;
+        });
+      }
+    }
+    for (let u = 0; u < (RAT ? 0 : UNITS); u++) {
       const X = u * (W1 + SG),
         // rayonnage : chaque étagère s'arrête à son dernier étage occupé (pas d'étage vide ni de toit au-dessus)
         tu = ROWS - 1, // même hauteur pour toutes les étagères du rayonnage (le dernier étage peut être vide)
@@ -366,7 +399,17 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
       const y1 = -2 + d,
         y0 = y1 - CD,
         xc = (it.x0 + it.x1) / 2;
-      if (it.k === 'c') {
+      if (it.k === 's') {
+        // sonde sortie : elle avance et se soulève un peu, comme quand on la prend
+        const y = -D + 8 + d * 0.9,
+          up = d * 0.45;
+        for (const pr of it.pr) {
+          const [o, n] = rings(pr.x - 0.8, y - 0.8, pr.x + 0.8, y + 0.8, 0.8, 0.4);
+          put(pr.rod, prism(P, front, o, n, up, up + pr.L));
+          const [ho, hn] = rings(pr.x - 2.2, y - 2.2, pr.x + 2.2, y + 2.2, 1.2, 0.6);
+          put(pr.head, prism(P, front, ho, hn, up + pr.L, up + pr.L + 6));
+        }
+      } else if (it.k === 'c') {
         const [o, n] = rings(it.x0, y0, it.x1, y1, 2, 1.3);
         put(it.s, prism(P, front, o, n, it.z, it.z + CH));
         it.inside.setAttribute('d', poly(ringAt(P, n, it.z + CH)));
@@ -430,7 +473,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
         });
       }
       if (it.pin) {
-        const top = P(xc, y1, it.z),
+        const top = P(xc, y1, it.k === 's' ? RZ : it.z),
           foot = P(xc, y1 + 6, 0);
         it.pin.line.setAttribute('d', 'M' + top[0] + ' ' + top[1] + 'L' + foot[0] + ' ' + foot[1]);
         place(it.pin.dot, foot);
@@ -547,7 +590,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
 function lieuAuto(l) {
   const parts = pathOf(l).map(x => String(x).trim()),
     txt = parts.join(' / ');
-  const meuble = /armoire/i.test(txt) ? 'armoire' : etgParse0(parts) ? 'rayon' : '',
+  const meuble = /r[âa]telier/i.test(txt) ? 'ratelier' : /armoire/i.test(txt) ? 'armoire' : etgParse0(parts) ? 'rayon' : '',
     p = etgParse0(parts) || armParse0(parts);
   const rang = /palette/i.test(txt) ? 'palette' : p && p.cr != null ? 'bac' : '';
   return {meuble, rang};
@@ -596,6 +639,7 @@ function lieuObj(l) {
 const MEUBLES = [
     ['rayon', 'Rayonnage'],
     ['armoire', 'Armoire'],
+    ['ratelier', 'Râtelier à sondes'],
     ['autre', 'Autre']
   ],
   RANGS = [
@@ -642,6 +686,17 @@ function armParse0(parts) {
   const r = etgTail(tail, base);
   return {...r, code: [parts[i + 1], ...parts.slice(i + 2)].join(' / ')};
 }
+/** Râtelier à sondes : « Râtelier à sondes / 3 » = 3e place (entre la 3e et la 4e barre, depuis la gauche).
+ *  Choisi dans « Modifier l'emplacement › Meuble » sans le mot « râtelier » : le râtelier = 1re partie du chemin. */
+function ratParse0(parts) {
+  parts = parts.filter(Boolean);
+  let i = parts.findIndex(x => /r[âa]telier/i.test(x));
+  if (i < 0) i = parts.length > 1 ? 0 : -1;
+  const row = i >= 0 ? parts[i] : 'Râtelier',
+    code = parts.slice(i + 1).join(' / ') || row,
+    m = code.match(/(\d{1,2})\s*$/);
+  return {row, sh: 0, lv: 1, cr: null, pal: null, nm: '', arm: 1, rat: 1, slot: m && +m[1] > 0 ? +m[1] : null, code};
+}
 /** Réglage d'une rangée (Options › Dessin des rayons), clé « local|lettre » :
  *  ord 'etage' (par défaut, règle Tridel) = le premier chiffre est l'étage, le second l'étagère, comptée depuis 0 à gauche
  *  (C31A = étage 3, étagère 1, caisse A) ; ord 'etagere' = l'inverse (ancienne lecture, gardée pour le local E1.21) ;
@@ -659,12 +714,18 @@ function etgParse(l) {
 }
 function etgParse1(l) {
   const parts = pathOf(l).map(x => String(x).trim());
-  let r = (lieuKind(l).meuble === 'armoire' ? armParse0(parts) : null) || etgParse0(parts) || armParse0(parts);
+  const mb = lieuKind(l).meuble;
+  if (mb === 'ratelier') return {...ratParse0(parts), rang: '', o: ''};
+  let r = (mb === 'armoire' ? armParse0(parts) : null) || etgParse0(parts) || armParse0(parts);
   if (r && !r.arm && (rayOpt(l.salleId, r.row).ord || 'etage') === 'etage') r = {...r, sh: r.lv * 10, lv: r.sh / 10, sw: 1};
   return r ? {...r, rang: lieuKind(l).rang, o: lieuObj(l)} : null;
 }
 /** « 4 étagères » pour une rangée, « 5 étages » pour une armoire. */
 const etgCount = R => {
+  if (R.rat) {
+    const n = Math.max(4, ...ratPlaces(R).map(x => x.x + 1));
+    return `${n + 1} barres`;
+  }
   if (!R.arm) {
     const n = R.units.filter(u => !u.g).length;
     return `${n} ${plural(n, 'étagère', 'étagères')}`;
@@ -734,6 +795,7 @@ function etgRows0(ls) {
         key,
         row: c.row,
         arm: c.arm || 0,
+        rat: c.rat || 0,
         sw: c.sw || 0,
         sens: c.arm ? '' : rayOpt(l.salleId, c.row).sens || '',
         salleId: l.salleId,
@@ -866,8 +928,38 @@ const etgPieces = R =>
   );
 /** Quantité totale rangée dans un emplacement (pour voir ce qui change). */
 const etgQty = id => contentsOf(id).reduce((a, x) => a + (+x.qte || 0), 0);
+/** Râtelier : chaque emplacement à sa place (numéro du code), les autres dans les places libres, dans l'ordre. */
+function ratPlaces(R) {
+  const all = R.units.flatMap(u => Object.values(u.lvs).flat()),
+    used = new Set(),
+    out = [];
+  const a = [...all].sort((p, q) => (p.slot ?? 99) - (q.slot ?? 99) || coll.compare(p.code, q.code));
+  for (const x of a)
+    if (x.slot && !used.has(x.slot - 1)) {
+      used.add(x.slot - 1);
+      out.push({...x, x: x.slot - 1});
+    }
+  let f = 0;
+  for (const x of a)
+    if (!out.some(o => o.l === x.l)) {
+      while (used.has(f)) f++;
+      used.add(f);
+      out.push({...x, x: f});
+    }
+  return out.sort((p, q) => p.x - q.x);
+}
 /** Le dessin d'une rangée. focus = emplacements à sortir (recherche, pièce), rest = texte sous le dessin. */
 function etgStage(R, focus, rest, cls = '', delay = 0, before = '') {
+  if (R.rat) {
+    const ps = ratPlaces(R),
+      ids = ps.map(x => x.l.id),
+      items = ps.map(x => [0, 0, 's', x.x, 0, 0, '']),
+      labels = ps.map(x => {
+        const n = etgN(x.l);
+        return `${/^\d+$/.test(x.code) ? 'Place ' + (x.x + 1) : x.code + ' · place ' + (x.x + 1)} · ${n ? n + ' ' + plural(n, 'pièce', 'pièces') : 'vide'}`;
+      });
+    return `${before ? `<div class="pv-scene">${before}` : ''}<div class="hl-etagere ${cls}" data-hairline="etagere" role="img" aria-label="${esc(etgName(R))} : chaque place entre deux barres est un emplacement" data-kind="ratelier" data-units="1" data-rows="1" data-items="${esc(JSON.stringify(items))}" data-labels="${esc(JSON.stringify(labels))}" data-ids="${esc(JSON.stringify(ids))}" data-focus="${esc(JSON.stringify((focus || []).filter(id => ids.includes(id))))}" data-rest="${esc(rest)}"${delay ? ` data-fdelay="${delay}"` : ''}></div>${before ? '</div>' : ''}<p class="hl-read" aria-live="polite">${esc(rest)}</p>`;
+  }
   const b = R.b ?? 1,
     rows =
       Math.max(
@@ -948,7 +1040,9 @@ function etagereHTML(text) {
 const etgWords = x =>
   x.gen
     ? x.code
-    : `${x.arm ? '' : `étagère ${x.sw ? x.sh / 10 : x.sh} · `}étage ${x.lv}${x.cr != null ? ' · caisse ' + ('ABCDEFGH'[x.cr] || '') : x.pal != null ? ' · palette ' + x.pal : x.nm ? ' · ' + x.nm : ''}`;
+    : x.rat
+      ? `râtelier · ${x.slot ? 'place ' + x.slot : x.code}`
+      : `${x.arm ? '' : `étagère ${x.sw ? x.sh / 10 : x.sh} · `}étage ${x.lv}${x.cr != null ? ' · caisse ' + ('ABCDEFGH'[x.cr] || '') : x.pal != null ? ' · palette ' + x.pal : x.nm ? ' · ' + x.nm : ''}`;
 /** Fiche pièce : « Sur l'étagère » = la rangée où elle est rangée, sa caisse sortie, et la position en mots.
  *  Plusieurs emplacements sur étagère : un bouton par rangée (S.petg). Rien si aucun emplacement n'a de code d'étagère. */
 function etgPieceHTML(p) {
@@ -978,7 +1072,7 @@ function etgPieceHTML(p) {
           })
           .join('')}</ol>`
       : '';
-  return `<section class="pv-etg${rows.length > 1 ? ' multi' : ''}"><div class="pv-etg-t"><div><span class="pv-kl">${rows.length > 1 ? `Rangée à ${rows.length} endroits` : R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span>${rows.length > 1 ? '' : `<b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span>`}</div>${tabs}</div>
+  return `<section class="pv-etg${rows.length > 1 ? ' multi' : ''}"><div class="pv-etg-t"><div><span class="pv-kl">${rows.length > 1 ? `Rangée à ${rows.length} endroits` : R.rat ? 'Au râtelier' : R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span>${rows.length > 1 ? '' : `<b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span>`}</div>${tabs}</div>
     <ul class="pv-etg-w">${here.map(x => `<li>${icon('box')}<span>${esc(etgWords(x))}</span></li>`).join('')}</ul>
     ${etgStage(
       R,
@@ -998,7 +1092,7 @@ function etgLieuHTML(l) {
   const R = etgAllRows().find(R => R.units.some(u => Object.values(u.lvs).some(a => a.some(x => x.l.id === l.id))));
   if (!R) return '';
   const x = R.units.flatMap(u => Object.values(u.lvs).flat()).find(x => x.l.id === l.id);
-  return `<section class="block pv-etg lieu-etg"><div class="pv-etg-t"><div><span class="pv-kl">${R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span><b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span></div></div>
+  return `<section class="block pv-etg lieu-etg"><div class="pv-etg-t"><div><span class="pv-kl">${R.rat ? 'Au râtelier' : R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span><b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span></div></div>
     <ul class="pv-etg-w"><li>${icon('box')}<span>${esc(etgWords(x))}</span></li></ul>${etgStage(R, [l.id], `${etgName(R)} · ${etgCode(x)}`, 'small', 4900, etgSceneHTML(R))}</section>`;
 }
 /** Liste de gauche, en texte : une ligne par rangée (cliquer = l'ouvrir et la voir dessinée à droite) ;
@@ -1010,15 +1104,17 @@ function etgListHTML(ls, selId) {
     const n = etgN(x.l),
       txt = x.gen
         ? x.short
-        : x.k === 'c' || x.cr != null
-          ? x.cr == null
-            ? 'Tout l’étage'
-            : 'Caisse ' + ('ABCDEFGH'[x.cr] || '')
-          : x.k === 'p'
-            ? x.pal != null
-              ? 'Palette ' + x.pal
-              : 'Palette'
-            : x.nm || 'Vrac';
+        : x.rat
+          ? 'Place ' + (x.x + 1)
+          : x.k === 'c' || x.cr != null
+            ? x.cr == null
+              ? 'Tout l’étage'
+              : 'Caisse ' + ('ABCDEFGH'[x.cr] || '')
+            : x.k === 'p'
+              ? x.pal != null
+                ? 'Palette ' + x.pal
+                : 'Palette'
+              : x.nm || 'Vrac';
     return `<button class="eg-c k-${x.k} ${n ? 'full' : ''} ${selId === x.l.id ? 'sel' : ''}" data-act="select" data-id="${x.l.id}" title="${esc(etgCode(x))} · ${n ? n + ' ' + plural(n, 'pièce', 'pièces') : 'vide'}">${esc(txt)}${n ? `<small>${n}</small>` : ''}</button>`;
   };
   // ouverte : celle choisie, sinon celle qui a le plus de pièces (comme le dessin de droite)
@@ -1029,26 +1125,28 @@ function etgListHTML(ls, selId) {
       const all = R.units.flatMap(u => Object.values(u.lvs).flat()),
         open = rows.length === 1 || openKey === R.key || all.some(x => x.l.id === selId),
         np = etgPieces(R);
-      const body = open
-        ? R.units
-            // la liste ne montre que les étagères qui ont des emplacements (le dessin garde les vides à leur place)
-            .filter(u => Object.values(u.lvs).some(a => a.length))
-            .map(u => {
-              const lvs = Object.keys(u.lvs)
-                .map(Number)
-                .filter(lv => u.lvs[lv].length)
-                .sort((a, b) => b - a);
-              return `<div class="eg-sh"><span class="eg-t">${R.arm ? `${icon('shelf')}<small>armoire</small>` : R.gen ? `${u.sh / 10 + 1}<small>étagère</small>` : u.g ? `${esc(R.row)}<small>autres</small>` : `${esc(R.sw ? R.row + 'x' + u.sh / 10 : R.row + u.sh / 10 + 'x')}<small>étagère</small>`}</span><div class="eg-lvs">${lvs
-                .map(
-                  lv =>
-                    `<div class="eg-lv"><span class="eg-n" title="Étage ${lv}">${lv}</span><div class="eg-g">${etgLayout(u.lvs[lv], lv)
-                      .map(chip)
-                      .join('')}</div></div>`
-                )
-                .join('')}</div></div>`;
-            })
-            .join('')
-        : '';
+      const body = !open
+        ? ''
+        : R.rat
+          ? `<div class="eg-sh"><span class="eg-t">${icon('shelf')}<small>râtelier</small></span><div class="eg-lvs"><div class="eg-lv"><div class="eg-g">${ratPlaces(R).map(chip).join('')}</div></div></div></div>`
+          : R.units
+              // la liste ne montre que les étagères qui ont des emplacements (le dessin garde les vides à leur place)
+              .filter(u => Object.values(u.lvs).some(a => a.length))
+              .map(u => {
+                const lvs = Object.keys(u.lvs)
+                  .map(Number)
+                  .filter(lv => u.lvs[lv].length)
+                  .sort((a, b) => b - a);
+                return `<div class="eg-sh"><span class="eg-t">${R.rat ? `${icon('shelf')}<small>râtelier</small>` : R.arm ? `${icon('shelf')}<small>armoire</small>` : R.gen ? `${u.sh / 10 + 1}<small>étagère</small>` : u.g ? `${esc(R.row)}<small>autres</small>` : `${esc(R.sw ? R.row + 'x' + u.sh / 10 : R.row + u.sh / 10 + 'x')}<small>étagère</small>`}</span><div class="eg-lvs">${lvs
+                  .map(
+                    lv =>
+                      `<div class="eg-lv"><span class="eg-n" title="Étage ${lv}">${lv}</span><div class="eg-g">${etgLayout(u.lvs[lv], lv)
+                        .map(chip)
+                        .join('')}</div></div>`
+                  )
+                  .join('')}</div></div>`;
+              })
+              .join('');
       return `<div class="eg-row ${open ? 'open' : ''}"><button class="eg-rh" data-act="etg-show" data-k="${esc(R.key)}" aria-expanded="${open}">${icon('chev')}<b>${esc(etgName(R))}</b><span>${etgCount(R)} · ${np} ${plural(np, 'pièce', 'pièces')}</span></button>${body ? `<div class="eg-shs">${body}</div>` : ''}</div>`;
     })
     .join('');
