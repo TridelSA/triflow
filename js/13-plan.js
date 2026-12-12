@@ -186,9 +186,21 @@ const scnCalm = () => !!window._noFilm || matchMedia('(prefers-reduced-motion: r
 const scnKeep = sc => {
   sc.dataset.v = sc._v;
   sc.classList.toggle('pv-user', !!sc._user);
+  sc.classList.toggle('pv-hold', !!sc._hold);
 };
 const plKeep = p => p.classList.add('go');
 function sceneSet(sc, v, now) {
+  if (v === 'rayon' && sc._hold) {
+    // le rayon caché pendant le plan (voir hlMount) : on le rend au moment où il apparaît
+    sc._hold = false;
+    sc.classList.remove('pv-hold');
+    void sc.offsetWidth;
+    const st = sc.querySelector('[data-hairline]');
+    if (st?._fgo && !sc._user) {
+      clearTimeout(st._ft);
+      st._ft = setTimeout(() => st._fgo?.(), st._fd || 900);
+    }
+  }
   sc._v = v;
   sc._keep = scnKeep;
   if (now) sc.classList.add('pv-now');

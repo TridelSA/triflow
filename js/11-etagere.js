@@ -1067,6 +1067,16 @@ function hlMount() {
       hlUpdate(stage, was);
       continue;
     }
+    /* case à film (fiche, Emplacements) : le rayon n'est dessiné qu'au moment où il apparaît.
+       Sinon son dessin s'anime, invisible, pendant que le plan s'anime : saccade sur iPhone (display:none = moteur à l'arrêt) */
+    const sc = stage.closest('.pv-scene'),
+      pl = sc?.querySelector('.plan-iso');
+    if (pl && !scnCalm() && (pl._played !== pl.dataset.anim || sc._v !== 'rayon')) {
+      // préparé tout de suite (le calcul se fait avant le film), mais caché : il ne s'anime qu'à son arrivée
+      sc._hold = true;
+      sc.classList.add('pv-hold');
+      stage._fd = 900; // le tiroir sort peu après l'arrivée du rayon
+    }
     if (was) was.h.destroy();
     stage.querySelectorAll(':scope > svg').forEach(x => x.remove());
     HL.inject(document);
@@ -1252,7 +1262,7 @@ function hlUpdate(stage, m) {
     const f = JSON.parse(m.focus || '[]'),
       go = () => m.h.focus(f.map(id => ids.indexOf(id)).filter(i => i >= 0));
     // fiche pièce : le tiroir s'ouvre une fois que le plan a zoomé sur la rangée (première fois seulement)
-    const d = !m.opened && f.length && !scnCalm() ? +stage.dataset.fdelay || 0 : 0;
+    const d = !m.opened && f.length && !scnCalm() ? (stage._fd ?? +stage.dataset.fdelay) || 0 : 0;
     m.opened = true;
     clearTimeout(m.ft);
     // film sauté (appui, molette) : le tiroir sort tout de suite (stage._fgo)
@@ -1263,8 +1273,9 @@ function hlUpdate(stage, m) {
           go();
         }
       : null;
-    if (d) m.ft = setTimeout(() => stage._fgo?.(), d);
-    else go();
+    // rayon encore caché (pv-hold) : le minuteur part à son arrivée (sceneSet)
+    if (!d) go();
+    else if (!stage.closest('.pv-hold')) m.ft = setTimeout(() => stage._fgo?.(), d);
   }
   const q = ids.map(id => (id ? etgQty(id) : 0));
   if (m.q && m.h.show) {

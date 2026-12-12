@@ -615,7 +615,7 @@ async def main():
         fm = await pg.evaluate("(s => { const c = s.querySelector('.pl-cam'), n = c.getAnimations().length; render(); const s2 = document.querySelector('.pv-scene'); return [n, s2 === s, s.dataset.v, c.isConnected && c.getAnimations().length, s.querySelector('.plan-iso').classList.contains('go')]; })(document.querySelector('.pv-scene'))")
         ok(fm[0] > 0 and fm[1] and fm[2] == 'zoom' and fm[3] and fm[4], f'fiche pièce : une mise à jour de la page pendant le zoom ne le fait pas sauter ({fm})')
         await pg.wait_for_timeout(3400)
-        ok(await pg.evaluate("(s => s.dataset.v === 'rayon' && getComputedStyle(s.querySelector('.plan-iso')).visibility === 'hidden')(document.querySelector('.pv-scene'))"), 'fiche pièce : le film va jusqu’au rayon, le plan est alors caché')
+        ok(await pg.evaluate("(s => s.dataset.v === 'rayon' && getComputedStyle(s.querySelector('.plan-iso')).visibility === 'hidden' && getComputedStyle(s.querySelector('[data-hairline]')).display !== 'none' && !s.classList.contains('pv-hold'))(document.querySelector('.pv-scene'))"), 'fiche pièce : le film va jusqu’au rayon, le plan est alors caché')
         ok(await pg.evaluate("(() => { spotSave(); const x = JSON.parse(sessionStorage.getItem('tf-spot')); return x.v === 'pieces' && x.sel.pieces === S.sel.pieces && typeof x.y === 'number'; })()"), 'page relancée : la page, la fiche et l’endroit sont gardés pour y revenir')
         # iPhone : une mise à jour en arrière-plan (base reçue, collègue) ne fait plus remonter la fiche
         vp0 = pg.viewport_size; await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.evaluate("render()"); await pg.wait_for_timeout(400)
