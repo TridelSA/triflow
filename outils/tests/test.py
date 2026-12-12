@@ -627,6 +627,13 @@ async def main():
           return [lieuKind(getLieu('rt1')).meuble, ps.join(','), etgCount(R), !!st && st.querySelectorAll('svg .sonde').length, [...document.querySelectorAll('.eg-row.open .eg-c')].map(b => b.textContent).join(',')]; })()""")
         ok(rt[0] == 'ratelier' and rt[1] == 'rt1:1,rtx:2,rt3:3' and rt[2] == '5 barres' and rt[3] == 6 and rt[4] == 'Place 1,Place 2,Place 3', f'râtelier à sondes : chaque emplacement à sa place, 5 barres, les sondes dessinées ({rt})')
         await pg.evaluate("tx(() => { db.lieux = db.lieux.filter(l => !/^rt/.test(l.id)); }); S.etg = null; render()"); await pg.wait_for_timeout(200)
+        # « Q / Palette 3 » (sans étage ni étagère) : palettes posées par terre, côte à côte, dans l'ordre de leur numéro
+        fp = await pg.evaluate("""(() => { const sid = db.salles[0].id; tx(() => { for (const k of [3, 1, 2]) db.lieux.push({id: 'fp' + k, salleId: sid, chemin: ['Q', 'Palette ' + k]}); });
+          const R = etgAllRows().find(R => R.row === 'Q' && R.salleId === sid);
+          S.view = 'lieux'; S.sel.lieux = null; S.etg = R.key; render();
+          return [!R.gen, R.b, R.units.map(u => Object.keys(u.lvs).join('') + ':' + u.lvs[0].map(x => x.l.id).join('')).join(','), etgCode(etgParse(getLieu('fp2'))), etgWords(etgParse(getLieu('fp2'))), etgCount(R)]; })()""")
+        ok(fp == [True, 0, '0:fp1,0:fp2,0:fp3', 'Q · Palette 2', 'au sol · palette 2', '3 palettes'], f'palettes « Q / Palette N » : au sol, côte à côte, une par place ({fp})')
+        await pg.evaluate("tx(() => { db.lieux = db.lieux.filter(l => !/^fp/.test(l.id)); }); S.etg = null; render()"); await pg.wait_for_timeout(200)
         # Plan des locaux : le local en 3D (rangée allumée), réglé dans Options (glisser, tourner)
         await pg.evaluate("window._noFilm = false; S.sel.lieux = null; S.etg = etgAllRows().find(R => R.row === 'A').key; render()"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("document.querySelectorAll('.placeholder .plan-iso .pl-row').length >= 2 && document.querySelectorAll('.placeholder .plan-iso .pl-hi').length === 1 && !!document.querySelector('.placeholder .plan-iso .pl-pin')"), 'plan du local : toutes les rangées, celle affichée allumée avec l’épingle')
