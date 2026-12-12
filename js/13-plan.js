@@ -183,8 +183,14 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
    L'état vit en propriété JS (sc._v) : morph() efface les attributs à chaque mise à jour, planAnim() les remet. */
 const SCN = ['room', 'zoom', 'rayon'];
 const scnCalm = () => !!window._noFilm || matchMedia('(prefers-reduced-motion: reduce)').matches; // _noFilm : pour le test
+const scnKeep = sc => {
+  sc.dataset.v = sc._v;
+  sc.classList.toggle('pv-user', !!sc._user);
+};
+const plKeep = p => p.classList.add('go');
 function sceneSet(sc, v, now) {
   sc._v = v;
+  sc._keep = scnKeep;
   if (now) sc.classList.add('pv-now');
   sc.dataset.v = v;
   sc.classList.toggle('pv-user', !!sc._user);
@@ -232,14 +238,6 @@ function sceneEnd(sc) {
 document.addEventListener('touchstart', () => (scnTouch = true), {passive: true, capture: true});
 document.addEventListener('touchend', e => e.touches.length || (scnTouch = false), {passive: true, capture: true});
 document.addEventListener('touchcancel', () => (scnTouch = false), {passive: true, capture: true});
-document.addEventListener(
-  'touchmove',
-  e => {
-    if (e.touches.length !== 1) return;
-    for (const sc of $$('.pv-scene')) if (!sc._user && (sc._tm?.length || sc._pend)) sceneEnd(sc);
-  },
-  {passive: true}
-);
 function scenePlay(sc, now) {
   // pas visible (plus bas dans la page) : on attend qu'elle arrive à l'écran
   if (!now && SCN_IO && !scnCalm()) {
@@ -264,6 +262,7 @@ function scenePlay(sc, now) {
     p.classList.remove('go');
     void p.offsetWidth;
     p.classList.add('go');
+    p._keep = plKeep;
     sc._tm = [setTimeout(() => sceneSet(sc, 'zoom'), 1000), setTimeout(() => sceneSet(sc, 'rayon'), 3000)];
     return;
   }
@@ -271,6 +270,7 @@ function scenePlay(sc, now) {
   p.classList.remove('go');
   void p.offsetWidth;
   p.classList.add('go');
+    p._keep = plKeep;
   sc._tm = [setTimeout(() => sceneSet(sc, 'zoom'), 1400), setTimeout(() => sceneSet(sc, 'rayon'), 4000)];
 }
 /** Un cran vers le rayon (+1) ou vers le local entier (−1) : molette, deux doigts, bouton. */
@@ -300,6 +300,7 @@ function planAnim() {
     el.classList.remove('go');
     void el.offsetWidth;
     el.classList.add('go');
+    el._keep = plKeep;
   }
 }
 

@@ -609,8 +609,13 @@ async def main():
         await pg.wait_for_timeout(2000)
         ok(await pg.evaluate("(() => { window._plTouch = Date.now(); const g = document.querySelector('.pv-scene .pl-row:not(.pl-hi)'); g && g.dispatchEvent(new MouseEvent('click', {bubbles: true})); return !!g && S.view === 'pieces'; })()"), 'fiche pièce au doigt : toucher le plan pour faire défiler n’ouvre pas une autre page')
         await pg.evaluate("window._plTouch = 0; S.petg = null; fillDetail()"); await pg.wait_for_timeout(300)
-        # iPhone : un doigt qui fait défiler pendant le film = fin du film tout de suite (moins de travail d'affichage)
-        ok(await pg.evaluate("(s => { s._played = null; scenePlay(s, true); const a = s.dataset.v; document.dispatchEvent(new TouchEvent('touchmove', {touches: [new Touch({identifier: 3, target: document.body, clientX: 5, clientY: 5})], bubbles: true})); return a === 'room' && s.dataset.v === 'rayon' && !s._tm.length && getComputedStyle(s.querySelector('.plan-iso')).visibility === 'hidden'; })(document.querySelector('.pv-scene'))"), 'fiche pièce : défiler au doigt pendant l’animation la termine aussitôt (le plan caché)')
+        # pendant le film : défiler ne le coupe pas, et une mise à jour de la page (base reçue, collègue) ne le fait pas sauter
+        ok(await pg.evaluate("(s => { s._played = null; scenePlay(s, true); document.dispatchEvent(new TouchEvent('touchmove', {touches: [new Touch({identifier: 3, target: document.body, clientX: 5, clientY: 5})], bubbles: true})); return s.dataset.v === 'room' && s._tm.length === 2; })(document.querySelector('.pv-scene'))"), 'fiche pièce : défiler pendant l’animation la laisse continuer')
+        await pg.wait_for_timeout(1700)
+        fm = await pg.evaluate("(s => { const c = s.querySelector('.pl-cam'), n = c.getAnimations().length; render(); const s2 = document.querySelector('.pv-scene'); return [n, s2 === s, s.dataset.v, c.isConnected && c.getAnimations().length, s.querySelector('.plan-iso').classList.contains('go')]; })(document.querySelector('.pv-scene'))")
+        ok(fm[0] > 0 and fm[1] and fm[2] == 'zoom' and fm[3] and fm[4], f'fiche pièce : une mise à jour de la page pendant le zoom ne le fait pas sauter ({fm})')
+        await pg.wait_for_timeout(3400)
+        ok(await pg.evaluate("(s => s.dataset.v === 'rayon' && getComputedStyle(s.querySelector('.plan-iso')).visibility === 'hidden')(document.querySelector('.pv-scene'))"), 'fiche pièce : le film va jusqu’au rayon, le plan est alors caché')
         ok(await pg.evaluate("(() => { spotSave(); const x = JSON.parse(sessionStorage.getItem('tf-spot')); return x.v === 'pieces' && x.sel.pieces === S.sel.pieces && typeof x.y === 'number'; })()"), 'page relancée : la page, la fiche et l’endroit sont gardés pour y revenir')
         # iPhone : une mise à jour en arrière-plan (base reçue, collègue) ne fait plus remonter la fiche
         vp0 = pg.viewport_size; await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.evaluate("render()"); await pg.wait_for_timeout(400)

@@ -96,6 +96,8 @@ function morphKids(a, b, skip) {
 function morphEl(a, b, skip) {
   for (const {name, value} of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
   for (const {name} of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  /* état vivant (animation en cours) remis aussitôt, avant que le navigateur ne recalcule : pas de saccade */
+  a._keep?.(a);
   const tag = a.nodeName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') {
     if (document.activeElement !== a) {
