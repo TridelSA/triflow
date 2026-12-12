@@ -1337,11 +1337,11 @@ document.addEventListener('click', e => {
 });
 /* Copier un élément du planning (travail ou texte) vers d'autres cases : personne × jours.
    Un même travail n'est jamais mis deux fois dans une case ; un texte rejoint le texte déjà présent. Renvoie le nombre de cases remplies. */
-function planCopyTo(x, whos, dates) {
+function planCopyTo(x, whos, dates, skip) {
   let n = 0;
   for (const w of whos)
     for (const d of dates) {
-      if (w === x.who && d === x.date) continue;
+      if ((w === x.who && d === x.date) || skip?.(w, d)) continue;
       if (x.tacheId) {
         if (db.plan.some(y => y.who === w && y.date === d && y.tacheId === x.tacheId)) continue;
         db.plan.push({id: uid(), who: w, date: d, tacheId: x.tacheId, text: x.text || ''});
@@ -1355,6 +1355,30 @@ function planCopyTo(x, whos, dates) {
       n++;
     }
   return n;
+}
+/* Répéter chaque semaine (demande de Thomas, décembre 2026 : « remplir toutes les semaines ») :
+   les mêmes jours, les semaines suivantes. Une personne absente ce jour-là (congé, vacances…) est sautée. */
+const PLAN_REP = [
+  ['', 'Non'],
+  ['4', '4 semaines'],
+  ['13', '3 mois'],
+  ['an', 'Jusqu’à fin d’année']
+];
+function planRepeat(dates, rep) {
+  const end = rep === 'an' ? dates[0].slice(0, 4) + '-12-31' : rep ? isoAdd(dates[0], 7 * +rep - 1) : dates[0];
+  const all = new Set(dates);
+  if (rep)
+    for (const d of dates)
+      for (let k = 1; isoAdd(d, 7 * k) <= end; k++) all.add(isoAdd(d, 7 * k));
+  const extra = new Set([...all].filter(d => !dates.includes(d)));
+  const skip = (w, d) => {
+    if (!extra.has(d)) return false;
+    const p = getPers(w),
+      q = p ? presOf(p, d) : null;
+    return !!(q && q.code && PCODE[q.code]?.[1] === 'abs');
+  };
+  const wk = new Set([...all].map(mondayOf));
+  return {all: [...all].sort(), skip, weeks: wk.size};
 }
 /* Jours entre deux dates (incluses), dans l'ordre */
 const planSpan = (a, b) => {
@@ -1479,6 +1503,7 @@ function planDialog(who, date, item, pre = '') {
       }<input name="other" placeholder="Autre personne…" aria-label="Aussi pour une autre personne" autocomplete="off"></fieldset>`
           : ''
       }
+      <fieldset class="prep"><legend>${icon('repeat')}Chaque semaine</legend><div class="pills" role="radiogroup" aria-label="Répéter chaque semaine">${PLAN_REP.map(([k, l]) => sp('rep', k, l, '')).join('')}</div></fieldset>
       ${!isNew ? `<div class="tools">${t0 ? `<button type="button" class="btn small" data-go-task="${t0.id}">${icon('repeat')}Ouvrir la tâche</button>` : ''}<button type="button" class="btn small primary" data-plan-done="${item.id}">${icon('check')}${t0 ? 'C’est fait' : 'C’est fait : faire le rapport'}</button></div>` : ''}`,
     del: isNew
       ? null
@@ -1555,13 +1580,13 @@ function planDialog(who, date, item, pre = '') {
       if (f.elements.other && f.elements.other.value.trim() && !getPers(oth)) throw new Error('Choisissez l’autre personne dans la liste.');
       const extraW = [...f.querySelectorAll('input[name=m]:checked')].map(x => x.value).concat(oth ? [oth] : []);
       if (!isNew) {
-        const ds2 = [date, ...[...f.querySelectorAll('input[name=d]:checked:not(:disabled)')].map(x => x.value)];
+        const ds2 = planRepeat([date, ...[...f.querySelectorAll('input[name=d]:checked:not(:disabled)')].map(x => x.value)], val(f, 'rep'));
         let n = 0;
         tx(() => {
           item.text = text;
           if (tid) item.tacheId = tid;
           else delete item.tacheId;
-          n = planCopyTo(item, [who, ...extraW], ds2);
+          n = planCopyTo(item, [who, ...extraW], ds2.all, ds2.skip);
         });
         render();
         toast(n ? `Enregistré · ${nbs(n, 'case de plus', 'cases de plus')}` : 'Planning enregistré', '', true);
@@ -1570,11 +1595,18 @@ function planDialog(who, date, item, pre = '') {
       const ds = [...f.querySelectorAll('input[name=d]:checked')].map(x => x.value),
         ws = [who, ...extraW];
       if (!ds.length) throw new Error('Cochez au moins un jour.');
+      const rp = planRepeat(ds, val(f, 'rep'));
+      let n = 0;
       tx(() => {
-        for (const w of ws) for (const dd of ds) db.plan.push({id: uid(), date: dd, who: w, ...(tid ? {tacheId: tid} : {}), text});
+        for (const w of ws)
+          for (const dd of rp.all) {
+            if (rp.skip(w, dd)) continue;
+            db.plan.push({id: uid(), date: dd, who: w, ...(tid ? {tacheId: tid} : {}), text});
+            n++;
+          }
       });
       render();
-      toast(`${nbs(ws.length * ds.length, 'case remplie', 'cases remplies')}`, '', true);
+      toast(`${nbs(n, 'case remplie', 'cases remplies')}${rp.weeks > 1 ? ` · ${rp.weeks} semaines` : ''}`, '', true);
     }
   });
 }

@@ -2449,7 +2449,12 @@ dialog.dlg{border:1px solid var(--line)}
   .pwx-d{padding:8px 4px}
   .pwx-d .wxi{width:34px;height:34px}
   .pwx-k,.pwx-r{font-size:.7rem}
-  .pmr{border-radius:14px;padding:8px 10px}
+  /* liste du jour au téléphone : des lignes simples séparées par un filet (plus de cartes arrondies empilées) */
+  .pmlist{border-radius:14px}
+  .pmr{grid-template-columns:104px minmax(0,1fr);border-radius:0;padding:0;margin:0;box-shadow:none;background:transparent}
+  .pmr .pn{padding:10px 12px;font-size:.88rem;line-height:1.2;overflow-wrap:anywhere}
+  .pmr .pc{min-height:48px;padding:6px}
+  .pmg{padding:8px 12px 6px}
 }
 /* =====================================================================
    TRAVAUX : des cartes lisibles — barre de couleur selon l'urgence, gros bouton « C'est fait »
@@ -3173,3 +3178,7 @@ textarea.t-title{resize:none;overflow:hidden;line-height:1.35;font-family:inheri
 .xl-f .muted{grid-column:1;font-size:.86rem}
 .xl-m{grid-column:2;grid-row:1/3;display:flex;align-items:center;gap:6px;margin:0}
 .xl-m select{min-width:130px}
+
+/* Répéter chaque semaine (fenêtre d'une case du planning) */
+fieldset.prep legend{display:flex;align-items:center;gap:6px}
+fieldset.prep legend .ico{width:15px;height:15px}
