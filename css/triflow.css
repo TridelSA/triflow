@@ -3098,3 +3098,6 @@ body.dragging-t,body.dragging-t *{cursor:grabbing !important}
 .pv-scene:not([data-v=room]):not([data-v=zoom]) .plan-iso{visibility:hidden;transition:opacity .7s ease,visibility 0s .7s}
 .pv-scene .plan-iso svg,.pv-scene[data-v] .plan-iso svg{transform:none !important}
 .pv-scene:not([data-v=room]):not([data-v=zoom]) .pl-route{animation:none}
+
+/* Film du plan : l'épingle n'apparaît qu'au départ du film (lancé une fois la page affichée) */
+.pv-scene .plan-iso:not(.go) :is(.pl-drop,.pl-shadow,.pl-mark){opacity:0}

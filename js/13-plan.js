@@ -254,7 +254,11 @@ function scenePlay(sc, now) {
   sceneStop(sc);
   sc._user = false;
   const p = sc.querySelector('.plan-iso');
-  if (scnCalm()) return sceneSet(sc, 'rayon', true);
+  if (scnCalm()) {
+    p.classList.add('go');
+    p._keep = plKeep;
+    return sceneSet(sc, 'rayon', true);
+  }
   if (sc._travel) {
     // autre endroit de la même pièce : on recule jusqu'au local (en douceur), puis on va sur le nouveau rayon
     sc._travel = false;
@@ -268,10 +272,18 @@ function scenePlay(sc, now) {
   }
   sceneSet(sc, 'room', true);
   p.classList.remove('go');
-  void p.offsetWidth;
-  p.classList.add('go');
-    p._keep = plKeep;
-  sc._tm = [setTimeout(() => sceneSet(sc, 'zoom'), 1400), setTimeout(() => sceneSet(sc, 'rayon'), 4000)];
+  p._keep = null;
+  /* on laisse la page finir de s'afficher (fiche, dessin, journal) avant de lancer le film : sinon le début saccade */
+  sc._tm = [
+    setTimeout(() => {
+      requestAnimationFrame(() => {
+        if (!sc.isConnected || sc._user || sc._v !== 'room') return;
+        p.classList.add('go');
+        p._keep = plKeep;
+        sc._tm.push(setTimeout(() => sceneSet(sc, 'zoom'), 1100), setTimeout(() => sceneSet(sc, 'rayon'), 3700));
+      });
+    }, 280)
+  ];
 }
 /** Un cran vers le rayon (+1) ou vers le local entier (−1) : molette, deux doigts, bouton. */
 function sceneStep(sc, d) {
