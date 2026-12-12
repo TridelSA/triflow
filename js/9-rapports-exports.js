@@ -129,6 +129,8 @@ function interventionDialog(it, kksId, tache, opts = {}) {
   ];
   const old = new Map();
   (it?.pieces || []).forEach(x => old.set(x.pieceId + '|' + x.lieuId, (old.get(x.pieceId + '|' + x.lieuId) || 0) + x.qte));
+  // déjà sorties du stock (rapport terminé, ou ancien rapport) ; un rapport « Pas fini » ne fait que les réserver (res)
+  const taken = it && !it.res ? old : new Map();
   dialog({
     title: isNew ? 'Nouveau rapport' : `Rapport ${esc(v.num)}`,
     wide: true,
@@ -158,7 +160,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
       })()}
       <fieldset class="pl-box"><legend>${icon('box')}Pièces prises au magasin</legend><div class="pl-sugg" hidden></div><div class="plines"></div>
         <div class="pl-search"><span class="pl-lupe">${icon('search')}</span><input class="pl-find" type="search" placeholder="Ajouter une pièce : nom, code article ou KKS" aria-label="Ajouter une pièce" autocomplete="off"><div class="pl-res" hidden></div></div>
-        <p class="hint">Retirées du stock à l’enregistrement</p></fieldset>
+        <p class="hint">Pas fini : les pièces sont réservées. C’est terminé : elles sont retirées du stock</p></fieldset>
       <details class="more" ${!isNew && (v.constat || (v.photos || []).length) ? 'open' : ''}><summary>${icon('chev')}Plus de détails <span class="muted">constat, photos</span></summary>
       <label>Constat / demande<span class="dict-wrap"><textarea name="constat" rows="3">${esc(v.constat)}</textarea>${HAS_DICT ? `<button type="button" class="dict" data-dict="constat" title="Dicter" aria-label="Dicter le texte">${icon('mic')}</button>` : ''}</span></label>
       <fieldset><legend>Photos</legend><div data-phwrap>${photoStrip(v.photos || [], {}, true)}</div></fieldset>
@@ -360,7 +362,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
           ? lines
               .map(
                 s2 =>
-                  `<option value="${s2.lieuId}" ${s2.lieuId === cur ? 'selected' : ''}>${esc(lieuCode(getLieu(s2.lieuId)))} · ${num(round(s2.qte + (old.get(p.id + '|' + s2.lieuId) || 0)))} en stock</option>`
+                  `<option value="${s2.lieuId}" ${s2.lieuId === cur ? 'selected' : ''}>${esc(lieuCode(getLieu(s2.lieuId)))} · ${num(round(s2.qte + (taken.get(p.id + '|' + s2.lieuId) || 0)))} en stock${(r => (r ? ` · ${num(r)} réservées` : ''))(resOf(p.id, s2.lieuId, it))}</option>`
               )
               .join('')
           : '<option value="">Aucun stock</option>';
@@ -519,15 +521,20 @@ function interventionDialog(it, kksId, tache, opts = {}) {
         ks: kk ? (frozen && it.ks && it.kksId === kk.id ? it.ks : kSnap(kk)) : null,
         ts: frozen && it.ts ? it.ts : tk ? tSnap(tk) : it?.ts || null
       };
+      // sortie du stock quand c'est terminé (ou pour un ancien rapport dont les pièces sont déjà sorties) ; sinon réservées
+      const take = data.statut === 'terminee' || (!!it && !it.res && (it.pieces || []).length > 0);
+      data.res = !take && merged.size > 0;
+      const went = take && it?.res && merged.size > 0;
       tx(() => {
         const numero = isNew ? nextNum(date) : it.num;
-        for (const key of new Set([...old.keys(), ...merged.keys()])) {
-          const delta = round((merged.get(key) || 0) - (old.get(key) || 0));
-          if (!delta) continue;
-          const [pieceId, lieuId] = key.split('|');
-          const p = getPiece(pieceId);
-          if (p && getLieu(lieuId)) addStock(p, lieuId, -delta, delta > 0 ? 'Sortie intervention' : 'Retour intervention', numero);
-        }
+        if (take)
+          for (const key of new Set([...taken.keys(), ...merged.keys()])) {
+            const delta = round((merged.get(key) || 0) - (taken.get(key) || 0));
+            if (!delta) continue;
+            const [pieceId, lieuId] = key.split('|');
+            const p = getPiece(pieceId);
+            if (p && getLieu(lieuId)) addStock(p, lieuId, -delta, delta > 0 ? 'Sortie intervention' : 'Retour intervention', numero);
+          }
         let rec;
         if (isNew) {
           rec = {id: uid(), num: numero, ...data, ...(tache ? {tacheId: tache.id} : {})};
@@ -552,7 +559,14 @@ function interventionDialog(it, kksId, tache, opts = {}) {
       S.view = 'interventions';
       S.statut = data.statut === 'terminee' ? 'terminee' : 'actives';
       render();
-      toast(isNew ? 'Rapport créé' : 'Rapport enregistré');
+      toast(
+        (isNew ? 'Rapport créé' : 'Rapport enregistré') +
+          (went
+            ? ' · pièces retirées du stock'
+            : data.res
+              ? ` · ${merged.size} ${plural(merged.size, 'pièce réservée', 'pièces réservées')}`
+              : '')
+      );
     }
   });
 }

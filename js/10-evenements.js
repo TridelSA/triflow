@@ -446,6 +446,13 @@ const ACT = {
     S.sel.lieux = null;
     render();
   },
+  ipick(d, el) {
+    if (S.ipick === d.k && el?.classList.contains('on')) return;
+    S.ipick = d.k;
+    const sc = $('.pv-etg .pv-scene');
+    if (sc && sc._v) sc._travel = true;
+    fillDetail();
+  },
   petg(d, el) {
     if (S.petg === d.k && el?.classList.contains('on')) return;
     S.petg = d.k;

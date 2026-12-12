@@ -707,13 +707,13 @@ VIEWS.interventions = {
       ${(i.photos || []).length ? `<section class="pd-sec"><h3>Photos</h3>${photoStrip(i.photos, {col: 'interventions', id: i.id})}</section>` : ''}
       ${
         i.pieces.length
-          ? `<section class="pd-sec"><h3>${icon('box')}Pièces utilisées <span class="muted">${i.pieces.length}</span></h3><div class="tbl-wrap"><table class="tbl compact"><tbody>${i.pieces
+          ? `<section class="pd-sec"><h3>${icon('box')}${i.res ? 'Pièces réservées' : 'Pièces utilisées'} <span class="muted">${i.pieces.length}</span></h3>${i.res ? '<p class="hint res-hint">Encore au magasin : elles seront retirées du stock quand le rapport sera terminé</p>' : ''}<div class="tbl-wrap"><table class="tbl compact"><tbody>${i.pieces
               .map(x => {
                 const p = getPiece(x.pieceId),
                   s = lineInfo(x, i);
                 return `<tr ${p ? `data-act="goto" data-view="pieces" data-id="${p.id}" tabindex="0"` : ''}><td><span class="ref">${esc(s.ref)}</span> ${esc(s.designation)}${s.lieu ? `<span class="sub">${esc(s.lieu)}</span>` : ''}</td><td class="num qty">${num(x.qte)} ${esc(s.unite || '')}</td></tr>`;
               })
-              .join('')}</tbody></table></div></section>`
+              .join('')}</tbody></table></div>${i.res ? etgPickHTML(i.pieces) : ''}</section>`
           : ''
       }${byLine(i)}`;
   }

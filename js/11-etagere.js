@@ -1083,6 +1083,39 @@ function etgPieceHTML(p) {
       etgSceneHTML(R, marks)
     )}</section>`;
 }
+/** Rapport « Pas fini » : où prendre les pièces réservées. Un arrêt par rangée (1, 2, 3…, les mêmes numéros sur le plan),
+ *  la rangée choisie dessinée avec ses caisses sorties (S.ipick ; même film que la fiche pièce). */
+function etgPickHTML(lines) {
+  const ids = [...new Set(lines.map(x => x.lieuId))],
+    xsOf = r => r.units.flatMap(u => Object.values(u.lvs).flat()).filter(x => ids.includes(x.l.id)),
+    rows = etgAllRows().filter(r => xsOf(r).length);
+  if (!rows.length) return '';
+  const R = rows.find(r => r.key === S.ipick) || rows[0],
+    here = xsOf(R),
+    what = r => {
+      const ls = xsOf(r).map(x => x.l.id);
+      return lines
+        .filter(x => ls.includes(x.lieuId))
+        .map(x => `${getPiece(x.pieceId)?.designation || '?'} × ${num(x.qte)}`)
+        .join(', ');
+    };
+  const marks = rows.length > 1 ? Object.fromEntries(rows.map((r, i) => [r.key, i + 1])) : null;
+  const stops = `<ol class="pv-stops" aria-label="Où prendre les pièces">${rows
+    .map(
+      (r, i) =>
+        `<li><button class="pv-stop${r === R ? ' on' : ''}" data-act="ipick" data-k="${esc(r.key)}" aria-pressed="${r === R}"><span class="pv-n">${i + 1}</span><span class="pv-sw"><b>${esc(what(r))}</b><small>${esc(etgName(r))} · ${esc(xsOf(r).map(etgCode).join(', '))} · ${esc(r.salle)}</small></span></button></li>`
+    )
+    .join('')}</ol>`;
+  return `<section class="pv-etg pick multi"><div class="pv-etg-t"><div><span class="pv-kl">Où les prendre</span></div>${stops}</div>
+    ${etgStage(
+      R,
+      here.map(x => x.l.id),
+      `${etgName(R)} · ${here.map(etgCode).join(', ')}`,
+      'small',
+      4900,
+      etgSceneHTML(R, marks)
+    )}</section>`;
+}
 /** Fiche pièce ou emplacement : d'abord tout le local, la caméra zoome sur le rayon, puis le rayon prend la place du plan
  *  (même case, `.pv-scene`) et le tiroir s'ouvre. « Le local » rejoue l'animation. */
 const etgSceneHTML = (R, marks = null) =>

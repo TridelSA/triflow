@@ -3102,3 +3102,8 @@ body.dragging-t,body.dragging-t *{cursor:grabbing !important}
 /* Film du plan : l'épingle n'apparaît qu'au départ du film (lancé une fois la page affichée) */
 .pv-scene .plan-iso:not(.go) :is(.pl-drop,.pl-shadow,.pl-mark){opacity:0}
 .pv-scene.pv-hold .hl-etagere{display:none}
+/* Pièces réservées par un rapport « Pas fini » */
+.pv-res{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.pv-res .link{font-family:'IBM Plex Mono',monospace;font-size:12.5px}
+.res-hint{margin:-4px 0 10px}
+.pv-etg.pick{margin-top:14px}

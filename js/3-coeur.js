@@ -1428,6 +1428,28 @@ function addStock(p, lieuId, delta, motif, ref = '') {
   s.qte = next;
   if (delta) db.mouvements.unshift({id: uid(), date: new Date().toISOString(), pieceId: p.id, lieuId, qte: round(delta), motif, ref});
 }
+/* Pièces réservées = celles d'un rapport « Pas fini » (res: true) : encore au magasin, retirées du stock quand le rapport
+ * passe à « C'est terminé ». Calcul gardé en mémoire jusqu'à la prochaine modification. */
+let RES_M = {k: ''};
+function resMap() {
+  const k = REV + '|' + (CLOUD.ver || 0) + '|' + db.interventions.length;
+  if (RES_M.k !== k || RES_M.db !== db) {
+    const m = new Map();
+    for (const i of db.interventions)
+      if (i.res && live(i) && i.statut !== 'terminee')
+        for (const x of i.pieces || []) {
+          if (!m.has(x.pieceId)) m.set(x.pieceId, []);
+          m.get(x.pieceId).push({i, lieuId: x.lieuId, qte: +x.qte || 0});
+        }
+    RES_M = {k, db, m};
+  }
+  return RES_M.m;
+}
+/** Quantité réservée d'une pièce (à un emplacement si donné), sans compter le rapport `but`. */
+const resOf = (pieceId, lieuId, but) =>
+  round((resMap().get(pieceId) || []).filter(r => (!lieuId || r.lieuId === lieuId) && r.i !== but).reduce((a, r) => a + r.qte, 0));
+/** Les rapports qui réservent une pièce. */
+const resInts = pieceId => [...new Set((resMap().get(pieceId) || []).map(r => r.i))];
 function nextRef() {
   let n = 0;
   for (const p of db.pieces) {

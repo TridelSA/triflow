@@ -353,7 +353,12 @@ function etgMobHTML() {
   const all = etgAllRows();
   if (!all.length) return '';
   const cur = all.find(R => R.key === S.etg);
-  const items = all.map(R => ({act: 'etg', data: {k: R.key}, l: `${esc(etgName(R))} <span class="muted">${esc(R.salle)}</span>`, on: cur === R}));
+  const items = all.map(R => ({
+    act: 'etg',
+    data: {k: R.key},
+    l: `${esc(etgName(R))} <span class="muted">${esc(R.salle)}</span>`,
+    on: cur === R
+  }));
   return `<div class="etg-mob"><div class="fbar">${fmenu('Rangée', cur ? esc(etgName(cur)) : 'la plus remplie', items)}</div>${etagereHTML('Appui long sur une caisse pour l’ouvrir')}</div>`;
 }
 const instTabs = () =>
@@ -534,7 +539,14 @@ VIEWS.pieces = {
         <p class="pv-meta"><span class="pv-ref" title="Code article">${icon('tag')}<span class="mono">${esc(p.ref)}</span></span>${p.fabricant ? ` · ${esc(p.fabricant)}` : ''}${p.refFab ? ` <span class="mono">${esc(p.refFab)}</span>` : ''}</p></div></div>
         <div class="pv-act"><button class="btn" data-act="edit-piece" data-id="${p.id}">${icon('edit')}Modifier</button><span class="head-tools">${tools}</span></div></div>
       <div class="pv-key">
-        <div class="pv-kq"><span class="pv-kl">En magasin</span><div class="pv-q"><b>${num(dispo(p))}</b><span>${esc(p.unite)}</span></div><button class="btn primary" data-act="move" data-id="${p.id}" data-type="sortie">${icon('move')}Mouvement</button></div>
+        <div class="pv-kq"><span class="pv-kl">En magasin</span><div class="pv-q"><b>${num(dispo(p))}</b><span>${esc(p.unite)}</span></div>${(r =>
+          r
+            ? `<p class="pv-res">dont ${num(r)} ${plural(r, 'réservée', 'réservées')} pour ${resInts(p.id)
+                .map(i => `<button class="link" data-act="goto" data-view="interventions" data-id="${i.id}">${esc(i.num)}</button>`)
+                .join(', ')}</p>`
+            : '')(
+          resOf(p.id)
+        )}<button class="btn primary" data-act="move" data-id="${p.id}" data-type="sortie">${icon('move')}Mouvement</button></div>
         <div class="pv-kw"><span class="pv-kl">Où la trouver</span>
         ${
           phys.length
