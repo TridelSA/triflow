@@ -602,8 +602,9 @@ async function startCloud(quiet = false) {
       CLOUD.loading = false;
       CLOUD.warming = true;
       hideGate();
-      applyHash();
+      if (!applyHash()) spotLoad();
       render();
+      spotScroll();
       CLOUD.status('sync');
     }
     const pend = CLOUD.user ? await IDB.get(CLOUD.pendKey()) : null;
@@ -656,8 +657,9 @@ async function startCloud(quiet = false) {
     S.pside = pref('pside', S.pside);
     CLOUD.auto = true;
     hideGate();
-    if (!cached) applyHash();
+    if (!cached && !applyHash()) spotLoad();
     if (!document.querySelector('dialog[open]')) render();
+    if (!cached) spotScroll();
     CLOUD.status('ok');
     const ft = $('#foot-txt');
     if (ft) ft.textContent = `Base partagée · ${CLOUD.user.email || ''} ·`;
@@ -2497,6 +2499,7 @@ function go(view, id) {
   render();
   if (id) scrollDetail();
   else winTo(0);
+  spotSave();
 }
 function scrollDetail() {
   if (matchMedia('(max-width: 980px)').matches)
@@ -2536,4 +2539,38 @@ function intTable(list, noK = false) {
         `<tr data-act="goto" data-view="interventions" data-id="${i.id}" tabindex="0"><td class="ref">${esc(i.num)}</td><td>${esc(i.titre || '(sans titre)')}<span class="sub">${fmtD(i.date)}${!noK && kInfo(i)?.code ? ` · <b class="kq">${esc(kInfo(i).code)}</b> ${esc(kInfo(i).designation || '')}` : ''}</span></td><td class="num">${i.statut !== 'terminee' ? statutChip(i.statut) : ''}</td></tr>`
     )
     .join('')}</tbody></table></div>`;
+}
+
+/* Page relancée par le navigateur (iPhone qui manque de mémoire, retour sur l'onglet…) : on revient sur la même page,
+   la même fiche, au même endroit (copie dans sessionStorage, propre à l'onglet, gardée 15 minutes). */
+let SPOT = null;
+function spotSave() {
+  try {
+    sessionStorage.setItem('tf-spot', JSON.stringify({v: S.view, sel: S.sel, y: winY(), t: Date.now()}));
+  } catch (e) {}
+}
+function spotLoad() {
+  try {
+    const x = JSON.parse(sessionStorage.getItem('tf-spot') || 'null');
+    if (!x || Date.now() - x.t > 15 * 60e3 || !VIEWS[x.v]) return;
+    S.view = x.v;
+    Object.assign(S.sel, x.sel || {});
+    SPOT = x;
+  } catch (e) {}
+}
+function spotScroll() {
+  if (!SPOT) return;
+  const y = SPOT.y;
+  SPOT = null;
+  requestAnimationFrame(() => winTo(y));
+}
+{
+  let t = 0;
+  const later = () => {
+    clearTimeout(t);
+    t = setTimeout(spotSave, 300);
+  };
+  addEventListener('scroll', later, {capture: true, passive: true});
+  addEventListener('pagehide', spotSave);
+  document.addEventListener('visibilitychange', () => document.hidden && spotSave());
 }

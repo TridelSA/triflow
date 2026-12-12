@@ -119,7 +119,7 @@ p{margin:0}
   .hero-side{flex-direction:row}
   .help-btn{width:28px;height:28px}
   .nav{position:fixed;left:0;right:0;bottom:0;z-index:35;border-radius:0;border:0;border-top:1px solid var(--line);box-shadow:none;
-    background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px)*.6)}
+    background:var(--surface);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px)*.6)}
   .nav button{flex:1;flex-direction:column;justify-content:center;gap:2px;min-width:0;min-height:44px;box-sizing:border-box;padding:6px 2px 4px;border-radius:var(--r-md);font-size:var(--t-2xs);font-weight:600}
   .nav button .ico{width:19px;height:19px}
   .nav button[aria-current="page"]{background:var(--accent-soft);box-shadow:none}
@@ -3091,3 +3091,10 @@ body.dragging-t,body.dragging-t *{cursor:grabbing !important}
 .plan-iso.go .pl-mark{animation:pl-pop .4s cubic-bezier(.3,1.4,.5,1) .6s both;transform-box:fill-box;transform-origin:center}
 @keyframes pl-pop{from{opacity:0;transform:scale(.3)}}
 @media (prefers-reduced-motion:reduce){.pl-route,.plan-iso.go .pl-mark{animation:none}}
+/* iPhone : moins de travail d'affichage (Safari relançait la page pendant l'animation) :
+   barre du bas sans flou, plan caché et figé une fois le rayon affiché, pas de couche agrandie */
+@media (max-width:760px){.nav{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;background:var(--surface) !important}}
+.pv-scene .plan-iso{visibility:visible;transition:opacity .7s ease,visibility 0s}
+.pv-scene:not([data-v=room]):not([data-v=zoom]) .plan-iso{visibility:hidden;transition:opacity .7s ease,visibility 0s .7s}
+.pv-scene .plan-iso svg,.pv-scene[data-v] .plan-iso svg{transform:none !important}
+.pv-scene:not([data-v=room]):not([data-v=zoom]) .pl-route{animation:none}

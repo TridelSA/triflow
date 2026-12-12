@@ -199,7 +199,60 @@ function sceneStop(sc) {
   sc._tm = [];
 }
 /** Le film de départ, lent pour qu'on voie où c'est : le local (l'épingle tombe), zoom, puis le rayon. */
-function scenePlay(sc) {
+const SCN_IO =
+  'IntersectionObserver' in window
+    ? new IntersectionObserver(
+        es => {
+          for (const e of es)
+            if (e.isIntersecting && e.target._pend) {
+              SCN_IO.unobserve(e.target);
+              scnWhenStill(e.target);
+            }
+        },
+        {threshold: 0.45}
+      )
+    : null;
+let scnTouch = false;
+/** Le film ne démarre que doigt levé (sinon on le joue pendant un défilement). */
+function scnWhenStill(sc) {
+  if (!sc.isConnected) return;
+  if (scnTouch) return setTimeout(() => scnWhenStill(sc), 200);
+  sc._pend = false;
+  scenePlay(sc, true);
+}
+/** Fin du film tout de suite (le rayon, le tiroir sorti), sans transition. */
+function sceneEnd(sc) {
+  sceneStop(sc);
+  sc._pend = false;
+  SCN_IO?.unobserve(sc);
+  sc._user = true;
+  sceneSet(sc, 'rayon', true);
+  sc.querySelector('[data-hairline]')?._fgo?.();
+}
+document.addEventListener('touchstart', () => (scnTouch = true), {passive: true, capture: true});
+document.addEventListener('touchend', e => e.touches.length || (scnTouch = false), {passive: true, capture: true});
+document.addEventListener('touchcancel', () => (scnTouch = false), {passive: true, capture: true});
+document.addEventListener(
+  'touchmove',
+  e => {
+    if (e.touches.length !== 1) return;
+    for (const sc of $$('.pv-scene')) if (!sc._user && (sc._tm?.length || sc._pend)) sceneEnd(sc);
+  },
+  {passive: true}
+);
+function scenePlay(sc, now) {
+  // pas visible (plus bas dans la page) : on attend qu'elle arrive à l'écran
+  if (!now && SCN_IO && !scnCalm()) {
+    const r = sc.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight * 0.8 || scnTouch) {
+      sceneStop(sc);
+      sc._pend = true;
+      sc._user = false;
+      sceneSet(sc, 'room', true);
+      SCN_IO.observe(sc);
+      return;
+    }
+  }
   sceneStop(sc);
   sc._user = false;
   const p = sc.querySelector('.plan-iso');
