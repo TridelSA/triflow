@@ -3107,3 +3107,12 @@ body.dragging-t,body.dragging-t *{cursor:grabbing !important}
 .pv-res .link{font-family:'IBM Plex Mono',monospace;font-size:12.5px}
 .res-hint{margin:-4px 0 10px}
 .pv-etg.pick{margin-top:14px}
+
+/* Archivage d'un rapport (14-archive.js) : la feuille s'enroule et tombe dans le carton */
+.arch-fx{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--ink) 12%,transparent);animation:archIn .2s ease-out;cursor:pointer}
+.arch-fx.out{opacity:0;transition:opacity .3s ease-in}
+.arch-card{width:min(420px,100%);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:8px 16px 16px;text-align:center}
+.arch-card p{margin:0;color:var(--muted);font-variant-numeric:tabular-nums}
+.arch-card b{color:var(--ink);font-weight:600}
+.arch-stage{width:100%;margin:0 auto}
+@keyframes archIn{from{opacity:0}}

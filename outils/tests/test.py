@@ -292,6 +292,11 @@ async def main():
         ok(await pg.evaluate("/2 réservées/.test(document.querySelector('dialog[open] .pl-lieu option')?.textContent || '') === false"), 'rapport : sa propre réservation n’est pas comptée comme « réservée par un autre »')
         await pg.click('dialog[open] .sp:has(input[name=statut][value=terminee])'); await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(500)
         ok(await pg.evaluate(f"(i => !i.res && i.statut === 'terminee' && stockAt(getPiece('p1'), 'l1') === {q1} - 2 && resOf('p1') === 0 && db.mouvements[0].ref === i.num)(db.interventions.find(i => i.titre === 'Réservation test'))"), 'rapport terminé : les pièces réservées sont retirées du stock automatiquement')
+        av = await pg.evaluate("(() => { const b = document.querySelector('.arch-fx'), i = db.interventions.find(i => i.titre === 'Réservation test'); return [!!b, !!b?.querySelector('.arch-stage svg path'), (b?.textContent || '').includes(i.num)]; })()")
+        ok(av == [True, True, True], f'rapport validé : la feuille s’enroule et part aux archives ({av})')
+        await pg.wait_for_timeout(1300)
+        await pg.wait_for_timeout(2200)
+        ok(await pg.evaluate("!document.querySelector('.arch-fx')"), 'archivage : la fenêtre se ferme toute seule')
         await pg.evaluate("tx(() => { getPiece('p1').stock.find(x => x.lieuId === 'l1').qte += 2; })")  # stock remis pour la suite du test
         await aller("S.statut='terminee'; S.ryear=null; go('interventions')", 'ordi-travaux-fait')
         ok(await pg.evaluate("!!document.querySelector('#list [data-id=i1]') && [...document.querySelectorAll('[data-act=ryear]')].map(b => b.textContent.replace(/\\s*\\d+$/, '')).join('|') === 'Cette semaine|Ce mois|Cette année|Tout' && /\\d/.test(document.querySelector('.wtabs [data-w=fait] small')?.textContent || '')"), 'onglet « Fait » : périodes simples et nombre de travaux faits')
