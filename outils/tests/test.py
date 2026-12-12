@@ -514,7 +514,7 @@ async def main():
         await pg.select_option('.ray-t select[data-k$="|B"][data-f=sens]', 'd'); await pg.wait_for_timeout(400)
         await capture('options-rayons')
         ok(await pg.evaluate("(st => { const it = JSON.parse(st.dataset.items), ids = JSON.parse(st.dataset.ids); return st.dataset.units === '4' && st.dataset.rows === '3' && it[ids.indexOf('rb10')][0] === 3 && it[ids.indexOf('rb10')][1] === 0 && it[ids.indexOf('rb30')][1] === 2 && it[ids.indexOf('rb13')][0] === 0; })(document.querySelector('.ray-v [data-hairline]')) && etgCode(etgParse(get('lieux', 'rb21'))) === 'B21' && /étagère 1 · étage 2/.test(etgWords(etgParse(get('lieux', 'rb21'))))"), 'rangée B : B10 en bas à droite, B30 au-dessus, Bx3 à gauche')
-        await pg.evaluate("tx(() => { db.lieux = db.lieux.filter(l => !/^rb/.test(l.id)); delete db.reglages.rayons; }); S.view = 'lieux'; S.sel.lieux = null; S.etg = null; render()"); await pg.wait_for_timeout(300)
+        await pg.evaluate("window._noFilm = true; tx(() => { db.lieux = db.lieux.filter(l => !/^rb/.test(l.id)); delete db.reglages.rayons; }); S.view = 'lieux'; S.sel.lieux = null; S.etg = null; render()"); await pg.wait_for_timeout(300)
         box = await pg.evaluate("(() => { const e = document.querySelector('[data-hairline=etagere]'); e.scrollIntoView({block: 'center'}); const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()")
         await pg.wait_for_timeout(300)
         found = False
@@ -572,7 +572,7 @@ async def main():
         await pg.evaluate("tx(() => { delete db.reglages.dessins; db.lieux = db.lieux.filter(l => !['oc', 'om', 'of'].includes(l.id)); db.pieces = db.pieces.filter(p => !['pc', 'pm'].includes(p.id)); }); S.view = 'lieux'; S.sel.lieux = null; render()"); await pg.wait_for_timeout(200)
         await pg.evaluate("tx(() => { db.lieux = db.lieux.filter(l => !/^g[xy]/.test(l.id)); }); S.sel.lieux = null; render()"); await pg.wait_for_timeout(200)
         # Plan des locaux : le local en 3D (rangée allumée), réglé dans Options (glisser, tourner)
-        await pg.evaluate("S.sel.lieux = null; S.etg = etgAllRows().find(R => R.row === 'A').key; render()"); await pg.wait_for_timeout(300)
+        await pg.evaluate("window._noFilm = false; S.sel.lieux = null; S.etg = etgAllRows().find(R => R.row === 'A').key; render()"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("document.querySelectorAll('.placeholder .plan-iso .pl-row').length >= 2 && document.querySelectorAll('.placeholder .plan-iso .pl-hi').length === 1 && !!document.querySelector('.placeholder .plan-iso .pl-pin')"), 'plan du local : toutes les rangées, celle affichée allumée avec l’épingle')
         await pg.evaluate("go('pieces', 'p1')"); await pg.wait_for_timeout(300)
         d0 = await pg.evaluate("document.querySelectorAll('.pv-etg [data-hairline] svg path.dash').length")
@@ -592,6 +592,8 @@ async def main():
         await capture('ordi-piece-plan')
         await pg.wait_for_timeout(300)
         await pg.evaluate("S.sel.lieux = null; S.etg = etgAllRows().find(R => R.row === 'A').key; go('lieux')"); await pg.wait_for_timeout(500)
+        ok(await pg.evaluate("(s => !!s && s.dataset.v === 'room' && !!s.querySelector('.plan-iso.pl-zm .pl-hi') && !!s.querySelector('.hl-etagere'))(document.querySelector('.placeholder .pv-scene'))"), 'Emplacements : même case que la fiche pièce, le film part du local entier')
+        await pg.evaluate("(s => { sceneStop(s); s._user = true; sceneSet(s, 'room', true); })(document.querySelector('.placeholder .pv-scene'))"); await pg.wait_for_timeout(100)
         r = await pg.evaluate("(() => { const g = document.querySelector('.placeholder .plan-iso .pl-row:not(.pl-hi)'), b = g.querySelector('.pl-top').getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; window._pt = (type, x, y) => { const el = document.elementFromPoint(x, y), t = new Touch({identifier: 2, target: el, clientX: x, clientY: y}); el.dispatchEvent(new TouchEvent(type, {touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true})); }; _pt('touchstart', x, y); return [x, y, g.dataset.k, document.elementFromPoint(x, y).closest('.pl-row') === g]; })()")
         await pg.wait_for_timeout(450)
         ok(r[3] and await pg.evaluate(f"(() => {{ _pt('touchmove', {r[0]} + 1, {r[1]}); const g = document.querySelector('.placeholder .plan-iso .pl-row.pl-hov'); return !!g && g.dataset.k === {json.dumps(r[2])} && /pièce/.test(document.querySelector('.hl-tip')?.textContent || ''); }})()"), 'plan au doigt : appui long = le rayon sous le doigt s’allume, avec son nom')
@@ -599,7 +601,7 @@ async def main():
         await pg.evaluate("go('pieces', 'p1')"); await pg.wait_for_timeout(400)
         await pg.evaluate("(g => g.dispatchEvent(new MouseEvent('click', {bubbles: true})))(document.querySelector('.pv-etg .plan-iso .pl-row:not(.pl-hi)'))"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("S.view === 'lieux' && !!S.etg && document.querySelector('.etg-h b').textContent === etgName(etgAllRows().find(R => R.key === S.etg))"), 'plan : un clic sur une rangée l’ouvre dans Emplacements')
-        await aller("S.opt='plans'; S.planSalle = db.salles[0].id; S.planSel = null; go('options')", 'options-plans', 800)
+        await aller("window._noFilm = true; S.opt='plans'; S.planSalle = db.salles[0].id; S.planSel = null; go('options')", 'options-plans', 800)
         ok(await pg.evaluate("document.querySelectorAll('.pe-svg .pe-row').length >= 2 && !!document.querySelector('.pe-v .plan-iso svg')"), 'Options › Plan des locaux : vue de dessus et résultat en 3D')
         r = await pg.evaluate("(() => { const k = etgAllRows().find(R => R.row === 'A').key, g = document.querySelector('.pe-svg [data-pk=\"' + CSS.escape(k) + '\"] rect').getBoundingClientRect(); return [k, g.x + g.width / 2, g.y + g.height / 2, document.querySelector('.pe-svg').getBoundingClientRect().width / (+document.querySelector('.pe-svg').viewBox.baseVal.width), planLayout(db.salles[0].id).rows.find(o => o.R.key === k).x]; })()")
         await pg.mouse.move(r[1], r[2]); await pg.mouse.down(); await pg.mouse.move(r[1] + r[3] * 2, r[2] + r[3], steps=5); await pg.mouse.up(); await pg.wait_for_timeout(400)
@@ -631,11 +633,11 @@ async def main():
         ok(await pg.evaluate("(r => r.width >= 300)(document.querySelector('.pv-etg .hl-etagere').getBoundingClientRect())"), 'téléphone : l’étagère de la fiche pièce est dessinée en grand')
         ok(await pg.evaluate("((a, b) => a.left >= b.left - 1 && a.right <= b.right + 1)(document.querySelector('.pv-scene .hl-etagere').getBoundingClientRect(), document.querySelector('.pv-scene').getBoundingClientRect())"), 'téléphone : le rayon entier tient dans le cadre (aucune caisse coupée)')
         ok(await pg.evaluate('''(() => { const sc = document.querySelector('.pv-scene'), r = sc.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, el = document.elementFromPoint(cx, cy);
-          const T = (i, x) => new Touch({identifier: i, target: el, clientX: x, clientY: cy});
-          const fire = (type, d) => el.dispatchEvent(new TouchEvent(type, {touches: type === 'touchend' ? [] : [T(1, cx - d), T(2, cx + d)], changedTouches: [T(1, cx - d), T(2, cx + d)], bubbles: true, cancelable: true}));
-          fire('touchstart', 100); fire('touchmove', 60); const a = sc._v; fire('touchmove', 35); const b = sc._v; fire('touchend', 35);
+          let el2 = el; const T = (i, x) => new Touch({identifier: i, target: el2, clientX: x, clientY: cy});
+          const fire = (type, d) => el2.dispatchEvent(new TouchEvent(type, {touches: type === 'touchend' ? [] : [T(1, cx - d), T(2, cx + d)], changedTouches: [T(1, cx - d), T(2, cx + d)], bubbles: true, cancelable: true}));
+          fire('touchstart', 100); fire('touchmove', 60); const a = sc._v; fire('touchmove', 35); const b = sc._v; fire('touchend', 35); el2 = document.elementFromPoint(cx, cy);
           fire('touchstart', 40); fire('touchmove', 60); const c = sc._v; fire('touchmove', 90); const d = sc._v; fire('touchend', 130);
-          return a === 'zoom' && b === 'room' && c === 'zoom' && d === 'rayon'; })()'''), 'téléphone : pincer = du rayon au local entier, écarter = retour au rayon')
+          return a === 'zoom' && b === 'room' && c === 'zoom' && d === 'rayon' && !sc.querySelector('[data-hairline]').style.transform; })()'''), 'téléphone : pincer = du rayon au local entier, écarter = retour au rayon')
         await pg.set_viewport_size({'width': 1300, 'height': 820}); await pg.wait_for_timeout(300)
         # Au doigt : appui court = infos sans changer de page ; appui long puis lâcher hors du dessin = rien ; lâcher sur la caisse = l'ouvre
         ok(await pg.evaluate("!document.querySelector('.pd-mbar') && (() => { const st = document.querySelector('.pv-etg [data-hairline]'); st.releasePointerCapture = () => {}; st.dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'touch', bubbles: true})); st.click(); return S.view === 'pieces'; })()"), 'fiche pièce au doigt : un appui sur l’étagère ne change pas de page (plus de boutons vides)')

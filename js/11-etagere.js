@@ -944,7 +944,7 @@ function etagereHTML(text) {
         ? `${hits.length} ${plural(hits.length, 'emplacement trouvé', 'emplacements trouvés')} dans ${R.arm || R.gen ? esc(R.row) : 'la rangée ' + R.row}`
         : 'Rien trouvé ici'
       : text;
-  return `<div class="placeholder hl-wrap"><div class="etg-h">${nav(-1, 'Rangée précédente')}<div><b>${esc(etgName(R))}</b><span>${esc(R.salle)} · ${etgCount(R)} · ${np} ${plural(np, 'pièce', 'pièces')}</span></div>${nav(1, 'Rangée suivante')}</div>${planIsoSVG(R.salleId, R.key, 'pl-wide')}${etgStage(R, hits, rest)}</div>`;
+  return `<div class="placeholder hl-wrap"><div class="etg-h">${nav(-1, 'Rangée précédente')}<div><b>${esc(etgName(R))}</b><span>${esc(R.salle)} · ${etgCount(R)} · ${np} ${plural(np, 'pièce', 'pièces')}</span></div>${nav(1, 'Rangée suivante')}</div>${etgStage(R, hits, rest, '', 4900, etgSceneHTML(R))}</div>`;
 }
 /** Position en mots, pour la fiche pièce : « étagère 40 · étage 3 · caisse C ». */
 const etgWords = x =>
@@ -1064,7 +1064,7 @@ function hlMount() {
     stage.querySelectorAll(':scope > svg').forEach(x => x.remove());
     HL.inject(document);
     const svg = HL.mk('svg', {viewBox: '0 0 400 320', 'aria-hidden': 'true'}, stage);
-    const out = stage.parentNode.querySelector('.hl-read'),
+    const out = (stage.closest('.pv-scene') || stage).parentNode.querySelector('.hl-read'),
       first = out ? out.textContent : '';
     const read = {
       set textContent(v) {
@@ -1245,10 +1245,18 @@ function hlUpdate(stage, m) {
     const f = JSON.parse(m.focus || '[]'),
       go = () => m.h.focus(f.map(id => ids.indexOf(id)).filter(i => i >= 0));
     // fiche pièce : le tiroir s'ouvre une fois que le plan a zoomé sur la rangée (première fois seulement)
-    const d = !m.opened && f.length && !matchMedia('(prefers-reduced-motion: reduce)').matches ? +stage.dataset.fdelay || 0 : 0;
+    const d = !m.opened && f.length && !scnCalm() ? +stage.dataset.fdelay || 0 : 0;
     m.opened = true;
     clearTimeout(m.ft);
-    if (d) m.ft = setTimeout(go, d);
+    // film sauté (appui, molette) : le tiroir sort tout de suite (stage._fgo)
+    stage._fgo = d
+      ? () => {
+          clearTimeout(m.ft);
+          stage._fgo = null;
+          go();
+        }
+      : null;
+    if (d) m.ft = setTimeout(() => stage._fgo?.(), d);
     else go();
   }
   const q = ids.map(id => (id ? etgQty(id) : 0));

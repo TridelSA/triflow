@@ -155,12 +155,13 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false) {
 /* ---------- Fiche pièce / emplacement : une case, trois vues (local entier → zoom sur le rayon → rayon dessiné) ----------
    L'état vit en propriété JS (sc._v) : morph() efface les attributs à chaque mise à jour, planAnim() les remet. */
 const SCN = ['room', 'zoom', 'rayon'];
-const scnCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const scnCalm = () => !!window._noFilm || matchMedia('(prefers-reduced-motion: reduce)').matches; // _noFilm : pour le test
 function sceneSet(sc, v, now) {
   sc._v = v;
   if (now) sc.classList.add('pv-now');
   sc.dataset.v = v;
   sc.classList.toggle('pv-user', !!sc._user);
+  if (v === 'rayon' && sc._user) sc.querySelector('[data-hairline]')?._fgo?.();
   if (now) {
     void sc.offsetWidth;
     sc.classList.remove('pv-now');
@@ -506,3 +507,13 @@ document.addEventListener(
     if (e.touches.length < 2) sc = null;
   });
 })();
+/* Un appui sur la case pendant le film = on saute au rayon (sauf sur une autre rangée du plan, qui s'ouvre) */
+document.addEventListener('pointerdown', e => {
+  const sc = e.target.closest?.('.pv-scene');
+  if (!sc || sc._user || !sc._tm?.length || e.target.closest('.pv-loc')) return;
+  const row = e.target.closest('.pl-row');
+  if (row && !row.classList.contains('pl-hi')) return;
+  sceneStop(sc);
+  sc._user = true;
+  sceneSet(sc, 'rayon');
+});

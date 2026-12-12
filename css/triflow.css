@@ -3011,8 +3011,8 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 .pl-row.pl-hov .pl-t{fill:var(--pl-t);font-weight:600}
 /* Fiche pièce / emplacement : une seule case (.pv-scene) : le local entier, zoom sur le rayon, puis le rayon apparaît à sa place */
 .pv-scene{grid-column:2;grid-row:1 / span 3;position:relative;display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:340px;justify-self:center;overflow:hidden;border-radius:var(--r-md)}
-.pv-etg .pv-scene > *{grid-area:1 / 1}
-.pv-etg .pv-scene .hl-etagere{max-width:none}
+:is(.pv-etg,.placeholder) .pv-scene > *{grid-area:1 / 1}
+.pv-scene .hl-etagere{max-width:none}
 .pv-scene{min-height:260px;align-items:center;touch-action:pan-y}
 .pv-scene .plan-iso{position:relative;margin:0;z-index:1;pointer-events:none;align-self:stretch;opacity:0;transition:opacity .7s ease}
 .pv-scene .plan-iso svg{position:absolute;inset:0;width:100%;height:100% !important;max-height:none !important;border-radius:0;background:var(--pl-floor);transform:scale(1.6);transition:transform .9s cubic-bezier(.4,0,.2,1)}
@@ -3039,3 +3039,8 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
   .pv-etg .pv-scene .hl-etagere{width:100%;margin:0;justify-self:stretch}}
 /* Ordinateur : la case local → rayon prend plus de place que le texte */
 @media (min-width:761px){.pv-etg{grid-template-columns:minmax(180px,.8fr) minmax(0,1.5fr)}.pv-scene{max-width:560px}}
+/* Page Emplacements : la même case que la fiche pièce (local entier → zoom → rayon), sur toute la largeur */
+.placeholder .pv-scene{grid-column:auto;grid-row:auto;max-width:none;width:100%;min-height:340px;margin:4px 0 0}
+.pv-scene:is([data-v=room],[data-v=zoom]) .plan-iso{pointer-events:auto}
+@media (max-width:760px){.placeholder .pv-scene{min-height:clamp(220px,62vw,300px)}
+  .etg-mob .pv-scene .hl-etagere{width:100%;margin:0;justify-self:stretch}}
