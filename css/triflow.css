@@ -3013,20 +3013,29 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 .pv-scene{grid-column:2;grid-row:1 / span 3;position:relative;display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:340px;justify-self:center;overflow:hidden;border-radius:var(--r-md)}
 .pv-etg .pv-scene > *{grid-area:1 / 1}
 .pv-etg .pv-scene .hl-etagere{max-width:none}
-.pv-scene .plan-iso{position:relative;margin:0;z-index:1;opacity:0;pointer-events:none;align-self:stretch}
-.pv-scene .plan-iso svg{position:absolute;inset:0;width:100%;height:100% !important;max-height:none !important;border-radius:0;background:var(--pl-floor)}
-.pv-scene .plan-iso.go{animation:pl-out 2.1s linear both}
-.pv-scene .plan-iso.go .pl-cam{animation:pl-zoom2 1.2s .6s cubic-bezier(.45,0,.2,1) both}
-.pv-scene .plan-iso.go .pl-drop,.pv-scene .plan-iso.go .pl-shadow{animation-delay:.1s}
-.pv-scene .plan-iso.go .pl-hi .pl-top{animation-delay:.2s}
-.pv-scene .plan-iso.go ~ .hl-etagere{animation:hl-in .5s 1.7s cubic-bezier(.2,.8,.2,1) both}
-@keyframes pl-out{0%,80%{opacity:1}100%{opacity:0}}
-@keyframes pl-zoom2{from{transform:none}}
-@keyframes hl-in{from{opacity:0;scale:.82}}
+.pv-scene{min-height:260px;align-items:center;touch-action:pan-y}
+.pv-scene .plan-iso{position:relative;margin:0;z-index:1;pointer-events:none;align-self:stretch;opacity:0;transition:opacity .7s ease}
+.pv-scene .plan-iso svg{position:absolute;inset:0;width:100%;height:100% !important;max-height:none !important;border-radius:0;background:var(--pl-floor);transform:scale(1.6);transition:transform .9s cubic-bezier(.4,0,.2,1)}
+/* traits fins à toutes les échelles : la caméra s'approche, les lignes restent des filets */
+.pv-scene .pl-cam *{vector-effect:non-scaling-stroke}
+.pv-scene .pl-cam{transition:transform 1.9s cubic-bezier(.45,0,.2,1)}
+.pv-scene.pv-user .pl-cam{transition-duration:1s}
+.pv-scene[data-v=room] .pl-cam{transform:none !important}
+.pv-scene[data-v=room] .plan-iso,.pv-scene[data-v=zoom] .plan-iso{opacity:1}
+.pv-scene[data-v=room] .plan-iso svg,.pv-scene[data-v=zoom] .plan-iso svg{transform:none}
+.pv-scene .hl-etagere{transition:opacity .7s ease,scale .9s cubic-bezier(.2,.8,.2,1)}
+.pv-scene[data-v=room] .hl-etagere,.pv-scene[data-v=zoom] .hl-etagere{opacity:0;scale:.72;pointer-events:none}
+.pv-scene.pv-now *,.pv-scene.pv-now{transition:none !important}
+.pv-scene .plan-iso.go .pl-drop,.pv-scene .plan-iso.go .pl-shadow{animation-duration:.7s;animation-delay:.35s}
+.pv-scene .plan-iso.go .pl-hi .pl-top{animation-duration:1.2s;animation-delay:.5s}
+.pv-loc .l-ray,.pv-scene:is([data-v=room],[data-v=zoom]) .pv-loc .l-room{display:none}
+.pv-scene:is([data-v=room],[data-v=zoom]) .pv-loc .l-ray{display:inline}
 .pv-loc{position:absolute;top:6px;left:6px;z-index:2;display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font:inherit;font-size:var(--t-sm);cursor:pointer;align-self:start;justify-self:start}
 .pv-loc .ico{width:14px;height:14px}
 @media (hover:hover){.pv-loc:hover{color:var(--ink);border-color:var(--accent-line)}}
-@media (prefers-reduced-motion:reduce){.pv-scene .plan-iso.go,.pv-scene .plan-iso.go .pl-cam,.pv-scene .plan-iso.go ~ .hl-etagere{animation:none}}
-@media (max-width:760px){.pv-scene{grid-column:1;grid-row:auto;max-width:none}.pv-loc{min-height:36px}}
+@media (prefers-reduced-motion:reduce){.pv-scene *{transition:none !important}}
+@media (max-width:760px){.pv-scene{grid-column:1;grid-row:auto;max-width:none;min-height:clamp(220px,62vw,300px);margin:4px -4px 0;width:calc(100% + 8px)}.pv-loc{min-height:36px}
+  /* téléphone : le rayon entier dans le cadre (plus de caisse coupée au bord), centré */
+  .pv-etg .pv-scene .hl-etagere{width:100%;margin:0;justify-self:stretch}}
 /* Ordinateur : la case local → rayon prend plus de place que le texte */
 @media (min-width:761px){.pv-etg{grid-template-columns:minmax(180px,.8fr) minmax(0,1.5fr)}.pv-scene{max-width:560px}}

@@ -576,12 +576,19 @@ async def main():
         ok(await pg.evaluate("document.querySelectorAll('.placeholder .plan-iso .pl-row').length >= 2 && document.querySelectorAll('.placeholder .plan-iso .pl-hi').length === 1 && !!document.querySelector('.placeholder .plan-iso .pl-pin')"), 'plan du local : toutes les rangées, celle affichée allumée avec l’épingle')
         await pg.evaluate("go('pieces', 'p1')"); await pg.wait_for_timeout(300)
         d0 = await pg.evaluate("document.querySelectorAll('.pv-etg [data-hairline] svg path.dash').length")
-        ok(await pg.evaluate("!!document.querySelector('.pv-etg .plan-iso.pl-zm.go .pl-cam .pl-hi') && !!document.querySelector('.pv-etg .plan-iso .pl-pin') && /scale/.test(document.querySelector('.pl-cam').style.transform)"), 'fiche pièce : le plan zoome sur la rangée (animation)')
-        await pg.wait_for_timeout(2600)
+        ok(await pg.evaluate("document.querySelector('.pv-scene').dataset.v === 'room' && !!document.querySelector('.pv-etg .plan-iso.pl-zm.go .pl-cam .pl-hi') && !!document.querySelector('.pv-etg .plan-iso .pl-pin') && /scale/.test(document.querySelector('.pl-cam').style.transform)"), 'fiche pièce : d’abord le local entier, l’épingle sur la rangée')
+        await pg.wait_for_timeout(1700)
+        ok(await pg.evaluate("document.querySelector('.pv-scene').dataset.v === 'zoom' && getComputedStyle(document.querySelector('.pv-scene .pl-cam path') || document.querySelector('.pv-scene .pl-cam polygon')).vectorEffect === 'non-scaling-stroke'"), 'fiche pièce : puis zoom lent sur la rangée, traits restés fins')
+        await pg.wait_for_timeout(3500)
         d1 = await pg.evaluate("document.querySelectorAll('.pv-etg [data-hairline] svg path.dash').length")
         ok(d0 == 0 and d1 >= 1, f'fiche pièce : le tiroir s’ouvre après le zoom ({d0} → {d1})')
         ok(await pg.evaluate("(s => !!s.querySelector('.plan-iso ~ .hl-etagere') && +getComputedStyle(s.querySelector('.plan-iso')).opacity < 0.05 && +getComputedStyle(s.querySelector('.hl-etagere')).opacity > 0.95)(document.querySelector('.pv-etg .pv-scene'))"), 'fiche pièce : du local entier au rayon dans la même case, puis le rayon reste affiché')
-        ok(await pg.evaluate("(document.querySelector('.pv-loc').click(), document.querySelector('.pv-scene .plan-iso').classList.contains('go') && +getComputedStyle(document.querySelector('.pv-scene .plan-iso')).opacity > 0.9)"), 'fiche pièce : « Le local » rejoue le zoom depuis tout le local')
+        ok(await pg.evaluate("(document.querySelector('.pv-loc').click(), document.querySelector('.pv-scene').dataset.v === 'room')"), 'fiche pièce : « Le local » revient au local entier')
+        await pg.wait_for_timeout(1200)
+        ok(await pg.evaluate("+getComputedStyle(document.querySelector('.pv-scene .plan-iso')).opacity > 0.9 && /Le rayon/.test(document.querySelector('.pv-loc').innerText)"), 'fiche pièce : le local est affiché, le bouton propose le rayon')
+        ok(await pg.evaluate("(s => { const w = d => s.querySelector('.plan-iso svg').dispatchEvent(new WheelEvent('wheel', {deltaY: d, bubbles: true, cancelable: true})); w(-100); const a = s.dataset.v; s._wl = 0; w(-100); const b = s.dataset.v; s._wl = 0; w(100); return a === 'zoom' && b === 'rayon' && s.dataset.v === 'zoom'; })(document.querySelector('.pv-scene'))"), 'fiche pièce : molette = du local au rayon et retour, un cran à la fois')
+        await pg.evaluate("(s => { s._wl = 0; s.querySelector('.plan-iso svg').dispatchEvent(new WheelEvent('wheel', {deltaY: -100, bubbles: true, cancelable: true})); })(document.querySelector('.pv-scene'))")
+        await pg.wait_for_timeout(1200)
         await capture('ordi-piece-plan')
         await pg.wait_for_timeout(300)
         await pg.evaluate("S.sel.lieux = null; S.etg = etgAllRows().find(R => R.row === 'A').key; go('lieux')"); await pg.wait_for_timeout(500)
@@ -619,8 +626,16 @@ async def main():
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-piece-etagere.png'))
         await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(300)
         await pg.evaluate("document.querySelector('.pv-etg').scrollIntoView()"); await pg.wait_for_timeout(300)
+        await pg.wait_for_timeout(4200)
         await capture('tel-piece-etagere')
-        ok(await pg.evaluate("(r => r.width >= 330)(document.querySelector('.pv-etg .hl-etagere').getBoundingClientRect())"), 'téléphone : l’étagère de la fiche pièce est dessinée en grand')
+        ok(await pg.evaluate("(r => r.width >= 300)(document.querySelector('.pv-etg .hl-etagere').getBoundingClientRect())"), 'téléphone : l’étagère de la fiche pièce est dessinée en grand')
+        ok(await pg.evaluate("((a, b) => a.left >= b.left - 1 && a.right <= b.right + 1)(document.querySelector('.pv-scene .hl-etagere').getBoundingClientRect(), document.querySelector('.pv-scene').getBoundingClientRect())"), 'téléphone : le rayon entier tient dans le cadre (aucune caisse coupée)')
+        ok(await pg.evaluate('''(() => { const sc = document.querySelector('.pv-scene'), r = sc.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, el = document.elementFromPoint(cx, cy);
+          const T = (i, x) => new Touch({identifier: i, target: el, clientX: x, clientY: cy});
+          const fire = (type, d) => el.dispatchEvent(new TouchEvent(type, {touches: type === 'touchend' ? [] : [T(1, cx - d), T(2, cx + d)], changedTouches: [T(1, cx - d), T(2, cx + d)], bubbles: true, cancelable: true}));
+          fire('touchstart', 100); fire('touchmove', 60); const a = sc._v; fire('touchmove', 35); const b = sc._v; fire('touchend', 35);
+          fire('touchstart', 40); fire('touchmove', 60); const c = sc._v; fire('touchmove', 90); const d = sc._v; fire('touchend', 130);
+          return a === 'zoom' && b === 'room' && c === 'zoom' && d === 'rayon'; })()'''), 'téléphone : pincer = du rayon au local entier, écarter = retour au rayon')
         await pg.set_viewport_size({'width': 1300, 'height': 820}); await pg.wait_for_timeout(300)
         # Au doigt : appui court = infos sans changer de page ; appui long puis lâcher hors du dessin = rien ; lâcher sur la caisse = l'ouvre
         ok(await pg.evaluate("!document.querySelector('.pd-mbar') && (() => { const st = document.querySelector('.pv-etg [data-hairline]'); st.releasePointerCapture = () => {}; st.dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'touch', bubbles: true})); st.click(); return S.view === 'pieces'; })()"), 'fiche pièce au doigt : un appui sur l’étagère ne change pas de page (plus de boutons vides)')

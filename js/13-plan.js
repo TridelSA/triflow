@@ -152,11 +152,60 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false) {
   }
   return `<div class="plan-iso ${cls}${cam ? ' pl-zm' : ''}" data-anim="${esc(hi || '')}"><svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${vw.toFixed(0)} ${vh.toFixed(0)}" role="img" aria-label="Plan du local ${esc(salleCode(getSalle(salleId)))}">${cam ? `<g class="pl-cam" style="${cam}">${g}${pin}</g>` : g + pin}</svg></div>`;
 }
+/* ---------- Fiche pièce / emplacement : une case, trois vues (local entier → zoom sur le rayon → rayon dessiné) ----------
+   L'état vit en propriété JS (sc._v) : morph() efface les attributs à chaque mise à jour, planAnim() les remet. */
+const SCN = ['room', 'zoom', 'rayon'];
+const scnCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function sceneSet(sc, v, now) {
+  sc._v = v;
+  if (now) sc.classList.add('pv-now');
+  sc.dataset.v = v;
+  sc.classList.toggle('pv-user', !!sc._user);
+  if (now) {
+    void sc.offsetWidth;
+    sc.classList.remove('pv-now');
+  }
+}
+function sceneStop(sc) {
+  for (const t of sc._tm || []) clearTimeout(t);
+  sc._tm = [];
+}
+/** Le film de départ, lent pour qu'on voie où c'est : le local (l'épingle tombe), zoom, puis le rayon. */
+function scenePlay(sc) {
+  sceneStop(sc);
+  sc._user = false;
+  const p = sc.querySelector('.plan-iso');
+  if (scnCalm()) return sceneSet(sc, 'rayon', true);
+  sceneSet(sc, 'room', true);
+  p.classList.remove('go');
+  void p.offsetWidth;
+  p.classList.add('go');
+  sc._tm = [setTimeout(() => sceneSet(sc, 'zoom'), 1400), setTimeout(() => sceneSet(sc, 'rayon'), 4000)];
+}
+/** Un cran vers le rayon (+1) ou vers le local entier (−1) : molette, deux doigts, bouton. */
+function sceneStep(sc, d) {
+  const i = SCN.indexOf(sc._v || 'rayon'),
+    j = Math.max(0, Math.min(2, i + d));
+  if (i === j) return false;
+  sceneStop(sc);
+  sc._user = true;
+  sceneSet(sc, SCN[j], scnCalm());
+  return true;
+}
 /** Rejoue l'animation (épingle qui tombe, rangée qui s'allume) quand le plan montre une autre rangée. */
 function planAnim() {
   for (const el of $$('.plan-iso')) {
-    if (el._played === el.dataset.anim) continue; // propriété JS : morph() ne l'efface pas (un attribut serait retiré à chaque mise à jour)
+    const sc = el.closest('.pv-scene');
+    if (el._played === el.dataset.anim) {
+      // propriété JS : morph() ne l'efface pas (un attribut serait retiré à chaque mise à jour)
+      if (sc?._v && sc.dataset.v !== sc._v) sceneSet(sc, sc._v, true);
+      continue;
+    }
     el._played = el.dataset.anim;
+    if (sc) {
+      scenePlay(sc);
+      continue;
+    }
     el.classList.remove('go');
     void el.offsetWidth;
     el.classList.add('go');
@@ -265,11 +314,17 @@ document.addEventListener('click', e => {
   render();
 });
 Object.assign(ACT, {
+  // « Le local » (depuis le rayon) / « Le rayon » (depuis le local)
   'plan-replay': (d, el) => {
-    const p = el.closest('.pv-scene')?.querySelector('.plan-iso');
-    if (!p) return;
-    p._played = null;
-    planAnim();
+    const sc = el.closest('.pv-scene');
+    if (!sc) return;
+    if ((sc._v || 'rayon') === 'rayon') return sceneStep(sc, -2);
+    sceneStop(sc);
+    sc._user = true;
+    if (sc._v === 'room') {
+      sceneSet(sc, 'zoom', scnCalm());
+      sc._tm = [setTimeout(() => sceneSet(sc, 'rayon'), 1100)];
+    } else sceneSet(sc, 'rayon', scnCalm());
   },
   'plan-row': d => {
     S.etg = d.k;
@@ -398,4 +453,56 @@ document.addEventListener('change', e => {
     {passive: false}
   );
   document.addEventListener('touchcancel', stop);
+})();
+
+/* Molette sur la case : vers soi = on s'éloigne (rayon → zoom → local), vers l'écran = on s'approche ; aux deux bouts la page défile */
+document.addEventListener(
+  'wheel',
+  e => {
+    const sc = e.target.closest?.('.pv-scene');
+    if (!sc || !sc.dataset.v) return;
+    const d = e.deltaY > 0 ? -1 : 1,
+      j = SCN.indexOf(sc._v || 'rayon') + d,
+      now = performance.now();
+    if (now < (sc._wl || 0)) return e.preventDefault(); // un cran par geste (le pavé tactile envoie une rafale)
+    if (j < 0 || j > 2 || Math.abs(e.deltaY) < 2) return;
+    e.preventDefault();
+    sc._wl = now + 650;
+    sceneStep(sc, d);
+  },
+  {passive: false}
+);
+/* Deux doigts sur la case : pincer = s'éloigner jusqu'au local entier, écarter = revenir au rayon
+   (sur le rayon, écarter garde le zoom du dessin ; pincer ne recule que si le dessin n'est pas agrandi) */
+(() => {
+  let sc = null,
+    d0 = 0;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  document.addEventListener(
+    'touchstart',
+    e => {
+      sc = e.touches.length === 2 ? e.target.closest?.('.pv-scene') : null;
+      if (sc) d0 = dist(e.touches);
+    },
+    {passive: true}
+  );
+  document.addEventListener(
+    'touchmove',
+    e => {
+      if (!sc || e.touches.length !== 2) return;
+      if (sc._v !== 'rayon') e.preventDefault();
+      const r = dist(e.touches) / d0,
+        st = sc.querySelector('[data-hairline]'),
+        big = !!st?.style.transform;
+      if (r < 0.72 && !big) {
+        if (sceneStep(sc, -1)) d0 = dist(e.touches);
+      } else if (r > 1.38 && sc._v !== 'rayon') {
+        if (sceneStep(sc, 1)) d0 = dist(e.touches);
+      }
+    },
+    {passive: false}
+  );
+  document.addEventListener('touchend', e => {
+    if (e.touches.length < 2) sc = null;
+  });
 })();

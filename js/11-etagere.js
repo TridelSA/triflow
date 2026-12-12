@@ -978,21 +978,21 @@ function etgPieceHTML(p) {
       here.map(x => x.l.id),
       `${etgName(R)} · ${here.map(etgCode).join(', ')}`,
       'small',
-      2400,
+      4900,
       etgSceneHTML(R)
     )}</section>`;
 }
 /** Fiche pièce ou emplacement : d'abord tout le local, la caméra zoome sur le rayon, puis le rayon prend la place du plan
  *  (même case, `.pv-scene`) et le tiroir s'ouvre. « Le local » rejoue l'animation. */
 const etgSceneHTML = R =>
-  `${planIsoSVG(R.salleId, R.key, 'pl-pv', true)}<button type="button" class="pv-loc" data-act="plan-replay" title="Revoir le local">${icon('home')}<span>Le local</span></button>`;
+  `${planIsoSVG(R.salleId, R.key, 'pl-pv', true)}<button type="button" class="pv-loc" data-act="plan-replay" title="Molette ou deux doigts : du rayon au local entier">${icon('home')}<span class="l-room">Le local</span><span class="l-ray">Le rayon</span></button>`;
 /** Fiche d'un emplacement : le dessin de sa rangée, lui sorti. */
 function etgLieuHTML(l) {
   const R = etgAllRows().find(R => R.units.some(u => Object.values(u.lvs).some(a => a.some(x => x.l.id === l.id))));
   if (!R) return '';
   const x = R.units.flatMap(u => Object.values(u.lvs).flat()).find(x => x.l.id === l.id);
   return `<section class="block pv-etg lieu-etg"><div class="pv-etg-t"><div><span class="pv-kl">${R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span><b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span></div></div>
-    <ul class="pv-etg-w"><li>${icon('box')}<span>${esc(etgWords(x))}</span></li></ul>${etgStage(R, [l.id], `${etgName(R)} · ${etgCode(x)}`, 'small', 2400, etgSceneHTML(R))}</section>`;
+    <ul class="pv-etg-w"><li>${icon('box')}<span>${esc(etgWords(x))}</span></li></ul>${etgStage(R, [l.id], `${etgName(R)} · ${etgCode(x)}`, 'small', 4900, etgSceneHTML(R))}</section>`;
 }
 /** Liste de gauche, en texte : une ligne par rangée (cliquer = l'ouvrir et la voir dessinée à droite) ;
  *  ouverte, une ligne par étagère et par étage (du haut vers le bas), avec ses emplacements en pastilles. Rend {html, rest}. */
