@@ -355,7 +355,11 @@ function quickMove(p, opts = {}) {
         go('pieces', p.id);
       };
       dd.classList.add('qm');
-      if (opts.scan) hlMount(); // scanné : la caisse sort de l'étagère, avec le chemin depuis l'entrée du local
+      if (opts.scan) {
+        const qw = $('.qm-where', dd);
+        if (qw) qw._p = p;
+        hlMount();
+      } // scanné : la caisse sort de l'étagère, avec le chemin depuis l'entrée du local
       const foot = $('footer', dd),
         inB = document.createElement('button');
       inB.type = 'button';

@@ -458,6 +458,13 @@ const ACT = {
   petg(d, el) {
     if (S.petg === d.k && el?.classList.contains('on')) return;
     S.petg = d.k;
+    // dans la fenêtre de sortie ouverte par un scan : redessiner cet endroit-là (pas la fiche derrière)
+    const qw = el?.closest('.qm-where');
+    if (qw?._p) {
+      qw.innerHTML = etgPieceHTML(qw._p);
+      hlMount();
+      return;
+    }
     const sc = $('.pv-etg .pv-scene');
     if (sc && sc._v) sc._travel = true; // la caméra voyage d'un endroit à l'autre
     fillDetail();

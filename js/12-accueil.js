@@ -386,6 +386,7 @@ function homeAfter() {
   if (!on) {
     clearInterval(HOME.timer);
     HOME.timer = 0;
+    if (FX_ON.size) fxMount(); // libère le carton de l'accueil quitté
     return;
   }
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;

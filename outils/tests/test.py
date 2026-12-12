@@ -309,6 +309,7 @@ async def main():
         await pg.evaluate("openCode(getPiece('p1').ref, true)"); await pg.wait_for_timeout(600)
         sc = await pg.evaluate("[!!document.querySelector('dialog[open] .qm-where [data-hairline=etagere] svg'), !!document.querySelector('dialog[open] .qm-where .pl-walk'), !!document.querySelector('dialog[open] .qm-where .pl-start')]")
         ok(sc == [True, True, True], f'scan : la fenêtre de sortie montre l’étagère et le chemin depuis l’entrée du local ({sc})')
+        ok(await pg.evaluate("!!document.querySelector('dialog[open] .qm-where')._p"), 'scan : la fenêtre de sortie sait redessiner un autre endroit de la pièce')
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); PL_SCAN = null")
         await pg.evaluate("tx(() => { getPiece('p1').stock.find(x => x.lieuId === 'l1').qte += 2; })")  # stock remis pour la suite du test
         await aller("S.statut='terminee'; S.ryear=null; go('interventions')", 'ordi-travaux-fait')

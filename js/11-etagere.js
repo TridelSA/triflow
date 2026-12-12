@@ -337,9 +337,11 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
             it.tag = mk('path', {class: 'nf lo'}, s.g);
           } else if (q.k === 'p') {
             // q.st = nombre de places de l'étage (palettes numérotées côte à côte), q.x = la place
+            // deux palettes ou plus sur un étage : de vraies palettes séparées par un vide, jamais une longue palette
             const n = q.st || 1,
-              sw = (W1 - 2 * SIDE - (n - 1) * GAP) / n;
-            it.x0 = X + SIDE + q.x * (sw + GAP);
+              pg = n > 1 ? 8 : GAP,
+              sw = (W1 - 2 * SIDE - (n - 1) * pg) / n;
+            it.x0 = X + SIDE + q.x * (sw + pg);
             it.x1 = it.x0 + sw;
             it.z = z;
             it.h = PB + 2 * PCH;
