@@ -2466,7 +2466,9 @@ function fillDetail() {
   }
   if ($('[data-jrn]')) jrnRefresh();
   hlMount();
-  const hadSel = !!$('#main .split.has-sel');
+  /* (la classe has-sel est remise à zéro par morph à chaque render : on retient la fiche déjà montrée) */
+  const showKey = S.view + '|' + (S.sel[S.view] || ''),
+    hadSel = fillDetail._k === showKey;
   $('#main .split')?.classList.toggle(
     'has-sel',
     (S.view === 'pieces' && !!getPiece(S.sel.pieces)) ||
@@ -2478,7 +2480,9 @@ function fillDetail() {
       (S.view === 'taches' && !!get('taches', S.sel.taches))
   );
   /* Téléphone : en ouvrant une fiche, on la montre depuis son début */
-  if (!hadSel && $('#main .split.has-sel') && matchMedia('(max-width: 760px)').matches) {
+  const hasSel = !!$('#main .split.has-sel');
+  fillDetail._k = hasSel ? showKey : '';
+  if (!hadSel && hasSel && matchMedia('(max-width: 760px)').matches) {
     const r = $('#detail')?.getBoundingClientRect();
     if (r) winTo(Math.max(0, winY() + r.top - 10));
   }

@@ -612,6 +612,11 @@ async def main():
         # iPhone : un doigt qui fait défiler pendant le film = fin du film tout de suite (moins de travail d'affichage)
         ok(await pg.evaluate("(s => { s._played = null; scenePlay(s, true); const a = s.dataset.v; document.dispatchEvent(new TouchEvent('touchmove', {touches: [new Touch({identifier: 3, target: document.body, clientX: 5, clientY: 5})], bubbles: true})); return a === 'room' && s.dataset.v === 'rayon' && !s._tm.length && getComputedStyle(s.querySelector('.plan-iso')).visibility === 'hidden'; })(document.querySelector('.pv-scene'))"), 'fiche pièce : défiler au doigt pendant l’animation la termine aussitôt (le plan caché)')
         ok(await pg.evaluate("(() => { spotSave(); const x = JSON.parse(sessionStorage.getItem('tf-spot')); return x.v === 'pieces' && x.sel.pieces === S.sel.pieces && typeof x.y === 'number'; })()"), 'page relancée : la page, la fiche et l’endroit sont gardés pour y revenir')
+        # iPhone : une mise à jour en arrière-plan (base reçue, collègue) ne fait plus remonter la fiche
+        vp0 = pg.viewport_size; await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.evaluate("render()"); await pg.wait_for_timeout(400)
+        y2 = await pg.evaluate("(() => { winTo(winY() + 500); const y = winY(); render(); render(); return [y, winY()]; })()")
+        ok(y2[0] > 100 and abs(y2[0] - y2[1]) < 2, f'téléphone : une mise à jour de la page ne remonte plus en haut de la fiche ({y2})')
+        await pg.set_viewport_size(vp0); await pg.evaluate("render()"); await pg.wait_for_timeout(300)
         await pg.wait_for_timeout(300)
         await pg.evaluate("S.sel.lieux = null; S.etg = etgAllRows().find(R => R.row === 'A').key; go('lieux')"); await pg.wait_for_timeout(500)
         ok(await pg.evaluate("(s => !!s && s.dataset.v === 'room' && !!s.querySelector('.plan-iso.pl-zm .pl-hi') && !!s.querySelector('.hl-etagere'))(document.querySelector('.placeholder .pv-scene'))"), 'Emplacements : même case que la fiche pièce, le film part du local entier')
