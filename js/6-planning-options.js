@@ -609,16 +609,23 @@ VIEWS.planning = {
   detail: () => ''
 };
 /* Les quatre métiers qui reviennent le plus : même nom et même couleur dans « À planifier » et dans la grille */
+/* Métiers : [clé, nom du groupe, reconnaissance du nom de groupe, nom du genre de travail].
+   Serrurerie et peinture (listes de travaux de Thomas, décembre 2026) : genres de travail sans groupe de personnes. */
 const METIERS = [
-  ['elec', 'Électricien', /^elec/],
-  ['auto', 'Automaticien', /^auto/],
-  ['meca', 'Mécanicien', /^meca/],
-  ['intend', 'Intendance', /^intend/],
-  ['chauf', 'Chauffeur-grutier', /^chauf|grut/],
-  ['cadre', 'Cadres', /^cadre/]
+  ['elec', 'Électricien', /^elec/, 'Électricité'],
+  ['auto', 'Automaticien', /^auto/, 'Automatisme'],
+  ['meca', 'Mécanicien', /^meca/, 'Mécanique'],
+  ['serr', 'Serrurerie', /^serr/, 'Serrurerie'],
+  ['pein', 'Peinture', /^pein/, 'Peinture'],
+  ['intend', 'Intendance', /^intend/, 'Intendance'],
+  ['chauf', 'Chauffeur-grutier', /^chauf|grut/, 'Chauffeur-grutier'],
+  ['cadre', 'Cadres', /^cadre/, 'Cadres']
 ];
+const T_METS = ['elec', 'auto', 'meca', 'serr', 'pein', 'intend']; // genres proposés pour un travail
+const metLbl = k => (METIERS.find(m => m[0] === k) || [])[3] || '';
 const metOf = g => (METIERS.find(m => m[2].test(norm(g || ''))) || [''])[0];
-const tMet = t => metOf(t.assign?.type === 'personne' ? getPers(t.assign.v)?.groupe : t.assign?.v);
+// métier d'un travail : celui choisi sur le travail, sinon celui du groupe (ou de la personne) à qui il est donné
+const tMet = t => t.met || metOf(t.assign?.type === 'personne' ? getPers(t.assign.v)?.groupe : t.assign?.v);
 const mdot = k => (k ? `<i class="mdot m-${k}" aria-hidden="true"></i>` : '');
 /* Quand ? par rapport à la semaine affichée */
 const pKey = (t, start, end) =>
@@ -723,7 +730,7 @@ function planSideHTML(days, ppl) {
     block('plus', 'Plus tard', 'later', false) +
     block('vieux', 'Anciens retards', 'old', false);
   return `<aside class="pside"><div class="ps-h"><div class="ps-top"><b>À planifier</b><button class="icon-btn" data-act="plan-side" aria-label="Fermer la liste" title="Fermer">×</button></div>
-      <div class="ps-met" role="tablist" aria-label="Métier">${chip('', 'Tout')}${METIERS.map(m => chip(m[0], m[1])).join('')}</div>
+      <div class="ps-met" role="tablist" aria-label="Métier">${chip('', 'Tout')}${METIERS.map(m => chip(m[0], m[3])).join('')}</div>
       <input type="search" data-search="planside" data-pside="1" placeholder="Filtrer : mot, KKS, nom…" value="${esc(S.q.planside || '')}" aria-label="Filtrer les travaux à planifier"></div>
     ${pk ? `<div class="ps-pick">${icon('calendar')}<span>Cliquez la case où placer <b>${esc(pk.titre)}</b></span><button class="link" data-act="plan-pick" data-id="${pk.id}">Annuler</button></div>` : ''}
     <div class="ps-l">${ts.length ? body : `<p class="empty-line" style="padding:12px">Rien à planifier${met ? ' pour ce métier' : ''}.</p>`}</div></aside>`;

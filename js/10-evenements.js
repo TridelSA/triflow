@@ -236,6 +236,7 @@ const ACT = {
     S.sel.interventions = null;
     go('interventions');
   },
+  'trav-import': () => travImportDialog(),
   tsort(d) {
     S.tsort = d.k || '';
     render();

@@ -18,7 +18,7 @@ function travauxShell() {
   const t = S.view === 'taches';
   return `<header class="page-head"><h1>Travaux</h1><div class="tools">
     ${t ? `<button class="btn primary" data-act="new-tache">${icon('plus')}Nouveau travail</button>` : `<button class="btn primary" data-act="new-int">${icon('plus')}Nouveau rapport</button>`}
-    <span class="head-tools">${(t ? [['signal', 'Signaler un problème', 'bell', {}], ['print-taches', 'Imprimer la liste', 'printer', {}], ['xl-taches', 'Exporter en Excel', 'excel', {}], archItem('taches')] : [['xl-ints', 'Exporter en Excel', 'excel', {}], archItem('interventions')]).map(x => toolBtn(x)).join('')}</span></div></header>
+    <span class="head-tools">${(t ? [['signal', 'Signaler un problème', 'bell', {}], ['print-taches', 'Imprimer la liste', 'printer', {}], ...(niveau() >= 1 ? [['trav-import', 'Reprendre des listes Excel', 'upload', {}]] : []), ['xl-taches', 'Exporter en Excel', 'excel', {}], archItem('taches')] : [['xl-ints', 'Exporter en Excel', 'excel', {}], archItem('interventions')]).map(x => toolBtn(x)).join('')}</span></div></header>
     ${listPane(t ? 'taches' : 'interventions', t ? 'Rechercher un travail…' : 'Rechercher un rapport…', wtabs())}`;
 }
 const doneOn = (t, d) => db.interventions.some(i => i.tacheId === t.id && i.date === d) || (t.faits || []).some(f => f.date === d);
@@ -82,7 +82,9 @@ const qWords = q =>
     .split(/\s+/)
     .filter(Boolean);
 const tachText = t =>
-  srchText(t, x => [x.titre, x.description, getKks(x.kksId)?.code, getKks(x.kksId)?.designation, assignLabel(x.assign)].join(' '));
+  srchText(t, x =>
+    [x.titre, x.description, x.lieu, metLbl(tMet(x)), getKks(x.kksId)?.code, getKks(x.kksId)?.designation, assignLabel(x.assign)].join(' ')
+  );
 const intText = i =>
   srchText(i, x => [x.num, x.titre, x.constat, x.travaux, kInfo(x)?.code, kInfo(x)?.designation, ...intPers(x).map(snapLabel)].join(' '));
 /* Filtre « Par installation » : système KKS choisi dans l'arborescence (A › AG › AGA) */
@@ -113,10 +115,12 @@ function filteredTaches() {
 /* Trier la liste des travaux : par date (groupes habituels), par qui, par installation */
 const T_SORT = [
   ['', 'Par date'],
+  ['met', 'Par métier'],
   ['qui', 'Par qui'],
   ['inst', 'Par installation']
 ];
 function tSortKey(t) {
+  if (S.tsort === 'met') return metLbl(tMet(t)) || '~Sans métier';
   if (S.tsort === 'qui') return t.assign?.v ? assignLabel(t.assign) : '~Pour n’importe qui';
   const k = getKks(t.kksId);
   return k ? sysLabel(k.code) || k.code.slice(0, 4) : '~Sans équipement';
@@ -223,10 +227,10 @@ function tacheRow(t, withSel = true) {
     on = pick && S.tpick.has(t.id);
   if (pick)
     return `<tr data-act="tpick" data-id="${t.id}" class="trow tpk tk-${off ? 'fait' : run ? 'run' : tKey(t)} ${on ? 'sel' : ''}" tabindex="0" role="checkbox" aria-checked="${!!on}">
-    <td><span class="tpk-box">${on ? icon('check') : ''}</span><span class="des">${esc(t.titre)}</span><span class="sub">${k ? esc(k.code) + ' · ' : ''}${esc(t.assign?.v ? assignLabel(t.assign) : 'N’importe qui')}</span></td>
+    <td><span class="tpk-box">${on ? icon('check') : ''}</span><span class="des">${mdot(tMet(t))}${esc(t.titre)}</span><span class="sub">${k ? esc(k.code) + ' · ' : ''}${esc(t.assign?.v ? assignLabel(t.assign) : 'N’importe qui')}</span></td>
     <td class="num"><span class="trow-r">${off ? '<span class="chip ok">Fait</span>' : dueInfo(t).chip}</span></td></tr>`;
   return `<tr data-act="${withSel ? 'select' : 'goto'}" ${withSel ? '' : 'data-view="taches"'} data-id="${t.id}" class="trow tk-${off ? 'fait' : run ? 'run' : tKey(t)} ${withSel && S.sel.taches === t.id ? 'sel' : ''}" tabindex="0">
-    <td><span class="des">${t.demande && !t.demande.ok ? '<span class="chip info dem">Demande</span> ' : ''}${esc(t.titre)}</span><span class="sub">${k ? esc(k.code) + ' · ' : ''}${esc(assignLabel(t.assign))}${isPetit(t) ? '' : ` · <span class="rep">${icon('repeat')}${esc(freqLabel(t.freq))}</span>`}</span>${!off && !run ? `<span class="mdue">${dueInfo(t).chip}</span>` : ''}</td>
+    <td><span class="des">${t.demande && !t.demande.ok ? '<span class="chip info dem">Demande</span> ' : ''}${mdot(tMet(t))}${esc(t.titre)}</span><span class="sub">${k ? esc(k.code) + ' · ' : ''}${t.lieu ? esc(t.lieu) + ' · ' : ''}${esc(t.assign?.v ? assignLabel(t.assign) : metLbl(tMet(t)) || 'N’importe qui')}${isPetit(t) ? '' : ` · <span class="rep">${icon('repeat')}${esc(freqLabel(t.freq))}</span>`}</span>${!off && !run ? `<span class="mdue">${dueInfo(t).chip}</span>` : ''}</td>
     <td class="num"><span class="trow-r">${off ? '<span class="chip ok">Fait</span>' : run ? '<span class="chip info">En cours</span>' : dueInfo(t).chip}${!off && !run && !t.arch ? `<button class="tick" data-act="do-tache" data-id="${t.id}" title="C’est fait" aria-label="C’est fait : ${esc(t.titre)}">${icon('check')}</button>` : ''}</span></td></tr>`;
 }
 VIEWS.taches = {
@@ -320,6 +324,7 @@ VIEWS.taches = {
     return `${archBanner('taches', t)}<div class="pd-head"><span class="pd-id txt">${isPetit(t) ? (prioOf(t) === 'haute' ? 'Urgent' : 'Travail') : `${icon('repeat')}${esc(freqLabel(t.freq))}`}</span><div class="pd-tools"><button class="btn small" data-act="edit-tache" data-id="${t.id}">${icon('edit')}Modifier</button>${toolBtn(t.arch ? ['unarch', 'Restaurer', 'archive', {col: 'taches', id: t.id}] : ['arch', 'Archiver', 'archive', {col: 'taches', id: t.id}])}${toolBtn(hardItem('taches', t.id), 'danger-ghost')}</div></div>
       <h2 class="pd-title">${esc(t.titre)}</h2>
       ${k ? `<div class="equip-hero">${kksTag(k)}<span>${esc(k.designation || '')}</span></div>` : ''}
+      ${t.lieu || tMet(t) || t.ajout ? `<p class="pd-sub">${[tMet(t) ? `${mdot(tMet(t))}${esc(metLbl(tMet(t)))}` : '', t.lieu ? `${icon('pin')}${esc(t.lieu)}` : '', t.ajout ? `demandé le ${fmtD(t.ajout)}` : ''].filter(Boolean).join(' · ')}</p>` : ''}
       <p class="pd-sub">${t.assign?.v ? `Pour <strong style="font-weight:600">${esc(assignLabel(t.assign))}</strong>` : '<span class="muted">Pour personne en particulier</span>'}${last ? ` · fait la dernière fois le ${fmtD(last)}` : ''}</p>
       <div class="pd-stock ${!off && (di.k === 'retard' || tKey(t) === 'retard') ? 'late' : ''}">
         <div class="pd-qty">${off ? '<span class="l" style="font-size:1rem">Fait</span>' : isPetit(t) ? `<span class="l">${t.prochaine ? 'Pour le' : 'Quand ?'}</span>${t.prochaine ? `<span class="n" style="font-size:1.5rem">${fmtD(t.prochaine)}</span>` : '<span class="n" style="font-size:1.2rem">Dès que possible</span>'}${prioOf(t) !== 'normale' ? di.chip : ''}` : `<span class="l">Prochaine fois</span><span class="n" style="font-size:1.5rem">${fmtD(t.prochaine)}</span>${di.k === 'plus' ? '' : di.chip}`}</div>
@@ -433,6 +438,9 @@ function tacheDialog(t, kksId) {
         <div class="pills" role="radiogroup" aria-label="Pour qui ?">${sp('who', '', 'N’importe qui', whoCur)}${whoPills.map(([k2, l]) => sp('who', k2, l, whoCur)).join('')}${sp('who', 'other', 'Autre…', whoCur)}</div>
         <div class="dsub" data-q="other"><input name="assign" data-id="${esc(whoCur === 'other' ? aId : '')}" data-label="${esc(whoCur === 'other' ? assignLabel(v.assign) : '')}" value="${esc(whoCur === 'other' ? assignLabel(v.assign) : '')}" placeholder="Tapez un nom : personne, équipe ou entreprise" aria-label="Personne, équipe ou entreprise"></div>
       </div>
+      <div class="fgrp"><span class="fl">${icon('list')}Métier</span>
+        <div class="pills" role="radiogroup" aria-label="Métier">${sp('met', '', 'Selon qui', v.met || '')}${T_METS.map(k2 => sp('met', k2, `${mdot(k2)}${esc(metLbl(k2))}`, v.met || '')).join('')}</div></div>
+      <div class="fgrp"><span class="fl">${icon('pin')}Où ? <span class="muted">· étage, local, facultatif</span></span><input name="lieu" value="${esc(v.lieu || '')}" placeholder="ex. S1, E3 local 12" aria-label="Où ?" autocomplete="off"></div>
       <div class="fgrp"><span class="fl">${icon('plant')}Équipement <span class="muted">· facultatif</span></span><input name="kks" data-id="${k ? k.id : ''}" data-label="${k ? esc(kksLabel(k)) : ''}" value="${k ? esc(kksLabel(k)) : ''}" placeholder="Code KKS ou nom de l’équipement" aria-label="Équipement"></div>
       <details class="more" ${!isNew && (v.description || (v.points || []).length) ? 'open' : ''}><summary>${icon('chev')}Consignes et points à contrôler</summary>
       <label>Ce qu’il faut faire<textarea name="description" rows="3" placeholder="Consignes… (facultatif)">${esc(v.description)}</textarea></label>
@@ -539,6 +547,8 @@ function tacheDialog(t, kksId) {
           .map(x => x.trim())
           .filter(Boolean),
         kksId: kk ? kk.id : '',
+        met: rv('met'),
+        lieu: val(f, 'lieu'),
         assign,
         freq: {n, unite},
         prochaine,
@@ -571,6 +581,190 @@ function tacheDialog(t, kksId) {
         isNew ? (lines.length > 1 ? `${lines.length} travaux ajoutés` : 'Travail ajouté') : 'Enregistré',
         '',
         isNew && lines.length > 1
+      );
+    }
+  });
+}
+/* ---------- Reprendre des listes de travaux Excel (« Divers travaux électriques / mécanique / serrurerie… », décembre 2026) ----------
+   Une ligne = un travail ordinaire : à faire (sans date, donc dans « À planifier » du Planning), fait (historique, avec sa date)
+   ou annulé (archivé). Le métier vient du nom du fichier ; on peut le changer avant de reprendre. Reprendre deux fois le même
+   fichier n'ajoute rien en double (clé src). */
+const XL_MET = [
+  [/electri/, 'elec'],
+  [/automat/, 'auto'],
+  [/meca/, 'meca'],
+  [/serrur/, 'serr'],
+  [/peint/, 'pein'],
+  [/entretien|intend|nettoy/, 'intend']
+];
+const xlMet = txt => (XL_MET.find(([r]) => r.test(norm(txt || ''))) || [])[1] || '';
+/** Date d'une case Excel (date, nombre de jours Excel, ou « 09.11.2021 ») en AAAA-MM-JJ, sinon ''. */
+function xlDate(v) {
+  const two = n => String(n).padStart(2, '0');
+  if (v instanceof Date && !isNaN(v)) return `${v.getFullYear()}-${two(v.getMonth() + 1)}-${two(v.getDate())}`;
+  if (typeof v === 'number' && v > 20000 && v < 80000) {
+    const d = new Date(Math.round((v - 25569) * 864e5));
+    return `${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}`;
+  }
+  const m = String(v || '').match(/^\s*(\d{1,2})[./](\d{1,2})[./](\d{2,4})/);
+  if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${two(m[2])}-${two(m[1])}`;
+  return '';
+}
+/** Lit une liste (tableau de lignes) : {met, items: [{titre, prio, ajout, lieu, etat: 'open'|'done'|'annule', fin, desc, no}]}. */
+function xlTravParse(rows, fileName) {
+  const h = rows.findIndex(r => r.some(c => norm(String(c)).trim() === 'activite'));
+  if (h < 0) return {met: xlMet(fileName), items: [], err: 'Colonne « Activité » introuvable'};
+  const hd = rows[h].map(c => norm(String(c)).trim()),
+    col = (...ns) => hd.findIndex(x => ns.includes(x)),
+    cA = col('activite'),
+    cP = col('priorite'),
+    cD = col('date'),
+    cL = col('etage', 'lieu'),
+    cT = col('termine'),
+    cF = col('fait'),
+    cW = col('travaux'),
+    cR = col('remarques', 'remarque'),
+    cN = col('n°', 'no', 'numero'),
+    title = rows
+      .slice(0, h)
+      .flat()
+      .find(c => String(c).trim()),
+    cell = (r, i) => (i < 0 ? '' : (r[i] ?? ''));
+  const items = [];
+  for (const r of rows.slice(h + 1)) {
+    const titre = String(cell(r, cA)).replace(/\s+/g, ' ').trim();
+    if (!titre) continue;
+    const tv = cell(r, cT),
+      ts = norm(String(tv)).trim(),
+      fin = xlDate(tv);
+    let etat = 'open';
+    if (fin) etat = 'done';
+    else if (/annul/.test(ts)) etat = 'annule';
+    else if (/en cours/.test(ts)) etat = 'open';
+    else if (ts || /^x$/i.test(String(cell(r, cF)).trim())) etat = 'done';
+    const p = +cell(r, cP);
+    const desc = [
+      cell(r, cR) ? String(cell(r, cR)).trim() : '',
+      cell(r, cW) ? 'Fait par : ' + String(cell(r, cW)).trim() : '',
+      etat === 'open' && /en cours/.test(ts) ? 'En cours (liste Excel)' : '',
+      etat === 'done' && !fin && ts ? 'Terminé : ' + String(tv).trim() : ''
+    ]
+      .filter(Boolean)
+      .join('\n');
+    items.push({
+      titre,
+      prio: p === 1 ? 'haute' : p === 3 ? 'basse' : 'normale',
+      ajout: xlDate(cell(r, cD)),
+      lieu: String(cell(r, cL)).replace(/\s+/g, ' ').trim(),
+      etat,
+      fin,
+      desc,
+      no: String(cell(r, cN) || '').trim()
+    });
+  }
+  return {met: xlMet(fileName) || xlMet(title), title: String(title || '').trim(), items};
+}
+const xlSrc = (file, it) => 'xl:' + norm(file.replace(/\.[a-z]+$/i, '')) + '|' + norm(it.titre) + '|' + it.ajout + '|' + it.no;
+/** Reprend les listes lues : [{file, met, items}] ; withDone = aussi les terminés et les annulés. Rend le nombre repris par état. */
+function xlTravApply(lists, withDone) {
+  const have = new Set(db.taches.map(t => t.src).filter(Boolean)),
+    n = {open: 0, done: 0, annule: 0, deja: 0};
+  tx(() => {
+    for (const L of lists) {
+      const g = db.listes.groupes.find(x => metOf(x) === L.met && db.personnes.some(p => p.groupe === x && p.actif !== false && live(p)));
+      for (const it of L.items) {
+        if (it.etat !== 'open' && !withDone) continue;
+        const src = xlSrc(L.file, it);
+        if (have.has(src)) {
+          n.deja++;
+          continue;
+        }
+        have.add(src);
+        const t = {
+          id: uid(),
+          actif: it.etat === 'open',
+          kind: 'petit',
+          titre: it.titre,
+          description: it.desc,
+          points: [],
+          kksId: '',
+          met: L.met,
+          lieu: it.lieu,
+          assign: {type: 'groupe', v: g || ''},
+          freq: {n: 1, unite: 'once'},
+          prochaine: '',
+          prio: it.prio,
+          rapport: 'oui',
+          ajout: it.ajout,
+          src
+        };
+        if (it.etat === 'done') t.faits = [{date: it.fin || it.ajout || todayISO(), who: []}];
+        if (it.etat === 'annule') Object.assign(t, {arch: todayISO(), archNote: 'Annulé (liste Excel)'});
+        db.taches.push(t);
+        n[it.etat]++;
+      }
+    }
+  });
+  return n;
+}
+function travImportDialog() {
+  let lists = [];
+  const prev = () =>
+    lists.length
+      ? `<div class="xl-l">${lists
+          .map((L, i) => {
+            const c = {open: 0, done: 0, annule: 0};
+            L.items.forEach(it => c[it.etat]++);
+            const deja = L.items.filter(it => db.taches.some(t => t.src === xlSrc(L.file, it))).length;
+            return `<div class="xl-f"><b>${esc(L.file)}</b><span class="muted">${L.err ? esc(L.err) : `${c.open} à faire · ${c.done} ${plural(c.done, 'terminé', 'terminés')}${c.annule ? ` · ${c.annule} ${plural(c.annule, 'annulé', 'annulés')}` : ''}${deja ? ` · ${deja} déjà repris` : ''}`}</span>
+              <label class="xl-m">Métier<select name="met-${i}">${opt('', 'Aucun', L.met)}${T_METS.map(k => opt(k, metLbl(k), L.met)).join('')}</select></label></div>`;
+          })
+          .join('')}</div>`
+      : '';
+  dialog({
+    title: 'Reprendre des listes de travaux',
+    saveLabel: 'Reprendre',
+    body: `<p class="hint">Fichiers Excel avec les colonnes Priorité, Date, Étage (ou Lieu), Activité, Terminé. Chaque ligne devient un travail : à faire (dans « À planifier » du Planning), fait (avec sa date) ou annulé (archivé). Le métier vient du nom du fichier</p>
+      <label class="xl-pick btn">${icon('upload')}Choisir les fichiers<input type="file" name="files" multiple accept=".xlsx,.xlsm,.xls,.csv" hidden></label>
+      <div data-xl></div>
+      <label class="tchip"><input type="checkbox" name="done" checked><span>Aussi les travaux terminés et annulés (historique)</span></label>`,
+    onOpen(f, d) {
+      f.elements.files.addEventListener('change', async e => {
+        const box = $('[data-xl]', d);
+        box.innerHTML = '<p class="muted">Lecture…</p>';
+        await loadXlsx();
+        lists = [];
+        for (const file of e.target.files) {
+          try {
+            const wb = XLSX.read(await file.arrayBuffer(), {cellDates: true});
+            let got = null;
+            for (const n of wb.SheetNames) {
+              const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, defval: '', raw: true});
+              const r = xlTravParse(rows, file.name);
+              if (r.items.length || !got) got = r;
+              if (r.items.length) break;
+            }
+            lists.push({file: file.name, ...got});
+          } catch (er) {
+            lists.push({file: file.name, met: '', items: [], err: 'Fichier illisible'});
+          }
+        }
+        box.innerHTML = prev();
+      });
+    },
+    onSave(f) {
+      const ok = lists.filter(L => L.items.length);
+      if (!ok.length) throw new Error('Choisissez un ou plusieurs fichiers de travaux.');
+      lists.forEach((L, i) => f.elements['met-' + i] && (L.met = f.elements['met-' + i].value));
+      const n = xlTravApply(ok, f.elements.done.checked);
+      S.view = 'taches';
+      S.tf = '';
+      S.tsort = 'met';
+      render();
+      toast(
+        `${n.open} ${plural(n.open, 'travail à faire', 'travaux à faire')}${n.done ? `, ${n.done} ${plural(n.done, 'terminé', 'terminés')}` : ''}${n.annule ? `, ${n.annule} ${plural(n.annule, 'annulé', 'annulés')}` : ''} repris${n.deja ? ` · ${n.deja} déjà là` : ''}`,
+        '',
+        true
       );
     }
   });

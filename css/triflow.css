@@ -29,7 +29,7 @@
   /* Point d'état de la connexion (sur le bandeau vert) */
   --dot-ok:#6FD08A; --dot-wait:#F2C14E; --dot-bad:#FF6B5E;
   /* Couleurs des métiers (planning) */
-  --m-elec:#E3A008; --m-auto:#7C5CD6; --m-meca:#D2622E; --m-intend:#2E8FC2; --m-chauf:#14917B; --m-cadre:#C2457A;
+  --m-elec:#E3A008; --m-auto:#7C5CD6; --m-meca:#D2622E; --m-intend:#2E8FC2; --m-chauf:#14917B; --m-cadre:#C2457A; --m-serr:#5B6B7F; --m-pein:#9A6B2F;
   /* Pastilles d'icône des cartes de l'accueil */
   --tile-w:#FDE7D3; --tile-w-ink:#C2560C; --tile-p:#E3EEF9; --tile-p-ink:#2563A6; --tile-r:#EFE8FB; --tile-r-ink:#6B46C1; --tile-glow:#FFF6EC;
   color-scheme:light;
@@ -3163,3 +3163,13 @@ textarea.t-title{resize:none;overflow:hidden;line-height:1.35;font-family:inheri
 .tpick-bar{display:grid;grid-template-columns:auto auto 1fr auto}
 .tpick-bar .tp-acts{grid-column:1/-1;grid-row:2;flex-wrap:wrap}
 .tpick-bar [data-act=tpick-off]{grid-column:4}
+
+/* Métiers serrurerie et peinture (genres de travail) */
+.m-serr,.pav.m-serr{background:var(--m-serr)}.m-pein,.pav.m-pein{background:var(--m-pein)}
+/* Reprendre des listes de travaux Excel */
+.xl-pick{align-self:flex-start;cursor:pointer}
+.xl-l{display:flex;flex-direction:column;gap:6px;margin:4px 0}
+.xl-f{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.xl-f .muted{grid-column:1;font-size:.86rem}
+.xl-m{grid-column:2;grid-row:1/3;display:flex;align-items:center;gap:6px;margin:0}
+.xl-m select{min-width:130px}
