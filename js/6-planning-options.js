@@ -1804,11 +1804,18 @@ OPT.dessins = () => {
         name,
         txt,
         dessinFig(
-          [
-            [0, 0, 'p', 0, 0, 0, k],
-            [0, 1, 'v', 0, 0, 0, k]
-          ],
-          [`${name} sur palette`, `${name} en vrac`]
+          k === 'variateur'
+            ? [
+                [0, 0, 'p', 0, 0, 0, k, 110],
+                [0, 1, 'v', 0, 0, 0, k, 3]
+              ]
+            : [
+                [0, 0, k === 'cable' ? 'v' : 'p', 0, 0, 0, k],
+                [0, 1, 'v', 0, 0, 0, k]
+              ],
+          k === 'variateur'
+            ? ['Gros variateur (110 kW) sur petite palette', 'Petits variateurs (3 kW)']
+            : [`${name} ${k === 'cable' ? 'posé' : 'sur palette'}`, `${name} en vrac`]
         ),
         `<label class="dz-m"><span>Choisi tout seul si le nom d’une pièce contient</span><input name="dz-${k}" value="${esc(dessinMots(k).join(', '))}" ${edit ? '' : 'disabled'} aria-label="Mots pour ${esc(name)}"></label>
         <span class="dz-f">${used[k] ? `<span class="muted">${used[k]} ${plural(used[k], 'emplacement', 'emplacements')}</span>` : '<span class="muted">Pas encore utilisé</span>'}${edit ? `<button type="button" class="btn small" data-act="dessin-save" data-k="${k}">${icon('check')}Enregistrer</button>` : ''}</span>`

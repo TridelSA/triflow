@@ -3129,3 +3129,23 @@ body.dragging-t,body.dragging-t *{cursor:grabbing !important}
 .usine .uz.uz-ok .uz-a{animation:uzOk 2.4s ease-out}
 @keyframes uzOk{0%{fill:color-mix(in srgb,var(--bad) 16%,transparent);stroke:var(--bad)}35%,65%{fill:color-mix(in srgb,var(--accent) 22%,transparent);stroke:var(--accent)}}
 @media (prefers-reduced-motion:reduce){.usine .uz.uz-ok .uz-a{animation:none}}
+/* Portes des locaux : plan 3D (cadre, battant entrouvert, arc au sol) et vue de dessus d'Options (glissées le long des murs) */
+.pl-dframe{fill:var(--surface);stroke:var(--pl-ln);stroke-width:.7;stroke-linejoin:round}
+.pl-leaf{fill:var(--surface);stroke:var(--pl-ln);stroke-width:.7;stroke-linejoin:round}
+.pl-swing{fill:none;stroke:var(--pl-lo);stroke-width:.6;stroke-dasharray:2 2}
+.pl-door{pointer-events:none}
+.pe-gap{stroke:var(--surface);stroke-width:.09}
+.pe-leaf{stroke:var(--ink);stroke-width:.04;stroke-linecap:round}
+.pe-arc{fill:none;stroke:var(--muted);stroke-width:.025;stroke-dasharray:.08 .06}
+.pe-dhit{fill:transparent}
+.pe-svg.can .pe-door{cursor:grab}
+.pe-door.on .pe-leaf,.pe-door.drag .pe-leaf{stroke:var(--accent);stroke-width:.06}
+.pe-door.on .pe-arc,.pe-door.drag .pe-arc{stroke:var(--accent)}
+.pl-door .pl-dframe,.pl-door .pl-leaf{stroke-width:.9}
+.pl-door.f .pl-dframe,.pl-door.f .pl-leaf{fill:none}
+.pl-door.f .pl-leaf{stroke-dasharray:none;opacity:.8}
+/* Variateurs de vitesse : boîtier gris clair, afficheur sombre */
+.hl-etagere svg .o-variateur{fill:#dde1e6}
+.hl-etagere svg .vfd-scr{fill:#2c3a46}
+:where(:root[data-theme="dark"]) .hl-etagere svg .o-variateur{fill:#4b525a}
+@media (prefers-color-scheme:dark){:where(:root:not([data-theme="light"])) .hl-etagere svg .o-variateur{fill:#4b525a}}

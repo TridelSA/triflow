@@ -72,6 +72,46 @@ const ptsS = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
 const planLbl = R => (R.arm ? R.row.replace(/^armoire\s*/i, 'Arm. ') : R.gen ? R.row : R.row).slice(0, 16);
 
 /** Le local en 3D. hi = clé de la rangée à montrer (en vert, avec une épingle qui tombe). */
+/* Portes d'un local : reglages.plans[salleId].doors = [{m: mur 'b' (devant) | 't' (fond) | 'l' (gauche) | 'r' (droite),
+   t: milieu de la porte le long du mur (m), L: largeur (m)}]. Sans réglage : une porte au milieu du mur de devant. */
+const PL_DW = 1; // largeur d'une porte
+function planDoors(salleId, w, h) {
+  const d = db.reglages.plans?.[salleId]?.doors;
+  return (d?.length ? d : [{m: 'b', t: w / 2, L: PL_DW}]).map(x => {
+    const len = x.m === 'l' || x.m === 'r' ? h : w,
+      L = Math.min(x.L || PL_DW, len),
+      t = Math.min(Math.max(+x.t || len / 2, L / 2), len - L / 2);
+    return {...x, L, t, ...planDoorGeo(x.m, t, w, h)};
+  });
+}
+/** Point au milieu de la porte, sens du mur (u) et sens vers l'intérieur du local (n). */
+function planDoorGeo(m, t, w, h) {
+  if (m === 't') return {p: [t, 0], u: [1, 0], n: [0, 1]};
+  if (m === 'l') return {p: [0, t], u: [0, 1], n: [1, 0]};
+  if (m === 'r') return {p: [w, t], u: [0, 1], n: [-1, 0]};
+  return {p: [t, h], u: [1, 0], n: [0, -1]};
+}
+/** Une porte en 3D, au style du plan : cadre dans le mur, battant entrouvert, arc d'ouverture au sol. */
+function planDoorSVG(d) {
+  const DH = 1.05,
+    A = [d.p[0] - (d.u[0] * d.L) / 2, d.p[1] - (d.u[1] * d.L) / 2],
+    B = [d.p[0] + (d.u[0] * d.L) / 2, d.p[1] + (d.u[1] * d.L) / 2],
+    k = 1.05, // battant ouvert à 60°
+    T = [A[0] + (d.u[0] * Math.cos(k) + d.n[0] * Math.sin(k)) * d.L, A[1] + (d.u[1] * Math.cos(k) + d.n[1] * Math.sin(k)) * d.L],
+    arc = [];
+  for (let i = 0; i <= 8; i++) {
+    const a = (k * i) / 8;
+    arc.push(
+      planIso(A[0] + (d.u[0] * Math.cos(a) + d.n[0] * Math.sin(a)) * d.L, A[1] + (d.u[1] * Math.cos(a) + d.n[1] * Math.sin(a)) * d.L, 0)
+    );
+  }
+  return `<g class="pl-door${d.m === 'b' || d.m === 'r' ? ' f' : ''}"><polyline class="pl-swing" points="${ptsS(arc)}"/><polyline class="pl-dframe" points="${ptsS([
+    planIso(A[0], A[1], 0),
+    planIso(A[0], A[1], DH),
+    planIso(B[0], B[1], DH),
+    planIso(B[0], B[1], 0)
+  ])}"/><polygon class="pl-leaf" points="${ptsS([planIso(A[0], A[1], 0), planIso(A[0], A[1], DH - 0.04), planIso(T[0], T[1], DH - 0.04), planIso(T[0], T[1], 0)])}"/></g>`;
+}
 let PL_SCAN = null; // {k: rangée, t} : ouverte par un scan il y a moins de 3 min (le plan montre le chemin depuis l'entrée)
 function planScanSet(ids) {
   const R = etgAllRows().find(R =>
@@ -97,7 +137,13 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
     g += `<line class="pl-grid" x1="${planIso(0, y, 0)[0]}" y1="${planIso(0, y, 0)[1]}" x2="${planIso(w, y, 0)[0]}" y2="${planIso(w, y, 0)[1]}"/>`;
   g += `<polygon class="pl-wall" points="${ptsS([planIso(0, 0, 0), planIso(w, 0, 0), planIso(w, 0, 1.3), planIso(0, 0, 1.3)])}"/>`;
   g += `<polygon class="pl-wall l" points="${ptsS([planIso(0, 0, 0), planIso(0, h, 0), planIso(0, h, 1.3), planIso(0, 0, 1.3)])}"/>`;
-  /* ouvert par un scan (PL_SCAN) : le chemin à pied depuis l'entrée du local (milieu du mur de devant), le long de l'allée,
+  // portes : celles du fond (murs dessinés) sous les rangées, celles de devant par-dessus
+  const doors = planDoors(salleId, w, h);
+  g += doors
+    .filter(d => d.m === 't' || d.m === 'l')
+    .map(planDoorSVG)
+    .join('');
+  /* ouvert par un scan (PL_SCAN) : le chemin à pied depuis la porte la plus proche, le long de l'allée,
      jusque devant la rangée ; tracé au sol, sous les rangées */
   const ho = PL_SCAN && PL_SCAN.k === hi && Date.now() - PL_SCAN.t < 180000 ? rows.find(o => o.R.key === hi) : null;
   if (ho) {
@@ -105,10 +151,15 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
       n = Math.cos(r) >= 0 ? [-Math.sin(r), Math.cos(r)] : [Math.sin(r), -Math.cos(r)],
       off = ho.D / 2 + 0.45,
       F = [ho.x + n[0] * off, ho.y + n[1] * off],
-      E = [w / 2, h],
-      W = [E, [E[0], Math.min(h - 0.4, Math.max(F[1], 0.4))], [F[0], Math.min(h - 0.4, Math.max(F[1], 0.4))], F].map(([x, y]) =>
-        planIso(x, y, 0)
-      );
+      cl = (v, m) => Math.min(m - 0.4, Math.max(v, 0.4)),
+      ways = doors.map(d => {
+        const E = d.p,
+          I = [E[0] + d.n[0] * 0.5, E[1] + d.n[1] * 0.5];
+        // porte dans un mur de devant ou du fond : on avance, puis on longe l'allée ; mur de côté : l'inverse
+        const pts = d.u[0] ? [E, [I[0], cl(F[1], h)], [F[0], cl(F[1], h)], F] : [E, [cl(F[0], w), I[1]], [cl(F[0], w), F[1]], F];
+        return {pts, len: pts.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]), 0)};
+      }),
+      W = ways.sort((a, b) => a.len - b.len)[0].pts.map(([x, y]) => planIso(x, y, 0));
     g += `<polyline class="pl-route pl-walk" points="${ptsS(W)}"/><circle class="pl-start" cx="${W[0][0].toFixed(1)}" cy="${W[0][1].toFixed(1)}" r="3"/>`;
   }
   // rangées, de la plus éloignée à la plus proche
@@ -172,6 +223,12 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
     if (on)
       pin = `<g class="pl-pin" style="--px:${top[0].toFixed(1)}px;--py:${top[1].toFixed(1)}px"><ellipse class="pl-shadow" cx="${top[0].toFixed(1)}" cy="${top[1].toFixed(1)}" rx="7" ry="3.5"/><g class="pl-drop"><line x1="${top[0].toFixed(1)}" y1="${(top[1] - 30).toFixed(1)}" x2="${top[0].toFixed(1)}" y2="${top[1].toFixed(1)}"/><circle cx="${top[0].toFixed(1)}" cy="${(top[1] - 36).toFixed(1)}" r="7"/><circle class="pl-dot" cx="${top[0].toFixed(1)}" cy="${(top[1] - 36).toFixed(1)}" r="2.6"/></g></g>`;
   }
+  pin =
+    doors
+      .filter(d => d.m === 'b' || d.m === 'r')
+      .map(planDoorSVG)
+      .join('') + pin;
+  for (const d of doors) pts.push(planIso(d.p[0] + d.n[0] * d.L, d.p[1] + d.n[1] * d.L, 0), planIso(d.p[0], d.p[1], 1.1));
   // plusieurs endroits dans ce local : un numéro sur chaque rangée, reliés par un chemin pointillé qui avance
   if (mk.length) {
     mk.sort((a, b) => a[0] - b[0]);
@@ -357,6 +414,29 @@ function planAnim() {
 }
 
 /* ---------- Options › Plan des locaux : vue de dessus, glisser pour placer, tourner par 15° ou 90° ---------- */
+/** Une porte vue de dessus (Options › Plan des locaux) : le mur ouvert, le battant et l'arc d'ouverture. */
+function peDoor(d) {
+  const A = [d.p[0] - (d.u[0] * d.L) / 2, d.p[1] - (d.u[1] * d.L) / 2],
+    B = [d.p[0] + (d.u[0] * d.L) / 2, d.p[1] + (d.u[1] * d.L) / 2],
+    at = a => [A[0] + (d.u[0] * Math.cos(a) + d.n[0] * Math.sin(a)) * d.L, A[1] + (d.u[1] * Math.cos(a) + d.n[1] * Math.sin(a)) * d.L],
+    T = at(Math.PI / 2),
+    arc = [];
+  for (let i = 0; i <= 10; i++) arc.push(at((Math.PI / 2) * (i / 10)));
+  const f = q => q.map(v => v.toFixed(2)).join(',');
+  return `<circle class="pe-dhit" cx="${d.p[0] + d.n[0] * 0.3}" cy="${d.p[1] + d.n[1] * 0.3}" r="0.55"/><line class="pe-gap" x1="${A[0].toFixed(2)}" y1="${A[1].toFixed(2)}" x2="${B[0].toFixed(2)}" y2="${B[1].toFixed(2)}"/><polyline class="pe-arc" points="${arc.map(f).join(' ')}"/><line class="pe-leaf" x1="${A[0].toFixed(2)}" y1="${A[1].toFixed(2)}" x2="${T[0].toFixed(2)}" y2="${T[1].toFixed(2)}"/>`;
+}
+const PE_MUR = {b: 'mur de devant', t: 'mur du fond', l: 'mur de gauche', r: 'mur de droite'};
+/** Enregistre les portes d'un local. */
+function planDoorsPut(salleId, doors) {
+  const L = planLayout(salleId);
+  tx(() => {
+    const cur = db.reglages.plans?.[salleId] || {};
+    db.reglages.plans = {
+      ...(db.reglages.plans || {}),
+      [salleId]: {w: L.w, h: L.h, ...cur, doors: doors.map(({m, t, L}) => ({m, t: +(+t).toFixed(2), L}))}
+    };
+  });
+}
 function planSalles() {
   const ids = new Set(etgAllRows().map(R => R.salleId));
   return db.salles.filter(s => live(s) && ids.has(s.id)).sort((a, b) => coll.compare(salleCode(a), salleCode(b)));
@@ -368,7 +448,10 @@ OPT.plans = () => {
   const s = ss.find(x => x.id === S.planSalle) || ss[0],
     {rows, w, h} = planLayout(s.id),
     edit = niveau() >= 1,
-    sel = rows.find(o => o.R.key === S.planSel);
+    sel = rows.find(o => o.R.key === S.planSel),
+    doors = planDoors(s.id, w, h),
+    dsel = /^door:\d+$/.test(S.planSel || '') ? +S.planSel.slice(5) : -1,
+    door = doors[dsel];
   const items = ss.map(x => ({
     act: 'plan-salle',
     data: {id: x.id},
@@ -389,17 +472,21 @@ OPT.plans = () => {
         )}</g><text class="pe-lbl" data-lk="${esc(o.R.key)}" x="${o.x.toFixed(2)}" y="${o.y.toFixed(2)}" style="font-size:.3px">${esc(planLbl(o.R))}</text>`
     )
     .join('');
-  const tools = sel
-    ? `<div class="pe-sel"><b>${esc(etgName(sel.R))}</b><span class="muted">${sel.R.units.length} ${plural(sel.R.units.length, 'étagère', 'étagères')} · ${Math.round(((sel.a % 360) + 360) % 360)}°</span>
+  const dsvg = doors.map((d, i) => `<g class="pe-door${i === dsel ? ' on' : ''}" data-door="${i}">${peDoor(d)}</g>`).join('');
+  const tools = door
+    ? `<div class="pe-sel"><b>Porte ${dsel + 1}</b><span class="muted">${PE_MUR[door.m]}</span>
+        <span class="pe-btns">${edit && doors.length > 1 ? `<button class="btn small" data-act="plan-door-del" data-id="${s.id}" data-i="${dsel}">${icon('trash')}Enlever la porte</button>` : ''}</span></div>`
+    : sel
+      ? `<div class="pe-sel"><b>${esc(etgName(sel.R))}</b><span class="muted">${sel.R.units.length} ${plural(sel.R.units.length, 'étagère', 'étagères')} · ${Math.round(((sel.a % 360) + 360) % 360)}°</span>
         <span class="pe-btns"><button class="btn small" data-act="plan-rot" data-d="-90" ${edit ? '' : 'disabled'}>↺ 90°</button><button class="btn small" data-act="plan-rot" data-d="-15" ${edit ? '' : 'disabled'}>↺ 15°</button><button class="btn small" data-act="plan-rot" data-d="15" ${edit ? '' : 'disabled'}>↻ 15°</button><button class="btn small" data-act="plan-rot" data-d="90" ${edit ? '' : 'disabled'}>↻ 90°</button></span></div>`
-    : `<p class="hint pe-sel">${edit ? 'Cliquez une rangée pour la tourner ; glissez-la pour la déplacer' : 'Seuls les responsables peuvent modifier'}</p>`;
+      : `<p class="hint pe-sel">${edit ? 'Cliquez une rangée pour la tourner ; glissez une rangée ou une porte pour la déplacer' : 'Seuls les responsables peuvent modifier'}</p>`;
   return `<section class="opt-sec"><div class="head"><h2>Plan des locaux</h2></div>
     <div class="pad"><p class="hint">Placez les rangées et les armoires à peu près comme dans le local : il n'y a pas besoin d'être exact. Le plan sert ensuite à montrer où se trouve une pièce</p></div>
     <div class="pe-bar"><div class="fbar">${fmenu('Local', esc(salleCode(s)), items)}</div>
       <label class="pe-size">Largeur<input type="number" min="3" max="80" step="1" value="${w}" data-change="plan-size" data-f="w" data-id="${s.id}" ${edit ? '' : 'disabled'}> m</label>
       <label class="pe-size">Profondeur<input type="number" min="3" max="80" step="1" value="${h}" data-change="plan-size" data-f="h" data-id="${s.id}" ${edit ? '' : 'disabled'}> m</label>
-      ${edit ? `<button class="btn small" data-act="plan-auto" data-id="${s.id}">${icon('repeat')}Ranger tout seul</button>` : ''}</div>
-    <div class="pe-g"><div class="pe-ed"><svg class="pe-svg${edit ? ' can' : ''}" ${edit ? 'tabindex="0"' : ''} data-salle="${s.id}" viewBox="-0.3 -0.3 ${w + 0.6} ${h + 0.6}" role="img" aria-label="Plan vu de dessus"><rect class="pe-room" x="0" y="0" width="${w}" height="${h}"/>${grid.join('')}${rects}</svg>${tools}</div>
+      ${edit ? `<button class="btn small" data-act="plan-auto" data-id="${s.id}">${icon('repeat')}Ranger tout seul</button><button class="btn small" data-act="plan-door-add" data-id="${s.id}">${icon('plus')}Une porte</button>` : ''}</div>
+    <div class="pe-g"><div class="pe-ed"><svg class="pe-svg${edit ? ' can' : ''}" ${edit ? 'tabindex="0"' : ''} data-salle="${s.id}" viewBox="-0.3 -0.3 ${w + 0.6} ${h + 0.6}" role="img" aria-label="Plan vu de dessus"><rect class="pe-room" x="0" y="0" width="${w}" height="${h}"/>${grid.join('')}${rects}${dsvg}</svg>${tools}</div>
     <div class="pe-v"><p class="pe-vt">Ce que tout le monde voit</p>${planIsoSVG(s.id, sel ? sel.R.key : '')}</div></div></section>`;
 };
 /** Enregistre la place d'une rangée (toutes les places du local sont figées au premier réglage). */
@@ -511,6 +598,50 @@ document.addEventListener('pointerdown', e => {
   g.addEventListener('pointerup', end);
   g.addEventListener('pointercancel', end);
 });
+/* Glisser une porte : elle suit le mur le plus proche du pointeur, par pas de 25 cm */
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest?.('.pe-svg.can [data-door]');
+  if (!g || e.button > 0) return;
+  const svg = g.ownerSVGElement,
+    sid = svg.dataset.salle,
+    i = +g.dataset.door,
+    m = svg.getScreenCTM().inverse(),
+    {w, h} = planLayout(sid),
+    all = planDoors(sid, w, h),
+    x0 = e.clientX,
+    y0 = e.clientY;
+  e.preventDefault();
+  let cur = all[i],
+    moved = false;
+  g.setPointerCapture?.(e.pointerId);
+  const move = ev => {
+    if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+    moved = true;
+    g.classList.add('drag');
+    const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m),
+      dist = {t: p.y, b: h - p.y, l: p.x, r: w - p.x},
+      mw = Object.keys(dist).sort((a, b) => dist[a] - dist[b])[0],
+      len = mw === 'l' || mw === 'r' ? h : w,
+      t = Math.min(Math.max(Math.round((mw === 'l' || mw === 'r' ? p.y : p.x) * 4) / 4, cur.L / 2), len - cur.L / 2);
+    cur = {...cur, m: mw, t, ...planDoorGeo(mw, t, w, h)};
+    g.innerHTML = peDoor(cur);
+  };
+  const end = ev => {
+    g.removeEventListener('pointermove', move);
+    g.removeEventListener('pointerup', end);
+    g.removeEventListener('pointercancel', end);
+    S.planSel = 'door:' + i;
+    if (moved && ev.type !== 'pointercancel')
+      planDoorsPut(
+        sid,
+        all.map((d, k) => (k === i ? cur : d))
+      );
+    render();
+  };
+  g.addEventListener('pointermove', move);
+  g.addEventListener('pointerup', end);
+  g.addEventListener('pointercancel', end);
+});
 /* Au clavier : flèches = 25 cm (Maj : 1 m), R = tourner de 90° */
 document.addEventListener('keydown', e => {
   const svg = e.target.closest?.('.pe-svg.can');
@@ -577,6 +708,30 @@ Object.assign(ACT, {
       y = Math.min(Math.max(o.y, -b0[1]), L.h - b0[3]);
     planPut(s, o.R.key, {a, x: +x.toFixed(2), y: +y.toFixed(2)});
     render();
+  },
+  'plan-door-add': d => {
+    if (niveau() < 1) return;
+    const {w, h} = planLayout(d.id),
+      all = planDoors(d.id, w, h),
+      // nouvelle porte : sur le premier mur qui n'en a pas encore, au milieu
+      m = ['b', 't', 'l', 'r'].find(x => !all.some(q => q.m === x)) || 'b';
+    planDoorsPut(d.id, [...all, {m, t: (m === 'l' || m === 'r' ? h : w) / 2, L: PL_DW}]);
+    S.planSel = 'door:' + all.length;
+    render();
+    toast('Porte ajoutée : glissez-la à sa place');
+  },
+  'plan-door-del': d => {
+    if (niveau() < 1) return;
+    const {w, h} = planLayout(d.id),
+      all = planDoors(d.id, w, h);
+    if (all.length < 2) return;
+    planDoorsPut(
+      d.id,
+      all.filter((x, k) => k !== +d.i)
+    );
+    S.planSel = null;
+    render();
+    toast('Porte enlevée', '', true);
   },
   'plan-auto': d => {
     if (niveau() < 1) return;
