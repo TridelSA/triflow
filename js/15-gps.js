@@ -437,7 +437,7 @@ function gpsBox(fl = gpsFloors()) {
       }
   }
   if (!isFinite(x0)) return [0, 0, 100, 60];
-  return [x0 - 6, y0 - 12, x1 - x0 + 12, y1 - y0 + 20];
+  return [x0 - 14, y0 - 12, x1 - x0 + 20, y1 - y0 + 20];
 }
 function gpsSVG() {
   const all = gpsFloors(),
