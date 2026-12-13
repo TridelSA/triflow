@@ -3239,3 +3239,6 @@ fieldset.prep legend .ico{width:15px;height:15px}
 /* Options › Plan des locaux : l'avant de chaque rangée (trait vert + « avant ») */
 .pe-row line.pe-front{stroke:var(--accent);stroke-width:.07;stroke-linecap:round}
 .pe-av{fill:var(--accent);text-anchor:middle;dominant-baseline:middle;pointer-events:none;font-family:Inter,system-ui,sans-serif}
+/* liste des emplacements : la rangée ouverte depuis le plan arrive sous l'en-tête */
+.eg-row{scroll-margin-top:12px}
+@media (max-width:760px){.eg-row{scroll-margin-top:64px}}

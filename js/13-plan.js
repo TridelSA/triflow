@@ -8,6 +8,9 @@ const PL_U = 1, // une étagère = 1 m de long
   PL_D = 0.5, // profondeur d'un rayon
   PL_DA = 0.6, // profondeur d'une armoire
   PL_LV = 0.42, // hauteur d'un étage
+  PL_PW = 0.95, // une palette (cadre CFF) : place en largeur sur un rayon
+  PL_DP = 1.1, // profondeur d'un rayon à palettes
+  PL_LVP = 1, // hauteur d'un étage de palettes
   PL_S = 30; // pixels par mètre dans le dessin
 
 /** Rangées d'un local avec leur place (réglée ou automatique) et la taille du local. */
@@ -16,9 +19,18 @@ function planLayout(salleId) {
     conf = db.reglages.plans?.[salleId] || {},
     P = conf.p || {};
   const size = R => {
-    const U = R.arm ? PL_UA : PL_U,
-      L = Math.max(1, R.units.length) * U,
-      D = R.arm ? PL_DA : PL_D,
+    // rayon à palettes : chaque étagère aussi large que ses palettes côte à côte (3 palettes ≈ 2,85 m), plus profond, étages plus hauts
+    const isPal = x => x.pal != null || x.flr || (x.l && (x.l.rang ? x.l.rang === 'palette' : /palette/i.test(pathOf(x.l).join(' ')))),
+      nPal = u => Math.max(0, ...Object.values(u.lvs).map(a => a.filter(isPal).length)),
+      pal = !R.arm && !R.rat && R.units.some(u => nPal(u)),
+      // seulement des palettes posées par terre (« C / Palette 2 ») : 1,2 × 0,8 m, petit côté devant, environ 0,9 m de haut
+      flr = pal && R.units.every(u => Object.values(u.lvs).every(a => a.every(x => x.flr))),
+      U = R.arm ? PL_UA : PL_U,
+      uw = (R.units.length ? R.units : [null]).map(u => (flr ? 0.85 : u && nPal(u) ? Math.max(PL_U, nPal(u) * PL_PW) : U)),
+      L = uw.reduce((t, v) => t + v, 0),
+      cuts = uw.slice(0, -1).map((v, i) => uw.slice(0, i + 1).reduce((t, w) => t + w, 0)),
+      LV = pal ? PL_LVP : PL_LV,
+      D = R.arm ? PL_DA : flr ? 1.2 : pal ? PL_DP : PL_D,
       n =
         Math.max(
           R.arm ? 5 : 1,
@@ -30,7 +42,7 @@ function planLayout(salleId) {
         ) -
         (R.b ?? 1) +
         1;
-    return {L, D, U, H: n * PL_LV + 0.15};
+    return {L, D, U, cuts, LV, H: flr ? 0.9 : n * LV + 0.15};
   };
   // places automatiques : rangées parallèles, une allée de 1,4 m entre elles, nouvelle colonne si le local est plein
   let ax = 0.6,
@@ -54,49 +66,11 @@ function planLayout(salleId) {
   const ext = out.flatMap(o => planCorners(o)).reduce((m, [x, y]) => [Math.max(m[0], x), Math.max(m[1], y)], [4, 3]);
   return {rows: out, w: conf.w || Math.ceil(ext[0] + 0.8), h: conf.h || Math.ceil(ext[1] + 0.8)};
 }
-/** « Ranger tout seul » : rangées parallèles, la plus longue d'abord, une allée de 1,2 m devant chacune,
-    dans la taille du local (on essaie les deux sens et on garde celui qui tient le mieux). */
+/** « Ranger tout seul » : toutes les rangées (même celles hors du local) rassemblées en un bloc propre dans un coin,
+    portes libres ; allées de 1,2 m, resserrées si besoin ; sinon chacune à la première place libre. Taille et portes inchangées. */
 function planAutoPlace(L, doors = []) {
-  const AL = 1.2,
-    M = 0.1,
-    rows = [...L.rows].sort((a, b) => b.L - a.L);
-  const tryIt = turn => {
-    const W = turn ? L.h : L.w,
-      H = turn ? L.w : L.h;
-    let x = M,
-      y = M,
-      colW = 0,
-      over = 0;
-    const out = rows.map(o => {
-      if (y + o.D > H - M + 0.001 && y > M) {
-        x += colW + AL;
-        y = M;
-        colW = 0;
-      }
-      const r = {x: x + o.L / 2, y: y + o.D / 2};
-      over += Math.max(0, x + o.L - (W - M)) + Math.max(0, y + o.D - (H - M));
-      y += o.D + AL;
-      colW = Math.max(colW, o.L);
-      return [o, turn ? {x: r.y, y: r.x, a: 90} : {...r, a: 0}];
-    });
-    // une seule colonne : les allées se partagent la place libre (au plus 2,5 m), les rangées ne restent pas dans un coin
-    if (x === M && out.length > 1) {
-      const sumD = out.reduce((t, [o]) => t + o.D, 0),
-        al = Math.min(2.5, Math.max(AL, (H - 2 * M - sumD) / (out.length - 1)));
-      let yy = M;
-      for (const [o, v] of out) {
-        const c = yy + o.D / 2;
-        if (turn) v.x = c;
-        else v.y = c;
-        yy += o.D + al;
-      }
-    }
-    return {out, over};
-  };
-  const a = tryIt(false),
-    b = tryIt(true),
-    best = b.over < a.over - 0.01 ? b : a,
-    p = {},
+  const M = 0.1,
+    rows = [...L.rows].sort((a, b) => b.L - a.L || b.D - a.D),
     // devant chaque porte, 1,2 m laissés libres
     zones = doors.map(d => {
       const q = [-1, 1].flatMap(e =>
@@ -104,35 +78,101 @@ function planAutoPlace(L, doors = []) {
       );
       return [Math.min(...q.map(z => z[0])), Math.min(...q.map(z => z[1])), Math.max(...q.map(z => z[0])), Math.max(...q.map(z => z[1]))];
     }),
-    hit = (b, z) => b[0] < z[2] - 0.01 && b[2] > z[0] + 0.01 && b[1] < z[3] - 0.01 && b[3] > z[1] + 0.01,
-    placed = [];
-  for (const [o, v] of best.out) {
-    // toujours entièrement dans le local
-    const b0 = planBox({...o, a: v.a}, 0, 0),
-      inX = x => Math.min(Math.max(x, -b0[0]), L.w - b0[2]),
-      inY = y => Math.min(Math.max(y, -b0[1]), L.h - b0[3]);
-    let x = inX(v.x),
-      y = inY(v.y);
-    const box = (x, y) => [x + b0[0], y + b0[1], x + b0[2], y + b0[3]],
-      free = (x, y) => !zones.some(z => hit(box(x, y), z)) && !placed.some(z => hit(box(x, y), z));
-    if (!free(x, y)) {
-      // on la fait glisser dans sa longueur pour dégager la porte, le moins possible
-      const along = v.a === 90 ? 'y' : 'x';
-      let ok = null;
-      for (let k = 0.25; k <= 14 && !ok; k += 0.25)
-        for (const e of [1, -1]) {
-          const nx = along === 'x' ? inX(x + e * k) : x,
-            ny = along === 'y' ? inY(y + e * k) : y;
-          if (free(nx, ny)) {
-            ok = [nx, ny];
+    hit = (b, z, g = 0) => b[0] < z[2] + g - 0.01 && b[2] > z[0] - g + 0.01 && b[1] < z[3] + g - 0.01 && b[3] > z[1] - g + 0.01,
+    boxOf = (o, a, x, y) => {
+      const b0 = planBox({...o, a}, 0, 0);
+      return [x + b0[0], y + b0[1], x + b0[2], y + b0[3]];
+    };
+  /* 1. un bloc propre : rangées parallèles alignées à gauche, allée régulière, nouvelle colonne quand c'est plein.
+        On essaie les deux sens et des allées de plus en plus étroites ; on garde le premier bloc qui tient avec les portes libres. */
+  const block = (turn, al) => {
+    const W = turn ? L.h : L.w,
+      H = turn ? L.w : L.h;
+    let x = 0,
+      y = 0,
+      colW = 0;
+    const out = rows.map(o => {
+      if (y > 0 && y + o.D > H - 2 * M + 0.001) {
+        x += colW + al;
+        y = 0;
+        colW = 0;
+      }
+      const c = {u: x + o.L / 2, v: y + o.D / 2};
+      y += o.D + al;
+      colW = Math.max(colW, o.L);
+      return [o, c];
+    });
+    const bw = Math.max(...out.map(([o, c]) => c.u + o.L / 2)),
+      bh = Math.max(...out.map(([o, c]) => c.v + o.D / 2));
+    if (bw > W - 2 * M + 0.001 || bh > H - 2 * M + 0.001) return null;
+    // le bloc est poussé dans le coin le plus proche qui laisse les portes libres
+    let best = null;
+    for (let ox = M; ox <= W - M - bw + 0.001; ox += 0.25)
+      for (let oy = M; oy <= H - M - bh + 0.001; oy += 0.25) {
+        const pl = out.map(([o, c]) => {
+          const a = turn ? 90 : 0,
+            px = turn ? oy + c.v : ox + c.u,
+            py = turn ? ox + c.u : oy + c.v;
+          return [o, {x: px, y: py, a}];
+        });
+        if (pl.some(([o, v]) => zones.some(z => hit(boxOf(o, v.a, v.x, v.y), z)))) continue;
+        const sc = Math.min(ox - M, W - M - bw - ox) + Math.min(oy - M, H - M - bh - oy);
+        if (!best || sc < best.sc - 0.001) best = {sc, pl};
+      }
+    return best && best.pl;
+  };
+  const tight = list => {
+    for (const al of list) {
+      const pl = block(false, al) || block(true, al);
+      if (pl) return pl;
+    }
+    return null;
+  };
+  const asP = pl => Object.fromEntries(pl.map(([o, v]) => [o.R.key, {x: +v.x.toFixed(2), y: +v.y.toFixed(2), a: v.a}]));
+  let pl = tight([1.2, 1, 0.8, 0.6]);
+  if (pl) return asP(pl);
+  let crowded = false;
+  const p = {};
+  /* 2. tout ne tient pas en un bloc : chaque rangée, de la plus longue à la plus courte, va à la première place libre
+        (dans le local, hors des portes, une allée autour si possible), en commençant par un coin */
+  const placed = [];
+  for (const o of rows) {
+    let got = null;
+    for (const g of [0.6, 0.3, 0.05]) {
+      for (const a of [0, 90]) {
+        const b0 = planBox({...o, a}, 0, 0);
+        for (let y = M - b0[1]; y <= L.h - M - b0[3] + 0.001 && !got; y += 0.25)
+          for (let x = M - b0[0]; x <= L.w - M - b0[2] + 0.001; x += 0.25) {
+            const b = boxOf(o, a, x, y);
+            if (zones.some(z => hit(b, z)) || placed.some(z => hit(b, z, g))) continue;
+            got = {x, y, a, b};
             break;
           }
-        }
-      if (ok) [x, y] = ok;
+        if (got) break;
+      }
+      if (got) break;
     }
-    placed.push(box(x, y));
-    p[o.R.key] = {x: +x.toFixed(2), y: +y.toFixed(2), a: v.a};
+    if (!got) {
+      crowded = true;
+      // vraiment plus de place : dans le local, là où elle chevauche le moins les autres
+      const ov = (b, z) =>
+        Math.max(0, Math.min(b[2], z[2]) - Math.max(b[0], z[0])) * Math.max(0, Math.min(b[3], z[3]) - Math.max(b[1], z[1]));
+      let bs = Infinity;
+      for (const a of [0, 90]) {
+        const b0 = planBox({...o, a}, 0, 0);
+        for (let y = Math.min(-b0[1], L.h / 2); y <= Math.max(L.h - b0[3], L.h / 2) + 0.001; y += 0.25)
+          for (let x = Math.min(-b0[0], L.w / 2); x <= Math.max(L.w - b0[2], L.w / 2) + 0.001; x += 0.25) {
+            const b = boxOf(o, a, x, y),
+              sc = placed.reduce((t, z) => t + ov(b, z), 0) + zones.reduce((t, z) => t + ov(b, z), 0) * 0.5;
+            if (sc < bs - 1e-6) [bs, got] = [sc, {x, y, a, b}];
+          }
+      }
+    }
+    placed.push(got.b);
+    p[o.R.key] = {x: +got.x.toFixed(2), y: +got.y.toFixed(2), a: got.a};
   }
+  // des rangées se chevauchent encore : un bloc serré (allées étroites, voire rangées dos à dos) vaut mieux
+  if (crowded && (pl = tight([0.3, 0]))) return asP(pl);
   return p;
 }
 /** Les 4 coins au sol d'une rangée (dans l'ordre du tour). */
@@ -261,11 +301,10 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
       const face = [planIso(a[0], a[1], 0), planIso(b[0], b[1], 0), planIso(b[0], b[1], o.H), planIso(a[0], a[1], o.H)];
       f += `<polygon class="pl-side ${nx > ny ? 'dk' : ''}" points="${ptsS(face)}"/>`;
       // les montants : un trait à chaque étagère (comme le dessin du rayon), sur les grands côtés visibles
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]),
-        nU = Math.round(len / PL_U);
-      if (!o.R.arm && len > o.D + 0.01)
-        for (let k = 1; k < nU; k++) {
-          const t = k / nU,
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (!o.R.arm && len > o.D + 0.01 && (i === 0 || i === 2))
+        for (const cut of o.cuts) {
+          const t = i === 0 ? cut / o.L : 1 - cut / o.L,
             x = a[0] + (b[0] - a[0]) * t,
             y = a[1] + (b[1] - a[1]) * t,
             p = planIso(x, y, 0),
@@ -274,7 +313,7 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
         }
       // les étages : un trait par tablette sur les côtés visibles
       if (!o.R.arm)
-        for (let z = PL_LV; z < o.H - 0.1; z += PL_LV) {
+        for (let z = o.LV; z < o.H - 0.1; z += o.LV) {
           const p = planIso(a[0], a[1], z),
             q = planIso(b[0], b[1], z);
           f += `<line class="pl-lv" x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}"/>`;
@@ -283,8 +322,8 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
     f += `<polygon class="pl-top" points="${ptsS(c.map(([x, y]) => planIso(x, y, o.H)))}"/>`;
     // une étagère = une case sur le dessus
     const r = (o.a * Math.PI) / 180;
-    for (let k = 1; k < o.R.units.length; k++) {
-      const u = -o.L / 2 + k * o.U,
+    for (const cut of o.cuts) {
+      const u = -o.L / 2 + cut,
         p1 = [o.x + u * Math.cos(r) + (o.D / 2) * Math.sin(r), o.y + u * Math.sin(r) - (o.D / 2) * Math.cos(r)],
         p2 = [o.x + u * Math.cos(r) - (o.D / 2) * Math.sin(r), o.y + u * Math.sin(r) + (o.D / 2) * Math.cos(r)],
         a1 = planIso(p1[0], p1[1], o.H),
@@ -547,7 +586,7 @@ OPT.plans = () => {
       o => `<g class="pe-row${o === sel ? ' on' : ''}${o.R.arm ? ' arm' : ''}" data-pk="${esc(o.R.key)}" transform="translate(${o.x.toFixed(2)} ${o.y.toFixed(2)}) rotate(${o.a})">
       <rect x="${-o.L / 2}" y="${-o.D / 2}" width="${o.L}" height="${o.D}" rx="0.06"/>${o.R.units
         .slice(1)
-        .map((u, k) => `<line x1="${-o.L / 2 + (k + 1) * o.U}" y1="${-o.D / 2}" x2="${-o.L / 2 + (k + 1) * o.U}" y2="${o.D / 2}"/>`)
+        .map((u, k) => `<line x1="${-o.L / 2 + o.cuts[k]}" y1="${-o.D / 2}" x2="${-o.L / 2 + o.cuts[k]}" y2="${o.D / 2}"/>`)
         .join(
           ''
         )}<line class="pe-front" x1="${-o.L / 2 + 0.08}" y1="${o.D / 2}" x2="${o.L / 2 - 0.08}" y2="${o.D / 2}"/><text class="pe-av" x="0" y="${o.D / 2 + 0.24}"${((o.a % 360) + 360) % 360 > 90 && ((o.a % 360) + 360) % 360 < 270 ? ` transform="rotate(180 0 ${o.D / 2 + 0.24})"` : ''} style="font-size:.2px">avant</text></g><text class="pe-lbl" data-lk="${esc(o.R.key)}" x="${o.x.toFixed(2)}" y="${o.y.toFixed(2)}" style="font-size:.3px">${esc(planLbl(o.R))}</text>`
@@ -774,11 +813,21 @@ Object.assign(ACT, {
   },
   'plan-row': (d, el) => {
     // au doigt, dans la case d'une fiche : un toucher (souvent le début d'un défilement) n'ouvre rien ; l'appui long le fait
-    if (el?.closest?.('.pv-scene') && Date.now() - (window._plTouch || 0) < 900) return;
+    // (dans la page Emplacements, le plan en tête de liste s'ouvre au toucher)
+    if (el?.closest?.('.pv-scene') && !el.closest('#list') && Date.now() - (window._plTouch || 0) < 900) return;
     S.etg = d.k;
     S.sel.lieux = null;
     if (S.view === 'lieux') render();
     else go('lieux');
+    // la liste va directement sur la rangée choisie (ouverte)
+    setTimeout(() => {
+      const b = document.querySelector(`#list .eg-rh[data-k="${CSS.escape(d.k)}"]`);
+      if (b)
+        b.closest('.eg-row').scrollIntoView({
+          block: 'start',
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+        });
+    }, 80);
   },
   'plan-salle': d => {
     S.planSalle = d.id;
