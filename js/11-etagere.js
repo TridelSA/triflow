@@ -834,6 +834,7 @@ const etgCount = R => {
     const n = Math.max(4, ...ratPlaces(R).map(x => x.x + 1));
     return `${n + 1} barres`;
   }
+  if (R.cont) return 'container';
   if (!R.arm) {
     const n = R.units.filter(u => !u.g).length;
     if (n && R.units.every(u => u.lvs[0]?.[0]?.flr)) return `${n} ${plural(n, 'palette', 'palettes')}`; // palettes au sol
@@ -843,6 +844,7 @@ const etgCount = R => {
   return `${n} étages`;
 };
 /** Nom d'une rangée ou d'une armoire, pour les titres. */
+const CONT_RE = /contai?ner|conteneur/i;
 const etgName = R => (R.arm || (R.gen && !/^[A-Za-z]$/.test(R.row)) ? R.row : 'Rangée ' + R.row);
 /** Code court affiché : C45A, A22 · Palette 2, B31 · Moteurs ; armoire : F5, F5 / A. */
 const etgCode = x =>
@@ -903,7 +905,8 @@ function etgRows0(ls) {
   const by = new Map(),
     rest = [];
   for (const l of ls) {
-    const c = etgParse(l);
+    // emplacements « statut » (en prêt, en révision…) : un état, pas une place : jamais dessinés sur une étagère ni une palette
+    const c = isStatut(l) ? null : etgParse(l);
     if (!c || c.lv < (c.arm ? 1 : 0) || c.lv > 9) {
       rest.push(l);
       continue;
@@ -962,10 +965,17 @@ function etgGen(ls) {
         .map(x => String(x).trim())
         .filter(Boolean),
       c = etgParse(l),
-      name =
-        c && !c.arm && /^[A-Za-z]$/.test(c.row) ? c.row : parts.length > 1 ? parts[0] : salleCode(getSalle(l.salleId)) || 'Emplacements',
+      // un container (« container analyses fumées ») : du matériel rangé dedans, c'est un meuble à lui seul
+      cont = CONT_RE.test(parts[0] || ''),
+      name = cont
+        ? parts[0]
+        : c && !c.arm && /^[A-Za-z]$/.test(c.row)
+          ? c.row
+          : parts.length > 1
+            ? parts[0]
+            : salleCode(getSalle(l.salleId)) || 'Emplacements',
       k = l.salleId + '|~' + name;
-    if (!by.has(k)) by.set(k, {name, salleId: l.salleId, ls: []});
+    if (!by.has(k)) by.set(k, {name, cont, salleId: l.salleId, ls: []});
     by.get(k).ls.push({l, code: parts.join(' / ') || lieuCode(l), short: (parts.length > 1 ? parts.slice(1) : parts).join(' / ')});
   }
   const out = [];
@@ -1006,6 +1016,7 @@ function etgGen(ls) {
         name: g.name,
         row: g.name + (c ? ` (${c + 1})` : ''),
         gen: 1,
+        cont: g.cont ? 1 : 0,
         arm: 0,
         sw: 0,
         sens: '',
@@ -1076,6 +1087,12 @@ function ratPlaces(R) {
 }
 /** Le dessin d'une rangée. focus = emplacements à sortir (recherche, pièce), rest = texte sous le dessin. */
 function etgStage(R, focus, rest, cls = '', delay = 0, before = '') {
+  if (R.cont) {
+    // un container : son dessin (portes ouvertes) et ce qu'il y a dedans, pas d'étagère
+    const ls = R.units.flatMap(u => Object.values(u.lvs).flat()),
+      n = ls.reduce((t, x) => t + etgN(x.l), 0);
+    return `${before ? `<div class="pv-scene">${before}` : ''}<div class="cont-fig ${cls}" role="img" aria-label="${esc(etgName(R))}">${containerFig()}</div>${before ? '</div>' : ''}<p class="hl-read">${esc(rest || `${etgName(R)} · ${n} ${plural(n, 'pièce', 'pièces')}`)}</p>`;
+  }
   if (R.rat) {
     const ps = ratPlaces(R),
       ids = ps.map(x => x.l.id),
@@ -1553,4 +1570,165 @@ function hlUpdate(stage, m) {
     }
   }
   m.q = q;
+}
+
+/* ---------- Emplacements « statut » : un état, pas une place (demande de Thomas, décembre 2026) ----------
+   En attente, en fonction sur l'installation, en prêt, en révision à l'atelier, en révision externe :
+   jamais sur une étagère ni une palette ; chacun a son petit dessin au trait (même style que les rayons). */
+const STATUT_KINDS = [
+  ['attente', /attente/i, 'En attente'],
+  ['fonction', /fonction|install/i, 'Monté sur l’installation'],
+  ['pret', /pr[êe]t/i, 'Prêté'],
+  ['atelier', /atelier/i, 'En révision à l’atelier'],
+  ['externe', /externe|fournisseur|r[ée]vision|r[ée]paration/i, 'Chez une entreprise']
+];
+const statutKind = s => (STATUT_KINDS.find(k => k[1].test(salleCode(s || {}) + ' ' + (s?.nom || ''))) || ['out', null, 'Hors magasin'])[0];
+/** Le dessin d'un état. sm = petit (liste). */
+function statutFig(kind, sm) {
+  const K = 9,
+    P = (x, y, z) => [(x - y) * 0.866 * K, (x + y) * 0.5 * K - z * K],
+    pt = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '),
+    o = [],
+    box = (x, y, z, w, d, h, c = '') => {
+      // trois faces visibles : dessus, gauche (vers nous à gauche), droite
+      o.push(
+        `<polygon class="sf-l ${c}" points="${pt([P(x, y + d, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x, y + d, z + h)])}"/>`
+      );
+      o.push(
+        `<polygon class="sf-r ${c}" points="${pt([P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x + w, y, z + h)])}"/>`
+      );
+      o.push(
+        `<polygon class="sf-t ${c}" points="${pt([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)])}"/>`
+      );
+    },
+    line = (a, c = 'sf-ln') => o.push(`<polyline class="${c}" points="${pt(a)}"/>`),
+    wheel = (x, y, z, r) => {
+      const c = P(x, y, z);
+      o.push(
+        `<ellipse class="sf-w" cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" rx="${(r * K * 0.62).toFixed(1)}" ry="${(r * K).toFixed(1)}" transform="rotate(-30 ${c[0].toFixed(1)} ${c[1].toFixed(1)})"/>`
+      );
+    },
+    carton = (x, y, z, w = 3, d = 3, h = 2.4) => {
+      box(x, y, z, w, d, h, 'sf-box');
+      line([P(x + w / 2, y, z + h), P(x + w / 2, y + d, z + h)], 'sf-tape');
+      line([P(x + w / 2, y + d, z + h), P(x + w / 2, y + d, z + h - 0.9)], 'sf-tape');
+    };
+  // le sol : un losange léger
+  o.push(`<polygon class="sf-floor" points="${pt([P(-1, -1, 0), P(11, -1, 0), P(11, 11, 0), P(-1, 11, 0)])}"/>`);
+  if (kind === 'attente') {
+    // un carton posé, et un sablier à côté : on attend
+    carton(1, 4, 0, 4, 4, 3);
+    const c = P(7.6, 3.4, 0),
+      [cx, cy] = c,
+      w = 11,
+      h = 34;
+    o.push(
+      `<g class="sf-hg"><path class="sf-l" d="M${cx - w} ${cy - h}h${2 * w}M${cx - w} ${cy}h${2 * w}"/><path class="sf-glass" d="M${cx - w + 2} ${cy - h}C${cx - w + 2} ${cy - h / 2 - 6} ${cx - 2} ${cy - h / 2 - 2} ${cx - 2} ${cy - h / 2}C${cx - 2} ${cy - h / 2 + 2} ${cx - w + 2} ${cy - h / 2 + 6} ${cx - w + 2} ${cy}H${cx + w - 2}C${cx + w - 2} ${cy - h / 2 + 6} ${cx + 2} ${cy - h / 2 + 2} ${cx + 2} ${cy - h / 2}C${cx + 2} ${cy - h / 2 - 2} ${cx + w - 2} ${cy - h / 2 - 6} ${cx + w - 2} ${cy - h}Z"/><path class="sf-sand" d="M${cx - 6} ${cy - 1}Q${cx} ${cy - 9} ${cx + 6} ${cy - 1}ZM${cx - 5} ${cy - h + 4}H${cx + 5}L${cx} ${cy - h / 2 - 3}Z"/><line class="sf-fall" x1="${cx}" y1="${cy - h / 2}" x2="${cx}" y2="${cy - 4}"/></g>`
+    );
+  } else if (kind === 'fonction') {
+    // un moteur sur son socle, en marche (petits arcs), branché sur une conduite
+    box(1, 3, 0, 8, 4, 1, 'sf-base');
+    box(2, 3.5, 1, 4.6, 3, 2.8, 'sf-mot');
+    for (let k = 0; k < 4; k++) line([P(2.6 + k, 6.5, 1.5), P(2.6 + k, 6.5, 3.4)]);
+    box(6.6, 4.4, 1.8, 1.6, 1.2, 1.2, 'sf-mot');
+    box(8.2, 4.5, 1.5, 0.6, 1, 1.8, 'sf-mot');
+    line([P(8.8, 5, 3.3), P(10.6, 5, 3.3)], 'sf-pipe');
+    const a = P(4.3, 5, 5.1);
+    o.push(`<path class="sf-run" d="M${a[0] - 12} ${a[1] - 2}a13 13 0 0 1 24 0M${a[0] - 7} ${a[1] - 6}a8 8 0 0 1 14 0"/>`);
+  } else if (kind === 'pret') {
+    // un carton sur un diable, qui part (flèche)
+    line([P(2.2, 6.4, 0.2), P(2.2, 6.4, 6.4), P(2.2, 5.6, 6.8)], 'sf-bar');
+    line([P(2.2, 6.4, 0.2), P(5.6, 6.4, 0.2)], 'sf-bar');
+    wheel(2.6, 7.2, 0.6, 0.6);
+    carton(2.4, 3.6, 0.3, 3, 2.8, 2.6);
+    carton(2.6, 3.8, 2.9, 2.6, 2.4, 2);
+    const a = P(7, 7, 2.4),
+      b = P(10, 4, 2.4);
+    o.push(`<path class="sf-arrow" d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}M${b[0] - 7} ${b[1] - 5}L${b[0]} ${b[1]}L${b[0] - 7} ${b[1] + 5}"/>`);
+  } else if (kind === 'atelier') {
+    // un établi avec la pièce posée dessus, un étau et une clé
+    box(0.5, 2.5, 3.4, 9, 4, 0.5, 'sf-bench');
+    for (const [x, y] of [
+      [0.8, 6.1],
+      [9.1, 6.1],
+      [9.1, 2.8]
+    ])
+      box(x, y, 0, 0.3, 0.3, 3.4, 'sf-leg');
+    box(1.4, 3.4, 3.9, 3.6, 2.6, 1.8, 'sf-box');
+    box(6.4, 3.2, 3.9, 1.6, 2, 1, 'sf-vise');
+    box(6.9, 2.8, 4.9, 0.6, 2.8, 0.4, 'sf-vise');
+    const w1 = P(6, 6.2, 4.0),
+      w2 = P(8.6, 6.2, 4.0);
+    o.push(
+      `<path class="sf-tool" d="M${w1[0]} ${w1[1]}L${w2[0]} ${w2[1]}"/><circle class="sf-tool" cx="${w2[0] + 3}" cy="${w2[1] - 1.5}" r="3.2"/>`
+    );
+  } else if (kind === 'externe') {
+    // une camionnette : la pièce est partie chez une entreprise
+    box(0.5, 2.5, 1, 6.2, 4.2, 4.2, 'sf-van');
+    box(6.7, 2.7, 1, 2.8, 3.8, 2.8, 'sf-van');
+    line([P(9.5, 3.2, 3.8), P(8.4, 3.2, 3.8 + 0.01)]);
+    line([P(7.2, 6.5, 2.2), P(7.2, 6.5, 3.6), P(9.5, 6.5, 3.6)], 'sf-ln');
+    wheel(2.2, 6.7, 1, 0.85);
+    wheel(8.2, 6.5, 1, 0.85);
+    line([P(1.5, 6.7, 3.3), P(5.5, 6.7, 3.3)], 'sf-ln');
+  } else {
+    carton(2, 3, 0, 4, 4, 3);
+    const a = P(7, 7, 2),
+      b = P(10, 4, 2);
+    o.push(`<path class="sf-arrow" d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}M${b[0] - 7} ${b[1] - 5}L${b[0]} ${b[1]}L${b[0] - 7} ${b[1] + 5}"/>`);
+  }
+  const vb = [-100, -95, 200, 120];
+  return `<svg class="sfig${sm ? ' sm' : ''}" viewBox="${vb.join(' ')}" role="img" aria-label="${esc((STATUT_KINDS.find(k => k[0] === kind) || [0, 0, 'Hors magasin'])[2])}">${o.join('')}</svg>`;
+}
+/** Bloc « État » d'un emplacement statut : le dessin, et ce qu'il veut dire. */
+function statutHTML(l) {
+  const s = getSalle(l.salleId),
+    k = statutKind(s),
+    who = pathOf(l).filter(Boolean).join(' · ');
+  return `<section class="block sfig-b"><div class="sfig-t"><span class="pv-kl">${esc((STATUT_KINDS.find(x => x[0] === k) || [0, 0, 'Hors magasin'])[2])}</span>${who ? `<b>${esc(who)}</b>` : ''}<span class="muted">Pas sur une étagère : la pièce n’est pas au magasin</span></div>${statutFig(k)}</section>`;
+}
+/** Un container maritime au trait, portes ouvertes, des étagères et des cartons dedans. */
+function containerFig() {
+  const K = 7,
+    P = (x, y, z) => [(x - y) * 0.866 * K, (x + y) * 0.5 * K - z * K],
+    pt = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '),
+    o = [],
+    face = (a, c) => o.push(`<polygon class="${c}" points="${pt(a)}"/>`),
+    line = (a, c = 'sf-ln') => o.push(`<polyline class="${c}" points="${pt(a)}"/>`),
+    L = 14, // longueur (vers la droite au fond)
+    W = 5.6, // largeur
+    H = 6; // hauteur
+  o.push(`<polygon class="sf-floor" points="${pt([P(-2, -2, 0), P(L + 2, -2, 0), P(L + 2, W + 5, 0), P(-2, W + 5, 0)])}"/>`);
+  // intérieur visible par les portes (face avant ouverte, en y = W) : fond, plancher, une étagère avec des cartons
+  face([P(0, 0, 0), P(0, 0, H), P(L, 0, H), P(L, 0, 0)], 'sf-in');
+  face([P(0, 0, 0), P(L, 0, 0), P(L, W, 0), P(0, W, 0)], 'sf-t');
+  for (const z of [2, 4]) line([P(0.4, 0.4, z), P(L - 0.4, 0.4, z)], 'sf-ln');
+  for (const [x, z, w] of [
+    [1, 0, 2.6],
+    [4.2, 0, 2],
+    [1.2, 2, 2],
+    [3.8, 2, 2.4],
+    [8.6, 4, 2.2],
+    [9.4, 0, 2.8]
+  ]) {
+    const d = 1.6,
+      h = 1.5;
+    face([P(x, 0.4 + d, z), P(x + w, 0.4 + d, z), P(x + w, 0.4 + d, z + h), P(x, 0.4 + d, z + h)], 'sf-box sf-l');
+    face([P(x, 0.4, z + h), P(x + w, 0.4, z + h), P(x + w, 0.4 + d, z + h), P(x, 0.4 + d, z + h)], 'sf-box sf-t');
+    face([P(x + w, 0.4, z), P(x + w, 0.4 + d, z), P(x + w, 0.4 + d, z + h), P(x + w, 0.4, z + h)], 'sf-box sf-r');
+  }
+  // côté droit (au bout, plein), toit, ondulations
+  face([P(L, 0, 0), P(L, W, 0), P(L, W, H), P(L, 0, H)], 'sf-r sf-cont');
+  face([P(0, 0, H), P(L, 0, H), P(L, W, H), P(0, W, H)], 'sf-t sf-cont');
+  for (let y = 0.5; y < W; y += 0.5) line([P(L, y, 0.15), P(L, y, H - 0.15)], 'sf-rib');
+  for (let x = 0.7; x < L; x += 0.7) line([P(x, 0.1, H), P(x, W - 0.1, H)], 'sf-rib');
+  // l'avant : cadre ouvert, et les deux portes ouvertes vers nous
+  line([P(0, W, 0), P(0, W, H), P(L, W, H), P(L, W, 0)], 'sf-frame');
+  face([P(0, W, 0), P(-2.4, W + 4.2, 0), P(-2.4, W + 4.2, H), P(0, W, H)], 'sf-l sf-cont');
+  face([P(L, W, 0), P(L + 0.4, W + 4.8, 0), P(L + 0.4, W + 4.8, H), P(L, W, H)], 'sf-r sf-cont');
+  for (const t of [0.35, 0.7]) {
+    line([P(-2.4 * t, W + 4.2 * t, 0.2), P(-2.4 * t, W + 4.2 * t, H - 0.2)], 'sf-rib');
+    line([P(L + 0.4 * t, W + 4.8 * t, 0.2), P(L + 0.4 * t, W + 4.8 * t, H - 0.2)], 'sf-rib');
+  }
+  return `<svg class="sfig cfig" viewBox="-60 -60 160 110">${o.join('')}</svg>`;
 }

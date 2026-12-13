@@ -1349,6 +1349,20 @@ const HARD_LBL = {
   interventions: ['le rapport', 'Les pièces qu’il a consommées sont remises en stock.']
 };
 const hardItem = (col, id) => (canDel() ? ['hard-del', 'Supprimer définitivement', 'trash', {col, id}] : null);
+/** Emplacement sans pièce rangée (quantité > 0) ni rapport qui le cite : il peut être supprimé. */
+const lieuVide = l =>
+  !db.pieces.some(p => p.stock.some(s => s.lieuId === l.id && s.qte > 0)) &&
+  !db.interventions.some(i => (i.pieces || []).some(x => x.lieuId === l.id));
+/** Supprime des emplacements vides (les mouvements passés restent, l'emplacement y est noté « (supprimé) »). */
+function lieuxDelete(ids) {
+  const set = new Set(ids);
+  tx(() => {
+    db.lieux = db.lieux.filter(x => !set.has(x.id));
+    db.pieces.forEach(p => {
+      if (p.stock.some(s => set.has(s.lieuId))) p.stock = p.stock.filter(s => !set.has(s.lieuId));
+    });
+  });
+}
 const archDel = (col, x, hard) =>
   x.arch
     ? canDel()

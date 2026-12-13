@@ -665,6 +665,25 @@ const ACT = {
     );
   },
   'new-lieu': d => lieuDialog(null, d.salle),
+  'del-lieux-vides'(d) {
+    if (!canDel()) return;
+    const s = getSalle(d.salle),
+      ls = db.lieux.filter(l => l.salleId === d.salle && live(l) && lieuVide(l));
+    if (!s || !ls.length) return;
+    confirmDialog(
+      `Supprimer ${ls.length > 1 ? `${ls.length} emplacements vides` : 'l’emplacement vide'}`,
+      `Dans ${esc(salleCode(s))} : ${ls
+        .slice(0, 12)
+        .map(l => esc(pathOf(l).join(' / ') || 'Dans la salle'))
+        .join(', ')}${ls.length > 12 ? '…' : ''}. Plus aucune pièce n’y est rangée.`,
+      'Supprimer',
+      () => {
+        lieuxDelete(ls.map(l => l.id));
+        render();
+        toast(`${ls.length > 1 ? `${ls.length} emplacements supprimés` : 'Emplacement supprimé'}`, '', true);
+      }
+    );
+  },
   'edit-lieu': d => lieuDialog(getLieu(d.id)),
   'gen-series': d => seriesDialog(d.salle),
   'import-lieux': () => importLieuxDialog(),

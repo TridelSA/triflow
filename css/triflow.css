@@ -3242,3 +3242,39 @@ fieldset.prep legend .ico{width:15px;height:15px}
 /* liste des emplacements : la rangée ouverte depuis le plan arrive sous l'en-tête */
 .eg-row{scroll-margin-top:12px}
 @media (max-width:760px){.eg-row{scroll-margin-top:64px}}
+
+/* Emplacements « statut » (en prêt, en révision…) : un petit dessin au trait par état, pas d'étagère */
+.sfig{display:block;width:100%;max-width:300px;height:auto;margin:4px auto 0;overflow:visible}
+.sfig.sm{width:56px;max-width:56px;margin:0;flex:none}
+.sfig polygon,.sfig polyline,.sfig path,.sfig ellipse,.sfig circle,.sfig line{stroke:var(--ink-2,#3a3a3a);stroke-width:1;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.sfig .sf-floor{fill:none;stroke:var(--line);stroke-dasharray:3 3}
+.sfig .sf-t{fill:var(--surface)}
+.sfig .sf-l{fill:color-mix(in srgb,var(--ink) 4%,var(--surface))}
+.sfig .sf-r{fill:color-mix(in srgb,var(--ink) 9%,var(--surface))}
+.sfig .sf-box.sf-t{fill:color-mix(in srgb,#C9A574 18%,var(--surface))}
+.sfig .sf-box.sf-l{fill:color-mix(in srgb,#C9A574 30%,var(--surface))}
+.sfig .sf-box.sf-r{fill:color-mix(in srgb,#C9A574 42%,var(--surface))}
+.sfig .sf-mot.sf-l,.sfig .sf-mot.sf-r,.sfig .sf-mot.sf-t{fill:color-mix(in srgb,#7d97b8 26%,var(--surface))}
+.sfig .sf-ln,.sfig .sf-tape,.sfig .sf-bar,.sfig .sf-pipe,.sfig .sf-tool,.sfig .sf-run,.sfig .sf-arrow,.sfig .sf-fall{fill:none}
+.sfig .sf-bar,.sfig .sf-pipe{stroke-width:2}
+.sfig .sf-w{fill:var(--surface)}
+.sfig .sf-glass{fill:color-mix(in srgb,var(--stat) 8%,var(--surface))}
+.sfig .sf-sand{fill:color-mix(in srgb,#C9A574 60%,var(--surface));stroke:none}
+.sfig .sf-arrow,.sfig .sf-run{stroke:var(--stat);stroke-width:1.6}
+.sfig .sf-fall{stroke:#C9A574;stroke-dasharray:2 2;animation:sf-fall 1.2s linear infinite}
+@keyframes sf-fall{to{stroke-dashoffset:-8}}
+.sfig .sf-run{animation:sf-run 1.6s ease-in-out infinite}
+@keyframes sf-run{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.sfig .sf-fall,.sfig .sf-run{animation:none}}
+.sfig-b{display:grid;gap:8px}
+.sfig-t{display:flex;flex-direction:column;gap:2px}
+.room.is-stat .room-head .sfig.sm{margin-right:4px}
+.pd-loc .sfig.sm{width:40px;max-width:40px}
+/* Container (« container analyses fumées ») : son dessin à la place d'une étagère */
+.cont-fig{display:flex;justify-content:center;padding:8px 0}
+.cont-fig .cfig{max-width:340px}
+.cont-fig.small .cfig,.pv-small .cont-fig .cfig{max-width:180px}
+.sfig .sf-in{fill:color-mix(in srgb,var(--ink) 14%,var(--surface))}
+.sfig .sf-cont.sf-l,.sfig .sf-cont.sf-r,.sfig .sf-cont.sf-t{fill:color-mix(in srgb,#0C6E3E 10%,var(--surface))}
+.sfig .sf-rib{fill:none;stroke-width:.6;opacity:.6}
+.sfig .sf-frame{fill:none;stroke-width:1.6}

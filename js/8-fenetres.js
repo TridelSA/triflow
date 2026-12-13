@@ -622,16 +622,14 @@ function lieuDialog(l, salleId) {
     },
     del: isNew
       ? null
-      : archDel('lieux', l, function () {
+      : (hard =>
+          // vide (plus aucune pièce) : un cadre peut le supprimer tout de suite, sans l'archiver d'abord
+          !l.arch && canDel() && lieuVide(l) ? {label: 'Supprimer', run: hard} : archDel('lieux', l, hard))(function () {
           if (db.pieces.some(p => p.stock.some(s => s.lieuId === l.id && s.qte > 0)))
             throw new Error('Cet emplacement contient du stock. Déplacez-le avant de supprimer.');
           if (db.interventions.some(i => i.pieces.some(x => x.lieuId === l.id)))
             throw new Error('Cet emplacement est cité dans des rapports d’intervention.');
-          tx(() => {
-            db.lieux = db.lieux.filter(x => x.id !== l.id);
-            db.pieces.forEach(p => (p.stock = p.stock.filter(s => s.lieuId !== l.id)));
-            db.mouvements = db.mouvements.filter(m => m.lieuId !== l.id);
-          });
+          lieuxDelete([l.id]);
           S.sel.lieux = null;
           render();
           toast('Emplacement supprimé');

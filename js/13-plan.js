@@ -42,6 +42,8 @@ function planLayout(salleId) {
         ) -
         (R.b ?? 1) +
         1;
+    // un container 20 pieds : 6,06 × 2,44 m, 2,59 m de haut
+    if (R.cont) return {L: 6.06, D: 2.44, U: 6.06, cuts: [], LV: 9, H: 2.59};
     return {L, D, U, cuts, LV, H: flr ? 0.9 : n * LV + 0.15};
   };
   // places automatiques : rangées parallèles, une allée de 1,4 m entre elles, nouvelle colonne si le local est plein
@@ -302,7 +304,16 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
       f += `<polygon class="pl-side ${nx > ny ? 'dk' : ''}" points="${ptsS(face)}"/>`;
       // les montants : un trait à chaque étagère (comme le dessin du rayon), sur les grands côtés visibles
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (!o.R.arm && len > o.D + 0.01 && (i === 0 || i === 2))
+      // container : tôle ondulée, un trait tous les 30 cm
+      if (o.R.cont)
+        for (let t = 0.3 / len; t < 1 - 0.01; t += 0.3 / len) {
+          const x = a[0] + (b[0] - a[0]) * t,
+            y = a[1] + (b[1] - a[1]) * t,
+            p = planIso(x, y, 0.08),
+            q = planIso(x, y, o.H - 0.08);
+          f += `<line class="pl-lv" x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}"/>`;
+        }
+      if (!o.R.arm && !o.R.cont && len > o.D + 0.01 && (i === 0 || i === 2))
         for (const cut of o.cuts) {
           const t = i === 0 ? cut / o.L : 1 - cut / o.L,
             x = a[0] + (b[0] - a[0]) * t,
@@ -312,7 +323,7 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
           f += `<line class="pl-post" x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}"/>`;
         }
       // les étages : un trait par tablette sur les côtés visibles
-      if (!o.R.arm)
+      if (!o.R.arm && !o.R.cont)
         for (let z = o.LV; z < o.H - 0.1; z += o.LV) {
           const p = planIso(a[0], a[1], z),
             q = planIso(b[0], b[1], z);

@@ -567,7 +567,7 @@ VIEWS.pieces = {
                       .join('')}</div>`
                   : '<p class="empty-line">Rangée nulle part pour l’instant</p>')(usualPlaces(p))
         }
-        ${out.length ? `<div class="pd-where out">${out.map(x => `<div class="pd-loc">${plate(getLieu(x.lieuId))}<span class="t">hors magasin</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span></div>`).join('')}</div>` : ''}
+        ${out.length ? `<div class="pd-where out">${out.map(x => `<div class="pd-loc">${statutFig(statutKind(getSalle(getLieu(x.lieuId)?.salleId)), true)}${plate(getLieu(x.lieuId))}<span class="t">hors magasin</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span></div>`).join('')}</div>` : ''}
         <button class="link pv-add" data-act="add-place" data-id="${p.id}">${icon('plus')}Ranger aussi ailleurs</button></div>
       </div>
       ${etgPieceHTML(p)}
@@ -927,7 +927,7 @@ VIEWS.lieux = {
       }
       const full = ls.filter(l => contentsOf(l.id).some(x => x.qte > 0)).length,
         pct = ls.length ? Math.round((full / ls.length) * 100) : 0;
-      out.push(`<div class="room ${s.statut ? 'is-stat' : ''}"><div class="room-head">${s.statut ? `<span class="stat">${icon('out')}${esc(salleCode(s))}</span>` : `<span class="plate">${esc(salleCode(s))}</span>`}<strong>${esc(s.nom)}</strong><span class="fill" title="${nbs(full, 'case occupée', 'cases occupées')} sur ${ls.length}"><span class="fill-bar"><i style="width:${pct}%"></i></span><span class="muted">${full}/${ls.length} occupées</span></span></div>
+      out.push(`<div class="room ${s.statut ? 'is-stat' : ''}"><div class="room-head">${s.statut ? `${statutFig(statutKind(s), true)}<span class="stat">${icon('out')}${esc(salleCode(s))}</span>` : `<span class="plate">${esc(salleCode(s))}</span>`}<strong>${esc(s.nom)}</strong><span class="fill" title="${nbs(full, 'case occupée', 'cases occupées')} sur ${ls.length}"><span class="fill-bar"><i style="width:${pct}%"></i></span><span class="muted">${full}/${ls.length} occupées</span></span></div>
         ${(eg => eg.html + (eg.rest.length ? lieuTree(eg.rest, 'select', S.sel.lieux) : ''))(etgListHTML(ls, S.sel.lieux))}
         ${!ls.length ? '<p class="empty-line">Aucun emplacement dans cette salle</p>' : ''}</div>`);
     }
@@ -950,7 +950,8 @@ VIEWS.lieux = {
         ['edit-lieu', 'Modifier l’emplacement', 'edit', {id: l.id}],
         ['edit-salle', 'Modifier le statut', 'edit', {id: l.salleId}]
       ])}</div></div>
-      <section class="block"><h3>Pièces concernées</h3>${items.length ? `<div class="tbl-wrap"><table class="tbl compact"><tbody>${items.map(x => `<tr data-act="goto" data-view="pieces" data-id="${x.p.id}" tabindex="0"><td><span class="ref">${esc(x.p.ref)}</span> ${esc(x.p.designation)}</td><td class="num qty">${num(x.qte)} <span class="muted">${esc(x.p.unite)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-line">Aucune pièce</p>'}</section>`;
+      <section class="block"><h3>Pièces concernées</h3>${items.length ? `<div class="tbl-wrap"><table class="tbl compact"><tbody>${items.map(x => `<tr data-act="goto" data-view="pieces" data-id="${x.p.id}" tabindex="0"><td><span class="ref">${esc(x.p.ref)}</span> ${esc(x.p.designation)}</td><td class="num qty">${num(x.qte)} <span class="muted">${esc(x.p.unite)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-line">Aucune pièce</p>'}</section>
+      ${statutHTML(l)}`;
     return `<div class="d-head"><div class="d-title"><span><span class="plate big">${esc(lieuCode(l))}</span></span><h2>${esc(s?.nom || '')}</h2><p class="muted">${parts}</p>${(k => (k.meuble || k.rang ? `<p class="lieu-kind">${[MEUBLES.find(x => x[0] === k.meuble)?.[1], RANGS.find(x => x[0] === k.rang)?.[1]?.toLowerCase()].filter(Boolean).join(' · ')}</p>` : ''))(lieuKind(l))}</div>
       <div class="d-actions"><button class="btn primary" data-act="labels-here" data-id="${l.id}" ${withStock.length ? '' : 'disabled'}>${icon('qr')}Étiquettes du matériel (${withStock.length})</button>
         ${menu([['edit-lieu', 'Modifier l’emplacement', 'edit', {id: l.id}], ['edit-salle', 'Modifier le local', 'edit', {id: l.salleId}], ['labels-loc', 'Imprimer l’étiquette de l’emplacement', 'tag', {ids: l.id}], '-', ['arch', 'Archiver l’emplacement', 'archive', {col: 'lieux', id: l.id}]])}</div></div>

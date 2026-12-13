@@ -1367,9 +1367,7 @@ const PLAN_REP = [
 function planRepeat(dates, rep) {
   const end = rep === 'an' ? dates[0].slice(0, 4) + '-12-31' : rep ? isoAdd(dates[0], 7 * +rep - 1) : dates[0];
   const all = new Set(dates);
-  if (rep)
-    for (const d of dates)
-      for (let k = 1; isoAdd(d, 7 * k) <= end; k++) all.add(isoAdd(d, 7 * k));
+  if (rep) for (const d of dates) for (let k = 1; isoAdd(d, 7 * k) <= end; k++) all.add(isoAdd(d, 7 * k));
   const extra = new Set([...all].filter(d => !dates.includes(d)));
   const skip = (w, d) => {
     if (!extra.has(d)) return false;
@@ -1791,7 +1789,7 @@ OPT.lieux = () => {
     const ls = db.lieux.filter(l => l.salleId === s.id && live(l)).sort(lieuSort);
     return `${s.statut && !salles[i - 1]?.statut ? `<div class="stat-head" style="margin:0">${icon('out')}<div><strong>Hors magasin</strong><span>En prêt, en révision, en attente… : suivi, mais pas compté dans le stock.</span></div></div>` : ''}<details class="oroom"><summary><span class="chev">${icon('chev')}</span>${s.statut ? `<span class="stat">${icon('out')}${esc(salleCode(s))}</span>` : `<span class="plate">${esc(salleCode(s))}</span>`}${s.nom && s.nom !== salleCode(s) ? `<span class="rname">${esc(s.nom)}</span>` : ''}<span class="cnt">${ls.length}</span></summary>
       <div class="otree">${ls.length ? lieuTree(ls, 'edit-lieu', null) : '<span class="muted">Aucun emplacement</span>'}
-        <div class="rtools"><button class="btn small" data-act="new-lieu" data-salle="${s.id}">${icon('plus')}Emplacement</button><button class="btn small" data-act="edit-salle" data-id="${s.id}">${icon('edit')}Modifier le local</button><button class="link del-salle" data-act="arch" data-col="salles" data-id="${s.id}">Archiver</button></div></div></details>`;
+        <div class="rtools"><button class="btn small" data-act="new-lieu" data-salle="${s.id}">${icon('plus')}Emplacement</button><button class="btn small" data-act="edit-salle" data-id="${s.id}">${icon('edit')}Modifier le local</button>${(v => (canDel() && v ? `<button class="link danger" data-act="del-lieux-vides" data-salle="${s.id}">Supprimer ${v > 1 ? `les ${v} emplacements vides` : 'l’emplacement vide'}</button>` : ''))(ls.filter(lieuVide).length)}${canDel() && !ls.some(l => !lieuVide(l)) ? `<button class="link danger" data-act="del-salle" data-id="${s.id}">Supprimer le local</button>` : ''}<button class="link del-salle" data-act="arch" data-col="salles" data-id="${s.id}">Archiver</button></div></div></details>`;
   };
   return `<section class="opt-sec"><div class="head"><h2>Emplacements</h2><div class="tools">${add}</div></div>
     ${salles.length ? salles.map(room).join('') : `<div class="pad">${empty('Aucun local', '<p>Utilisez « Ajouter »</p>')}</div>`}
