@@ -723,7 +723,7 @@ async def main():
         await pg.evaluate("window._plTouch = 0; S.petg = null; fillDetail()"); await pg.wait_for_timeout(300)
         # pendant le film : défiler ne le coupe pas, et une mise à jour de la page (base reçue, collègue) ne le fait pas sauter
         ok(await pg.evaluate("(s => { s._played = null; scenePlay(s, true); document.dispatchEvent(new TouchEvent('touchmove', {touches: [new Touch({identifier: 3, target: document.body, clientX: 5, clientY: 5})], bubbles: true})); return s.dataset.v === 'room' && s._tm.length >= 1; })(document.querySelector('.pv-scene'))"), 'fiche pièce : défiler pendant l’animation la laisse continuer')
-        await pg.wait_for_timeout(1700)
+        await pg.wait_for_timeout(2000)
         fm = await pg.evaluate("(s => { const c = s.querySelector('.pl-cam'), n = c.getAnimations().length; render(); const s2 = document.querySelector('.pv-scene'); return [n, s2 === s, s.dataset.v, c.isConnected && c.getAnimations().length, s.querySelector('.plan-iso').classList.contains('go')]; })(document.querySelector('.pv-scene'))")
         ok(fm[0] > 0 and fm[1] and fm[2] == 'zoom' and fm[3] and fm[4], f'fiche pièce : une mise à jour de la page pendant le zoom ne le fait pas sauter ({fm})')
         await pg.wait_for_timeout(3400)

@@ -375,8 +375,9 @@ function scenePlay(sc, now) {
         p.classList.add('go');
         p._keep = plKeep;
         sc._tm.push(
-          setTimeout(() => sceneSet(sc, 'zoom'), 1100),
-          setTimeout(() => sceneSet(sc, 'rayon'), 3700)
+          // le zoom part quand l'épingle est posée et la rangée allumée (avant, tout démarrait en même temps : saccade sur iPhone)
+          setTimeout(() => sceneSet(sc, 'zoom'), 1450),
+          setTimeout(() => sceneSet(sc, 'rayon'), 3900)
         );
       });
     }, 280)
