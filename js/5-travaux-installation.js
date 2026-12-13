@@ -12,7 +12,7 @@ function wtabs() {
     w = wTab();
   const b = (k, ic, t, n) =>
     `<button role="tab" data-act="wtab" data-w="${k}" aria-selected="${w === k}">${icon(ic)}${t}${n != null ? ` <small>${n}</small>` : ''}</button>`;
-  return `<div class="ttabs wtabs" role="tablist" aria-label="Étape">${b('afaire', 'list', 'À faire', nT)}${b('encours', 'wrench', 'En cours', nE)}${b('fait', 'check', 'Fait', num(db.interventions.filter(i => live(i) && i.statut === 'terminee' && intFor(i, S.pour)).length + faitsSans().length))}</div>`;
+  return `<div class="ttabs wtabs" role="tablist" aria-label="Étape">${b('afaire', 'list', 'À faire', nT)}${b('encours', 'wrench', 'Commencés', nE)}${b('fait', 'check', 'Fait', num(db.interventions.filter(i => live(i) && i.statut === 'terminee' && intFor(i, S.pour)).length + faitsSans().length))}</div>`;
 }
 function travauxShell() {
   const t = S.view === 'taches';
@@ -20,6 +20,54 @@ function travauxShell() {
     ${t ? `<button class="btn primary" data-act="new-tache">${icon('plus')}Nouveau travail</button>` : `<button class="btn primary" data-act="new-int">${icon('plus')}Nouveau rapport</button>`}
     <span class="head-tools">${(t ? [['signal', 'Signaler un problème', 'bell', {}], ['print-taches', 'Imprimer la liste', 'printer', {}], ...(niveau() >= 1 ? [['trav-import', 'Reprendre des listes Excel', 'upload', {}]] : []), ['xl-taches', 'Exporter en Excel', 'excel', {}], archItem('taches')] : [['xl-ints', 'Exporter en Excel', 'excel', {}], archItem('interventions')]).map(x => toolBtn(x)).join('')}</span></div></header>
     ${listPane(t ? 'taches' : 'interventions', t ? 'Rechercher un travail…' : 'Rechercher un rapport…', wtabs())}`;
+}
+/* Une fiche, trois étapes : À faire → Commencé → Fait */
+const tStepHTML = n =>
+  `<ol class="tstep" aria-label="Où en est ce travail">${['À faire', 'Commencé', 'Fait'].map((l, i) => `<li class="${i < n ? 'done' : i === n ? 'on' : ''}" ${i === n ? 'aria-current="step"' : ''}><i>${i < n ? icon('check') : ''}</i>${l}</li>`).join('')}</ol>`;
+/* « Revient chaque mois » plutôt que « récurrent » */
+const revLbl = f => (f?.unite === 'once' ? 'Une seule fois' : 'Revient ' + freqLabel(f).replace(/^C/, 'c').replace(/^T/, 't'));
+/* Le nom de la machine d'abord, son code KKS en petit */
+const machLbl = k =>
+  k.designation ? `${esc(k.designation)} <span class="kc">${esc(k.code)}</span>` : `<span class="kc">${esc(k.code)}</span>`;
+/* Travail commencé : le rapport en cours, en quelques mots */
+function runHTML(i) {
+  const who = (i.intervenants || []).map(id => (String(id).startsWith('four:') ? id.slice(5) : persName(getPers(id)))).filter(Boolean);
+  const np = (i.pieces || []).length;
+  return `<section class="pd-sec t-run"><h3>${icon('wrench')}Commencé le ${fmtD(i.date)}${who.length ? ` par ${esc(who.join(', '))}` : ''}</h3>
+    <p class="${i.travaux ? 'pre' : 'muted'}">${i.travaux ? esc(i.travaux) : 'Rien d’écrit pour l’instant.'}</p>${np ? `<p class="muted">${np} ${plural(np, 'pièce réservée', 'pièces réservées')}</p>` : ''}</section>`;
+}
+/* « Je commence » : le rapport est ouvert tout de suite, en « Pas fini », sans fenêtre */
+function startTache(t) {
+  if (!t || openRun(t)) return;
+  const d0 = todayISO(),
+    me = meId(),
+    who = new Set();
+  if (t.assign?.type === 'personne' && getPers(t.assign.v)) who.add(t.assign.v);
+  if (t.assign?.type === 'four' && t.assign.v) who.add('four:' + t.assign.v);
+  for (const x of db.plan) if (x.tacheId === t.id && x.date === d0 && getPers(x.who)) who.add(x.who);
+  if (me) who.add(me);
+  let rec;
+  tx(() => {
+    rec = {
+      id: uid(),
+      num: nextNum(d0),
+      date: d0,
+      type: db.listes.types.find(x => /pr[ée]ventive/i.test(x)) || db.listes.types[0] || '',
+      statut: 'encours',
+      kksId: t.kksId || '',
+      titre: t.titre,
+      constat: t.description || '',
+      travaux: '',
+      duree: '',
+      intervenants: [...who],
+      pieces: [],
+      tacheId: t.id,
+      ...((t.points || []).length ? {points: t.points.map(x => ({t: x, ok: false}))} : {})
+    };
+    db.interventions.push(rec);
+  });
+  render();
+  toast(`Commencé · rapport ${rec.num}`, '', true);
 }
 const doneOn = (t, d) => db.interventions.some(i => i.tacheId === t.id && i.date === d) || (t.faits || []).some(f => f.date === d);
 /* « C'est fait » : chaque travail fait = un rapport (tout le monde peut le remplir et le terminer) */
@@ -207,11 +255,19 @@ function pourSelect() {
     groups = db.listes.groupes.filter(g => g !== mg && db.personnes.some(p => p.groupe === g && p.actif !== false));
   const items = [
     {act: 'pour-set', data: {v: ''}, l: 'Tout le monde', on: !S.pour, base: true},
-    ...(me ? [{act: 'pour-set', data: {v: 'p:' + me}, l: 'Moi', on: S.pour === 'p:' + me}] : []),
+    ...(me ? [{act: 'pour-set', data: {v: 'p:' + me}, l: mg ? 'Moi et mon équipe' : 'Moi', on: S.pour === 'p:' + me}] : []),
     ...(mg ? [{act: 'pour-set', data: {v: 'g:' + mg}, l: 'Mon équipe', on: S.pour === 'g:' + mg}] : []),
     ...groups.map(g => ({act: 'pour-set', data: {v: 'g:' + g}, l: `${mdot(metOf(g))}${esc(g)}`, on: S.pour === 'g:' + g}))
   ];
-  const cur = !S.pour ? 'Tout le monde' : S.pour === 'p:' + me ? 'Moi' : S.pour === 'g:' + mg ? 'Mon équipe' : esc(pourLabel(S.pour));
+  const cur = !S.pour
+    ? 'Tout le monde'
+    : S.pour === 'p:' + me
+      ? mg
+        ? 'Moi et mon équipe'
+        : 'Moi'
+      : S.pour === 'g:' + mg
+        ? 'Mon équipe'
+        : esc(pourLabel(S.pour));
   return fmenu('Pour', cur, items, `<div class="fm-sep"></div>${pourOther(S.pour && S.pour.startsWith('p:') && S.pour !== 'p:' + me)}`);
 }
 function pourOther(on) {
@@ -227,11 +283,11 @@ function tacheRow(t, withSel = true) {
     on = pick && S.tpick.has(t.id);
   if (pick)
     return `<tr data-act="tpick" data-id="${t.id}" class="trow tpk tk-${off ? 'fait' : run ? 'run' : tKey(t)} ${on ? 'sel' : ''}" tabindex="0" role="checkbox" aria-checked="${!!on}">
-    <td><span class="tpk-box">${on ? icon('check') : ''}</span><span class="des">${mdot(tMet(t))}${esc(t.titre)}</span><span class="sub">${k ? esc(k.code) + ' · ' : ''}${esc(t.assign?.v ? assignLabel(t.assign) : 'N’importe qui')}</span></td>
+    <td><span class="tpk-box">${on ? icon('check') : ''}</span><span class="des">${mdot(tMet(t))}${esc(t.titre)}</span><span class="sub">${k ? machLbl(k) + ' · ' : ''}${esc(t.assign?.v ? assignLabel(t.assign) : 'N’importe qui')}</span></td>
     <td class="num"><span class="trow-r">${off ? '<span class="chip ok">Fait</span>' : dueInfo(t).chip}</span></td></tr>`;
   return `<tr data-act="${withSel ? 'select' : 'goto'}" ${withSel ? '' : 'data-view="taches"'} data-id="${t.id}" class="trow tk-${off ? 'fait' : run ? 'run' : tKey(t)} ${withSel && S.sel.taches === t.id ? 'sel' : ''}" tabindex="0">
-    <td><span class="des">${t.demande && !t.demande.ok ? '<span class="chip info dem">Demande</span> ' : ''}${mdot(tMet(t))}${esc(t.titre)}</span><span class="sub">${k ? esc(k.code) + ' · ' : ''}${t.lieu ? esc(t.lieu) + ' · ' : ''}${esc(t.assign?.v ? assignLabel(t.assign) : metLbl(tMet(t)) || 'N’importe qui')}${isPetit(t) ? '' : ` · <span class="rep">${icon('repeat')}${esc(freqLabel(t.freq))}</span>`}</span>${!off && !run ? `<span class="mdue">${dueInfo(t).chip}</span>` : ''}</td>
-    <td class="num"><span class="trow-r">${off ? '<span class="chip ok">Fait</span>' : run ? '<span class="chip info">En cours</span>' : dueInfo(t).chip}${!off && !run && !t.arch ? `<button class="tick" data-act="do-tache" data-id="${t.id}" title="C’est fait" aria-label="C’est fait : ${esc(t.titre)}">${icon('check')}</button>` : ''}</span></td></tr>`;
+    <td><span class="des">${t.demande && !t.demande.ok ? '<span class="chip info dem">Demande</span> ' : ''}${mdot(tMet(t))}${esc(t.titre)}</span><span class="sub">${k ? machLbl(k) + ' · ' : ''}${t.lieu ? esc(t.lieu) + ' · ' : ''}${esc(t.assign?.v ? assignLabel(t.assign) : metLbl(tMet(t)) || 'N’importe qui')}${isPetit(t) ? '' : ` · <span class="rep">${icon('repeat')}${esc(revLbl(t.freq))}</span>`}</span>${!off && !run ? `<span class="mdue">${dueInfo(t).chip}</span>` : ''}</td>
+    <td class="num"><span class="trow-r">${off ? '<span class="chip ok">Fait</span>' : run ? '<span class="chip info">Commencé</span>' : dueInfo(t).chip}${!off && !run && !t.arch ? `<button class="tick" data-act="do-tache" data-id="${t.id}" title="C’est fait" aria-label="C’est fait : ${esc(t.titre)}">${icon('check')}</button>` : ''}</span></td></tr>`;
 }
 VIEWS.taches = {
   shell: travauxShell,
@@ -271,11 +327,15 @@ VIEWS.taches = {
               on: S.tf === k
             }))
           ]
-        )}${wsysChip()}${fmenu(
-          'Trier',
-          T_SORT.find(x => x[0] === (S.tsort || ''))[1],
-          T_SORT.map(([k, l]) => ({act: 'tsort', data: {k}, l, on: (S.tsort || '') === k}))
-        )}${S.tpick ? '' : `<span class="fm fm-btn"><button type="button" class="fm-b" data-act="tpick-on"><span class="fm-l">Choisir</span><b class="fm-v">plusieurs</b></button></span>`}</div>${tpickBar(rows)}`;
+        )}${niveau() < 1 && !S.wsys ? '' : wsysChip()}${
+          niveau() < 1
+            ? ''
+            : fmenu(
+                'Trier',
+                T_SORT.find(x => x[0] === (S.tsort || ''))[1],
+                T_SORT.map(([k, l]) => ({act: 'tsort', data: {k}, l, on: (S.tsort || '') === k}))
+              )
+        }${S.tpick || niveau() < 1 ? '' : `<span class="fm fm-btn"><button type="button" class="fm-b" data-act="tpick-on"><span class="fm-l">Choisir</span><b class="fm-v">plusieurs</b></button></span>`}</div>${tpickBar(rows)}`;
     if (!rows.length)
       return (
         head +
@@ -321,15 +381,17 @@ VIEWS.taches = {
     const off = t.actif === false,
       di = dueInfo(t),
       _r = 0;
-    return `${archBanner('taches', t)}<div class="pd-head"><span class="pd-id txt">${isPetit(t) ? (prioOf(t) === 'haute' ? 'Urgent' : 'Travail') : `${icon('repeat')}${esc(freqLabel(t.freq))}`}</span><div class="pd-tools"><button class="btn small" data-act="edit-tache" data-id="${t.id}">${icon('edit')}Modifier</button>${toolBtn(t.arch ? ['unarch', 'Restaurer', 'archive', {col: 'taches', id: t.id}] : ['arch', 'Archiver', 'archive', {col: 'taches', id: t.id}])}${toolBtn(hardItem('taches', t.id), 'danger-ghost')}</div></div>
+    return `${archBanner('taches', t)}<div class="pd-head"><span class="pd-id txt">${isPetit(t) ? (prioOf(t) === 'haute' ? 'Urgent' : 'Travail') : `${icon('repeat')}${esc(revLbl(t.freq))}`}</span><div class="pd-tools"><button class="btn small" data-act="edit-tache" data-id="${t.id}">${icon('edit')}Modifier</button>${toolBtn(t.arch ? ['unarch', 'Restaurer', 'archive', {col: 'taches', id: t.id}] : ['arch', 'Archiver', 'archive', {col: 'taches', id: t.id}])}${toolBtn(hardItem('taches', t.id), 'danger-ghost')}</div></div>
       <h2 class="pd-title">${esc(t.titre)}</h2>
-      ${k ? `<div class="equip-hero">${kksTag(k)}<span>${esc(k.designation || '')}</span></div>` : ''}
+      ${t.arch ? '' : tStepHTML(off ? 2 : run ? 1 : 0)}
+      ${k ? `<div class="equip-hero">${k.designation ? `<span class="eh-n">${esc(k.designation)}</span>` : ''}${kksTag(k)}</div>` : ''}
       ${t.lieu || tMet(t) || t.ajout ? `<p class="pd-sub">${[tMet(t) ? `${mdot(tMet(t))}${esc(metLbl(tMet(t)))}` : '', t.lieu ? `${icon('pin')}${esc(t.lieu)}` : '', t.ajout ? `demandé le ${fmtD(t.ajout)}` : ''].filter(Boolean).join(' · ')}</p>` : ''}
       <p class="pd-sub">${t.assign?.v ? `Pour <strong style="font-weight:600">${esc(assignLabel(t.assign))}</strong>` : '<span class="muted">Pour personne en particulier</span>'}${last ? ` · fait la dernière fois le ${fmtD(last)}` : ''}</p>
       <div class="pd-stock ${!off && (di.k === 'retard' || tKey(t) === 'retard') ? 'late' : ''}">
         <div class="pd-qty">${off ? '<span class="l" style="font-size:1rem">Fait</span>' : isPetit(t) ? `<span class="l">${t.prochaine ? 'Pour le' : 'Quand ?'}</span>${t.prochaine ? `<span class="n" style="font-size:1.5rem">${fmtD(t.prochaine)}</span>` : '<span class="n" style="font-size:1.2rem">Dès que possible</span>'}${prioOf(t) !== 'normale' ? di.chip : ''}` : `<span class="l">Prochaine fois</span><span class="n" style="font-size:1.5rem">${fmtD(t.prochaine)}</span>${di.k === 'plus' ? '' : di.chip}`}</div>
-        ${off || t.arch ? '' : run ? `<button class="btn primary" data-act="edit-int" data-id="${run.id}">${icon('report')}Compléter le rapport ${esc(run.num)}</button>` : `<button class="btn primary" data-act="do-tache" data-id="${t.id}">${icon('check')}C’est fait</button>`}
+        ${off || t.arch ? '' : run ? `<div class="tdo"><button class="btn primary" data-act="edit-int" data-id="${run.id}">${icon('report')}Continuer le rapport</button></div>` : `<div class="tdo"><button class="btn" data-act="start-tache" data-id="${t.id}">${icon('wrench')}Je commence</button><button class="btn primary" data-act="do-tache" data-id="${t.id}">${icon('check')}C’est fait</button></div>`}
       </div>
+      ${run && !t.arch ? runHTML(run) : ''}
       ${!off && !t.arch && !isPetit(t) && daysTo(t.prochaine) < 0 ? `<p class="recal">${icon('repeat')}<span>Plus d’actualité ?</span><button class="btn small" data-act="recaler" data-id="${t.id}">Recaler sur la prochaine échéance</button></p>` : ''}
       ${demandeHTML(t)}
       ${t.description ? `<section class="pd-sec"><h3>${icon('list')}Ce qu’il faut faire</h3><p class="pre">${esc(t.description)}</p></section>` : ''}
@@ -828,7 +890,7 @@ VIEWS.interventions = {
     const all = [...filteredInts(), ...(S.arch.interventions || openOnly ? [] : faitsSans())].sort(
       (a, b) => b.date.localeCompare(a.date) || String(b.num).localeCompare(String(a.num))
     );
-    const pour = S.arch.interventions ? '' : `<div class="fbar">${pourSelect()}${wsysChip()}</div>`;
+    const pour = S.arch.interventions ? '' : `<div class="fbar">${pourSelect()}${niveau() < 1 && !S.wsys ? '' : wsysChip()}</div>`;
     if (!all.length) {
       const bar = pour;
       if (S.arch.interventions) return head + empty('Aucun rapport archivé', '');
@@ -899,13 +961,14 @@ VIEWS.interventions = {
           PER.map(([k, l]) => ({act: 'ryear', data: {y: k}, l, n: all.filter(i => inPer(i, k)).length, on: y === k, base: k === 'all'}))
         );
     const pourM = S.arch.interventions ? '' : pourSelect(),
-      chips = pourM || yrs ? `<div class="fbar">${pourM}${yrs}${S.arch.interventions ? '' : wsysChip()}</div>` : '';
+      chips =
+        pourM || yrs ? `<div class="fbar">${pourM}${yrs}${S.arch.interventions || (niveau() < 1 && !S.wsys) ? '' : wsysChip()}</div>` : '';
     const day = d => `<span class="rday"><b>${+d.slice(8, 10) || ''}</b><small>${MS[+d.slice(5, 7) - 1] || ''}</small></span>`;
     const row = i => {
       const d = i.date || '';
       if (i.virt)
         return `<button class="rrow ${S.sel.interventions === i.id ? 'sel' : ''}" data-act="select" data-id="${i.id}">${day(d)}
-        <span class="pm"><span class="pdes">${esc(i.t.titre)}</span>${i.k ? `<span class="requip"><span class="kks">${esc(i.k.code)}</span><span class="rq">${esc(i.k.designation || '')}</span></span>` : ''}<span class="ploc">${
+        <span class="pm"><span class="pdes">${esc(i.t.titre)}</span>${i.k ? `<span class="requip"><span class="rq">${esc(i.k.designation || '')}</span><span class="kks">${esc(i.k.code)}</span></span>` : ''}<span class="ploc">${
           i.who.length
             ? `<span class="muted rwho">${esc(
                 i.who
@@ -922,7 +985,7 @@ VIEWS.interventions = {
             .map(x => x.nom)
             .join(', ') + (i.intervenants.length > 3 ? ` +${i.intervenants.length - 3}` : '');
       return `<button class="rrow ${S.sel.interventions === i.id ? 'sel' : ''}" data-act="select" data-id="${i.id}">${day(d)}
-        <span class="pm"><span class="pdes">${esc(i.titre || '(sans titre)')}</span>${k?.code || k?.designation ? `<span class="requip">${k.code ? `<span class="kks">${esc(k.code)}</span>` : ''}<span class="rq">${esc(k.designation || '')}</span></span>` : ''}<span class="ploc">${who ? `<span class="muted rwho">${esc(who)}</span>` : ''}</span></span>
+        <span class="pm"><span class="pdes">${esc(i.titre || '(sans titre)')}</span>${k?.code || k?.designation ? `<span class="requip"><span class="rq">${esc(k.designation || '')}</span>${k.code ? `<span class="kks">${esc(k.code)}</span>` : ''}</span>` : ''}<span class="ploc">${who ? `<span class="muted rwho">${esc(who)}</span>` : ''}</span></span>
         ${i.statut !== 'terminee' ? statutChip(i.statut) : ''}</button>`;
     };
     return `${head}${chips}${yrs ? '' : `<div class="list-bar"><span class="muted">${openOnly ? nbs(rows.length, 'rapport en cours', 'rapports en cours') : nbs(rows.length, 'rapport', 'rapports')}</span></div>`}
@@ -954,9 +1017,11 @@ VIEWS.interventions = {
           `<span class="pp ${isFourId(x.id) ? 'four' : ''}">${isFourId(x.id) ? icon('truck') : ''}${getPers(x.id) ? `<button class="link" data-act="pers-ints" data-id="${x.id}" title="Tous ses rapports">${esc(persName(x))}</button>` : isFourId(x.id) ? `<button class="link" data-act="four-ints" data-name="${esc(x.id.slice(5))}" title="Tous ses rapports">${esc(persName(x))}</button>` : `<button class="link" data-act="name-ints" data-name="${esc(x.nom)}" title="Tous ses rapports">${esc(persName(x))}</button>`}${x.groupe ? `<small>${esc(x.groupe)}</small>` : ''}</span>`
       )
       .join('');
-    return `${archBanner('interventions', i)}<div class="pd-head"><span class="pd-id">${esc(i.num)}</span><div class="pd-tools">${i.statut !== 'terminee' ? statutChip(i.statut) : ''}<button class="btn small" data-act="edit-int" data-id="${i.id}">${icon('edit')}${i.statut === 'terminee' ? 'Modifier' : 'Compléter'}</button>${toolBtn(['print-int', 'Imprimer', 'printer', {id: i.id}])}${toolBtn(i.arch ? ['unarch', 'Restaurer le rapport', 'archive', {col: 'interventions', id: i.id}] : ['arch', 'Archiver le rapport', 'archive', {col: 'interventions', id: i.id}])}${toolBtn(hardItem('interventions', i.id), 'danger-ghost')}</div></div>
+    return `${archBanner('interventions', i)}<div class="pd-head"><span class="pd-id">${esc(i.num)}</span><div class="pd-tools">${i.statut !== 'terminee' ? statutChip(i.statut) : ''}<button class="btn small" data-act="edit-int" data-id="${i.id}">${icon('edit')}Modifier</button>${toolBtn(['print-int', 'Imprimer', 'printer', {id: i.id}])}${toolBtn(i.arch ? ['unarch', 'Restaurer le rapport', 'archive', {col: 'interventions', id: i.id}] : ['arch', 'Archiver le rapport', 'archive', {col: 'interventions', id: i.id}])}${toolBtn(hardItem('interventions', i.id), 'danger-ghost')}</div></div>
       <h2 class="pd-title">${esc(i.titre)}</h2>
-      ${k ? `<div class="equip-hero">${kTagI(i)}<span>${esc(k.designation || '')}</span></div>` : ''}
+      ${i.arch ? '' : tStepHTML(i.statut === 'terminee' ? 2 : 1)}
+      ${k ? `<div class="equip-hero">${k.designation ? `<span class="eh-n">${esc(k.designation)}</span>` : ''}${kTagI(i)}</div>` : ''}
+      ${i.statut !== 'terminee' && !i.arch ? `<div class="tdo-int"><button class="btn primary" data-act="edit-int" data-id="${i.id}">${icon('report')}Continuer le rapport</button></div>` : ''}
       <p class="pd-sub">${fmtD(i.date)}${i.statut === 'terminee' ? ' · <span style="color:var(--ok)">terminé</span>' : ''}</p>
       <dl class="pd-info rep">
         ${k ? '' : '<dt>Équipement</dt><dd>—</dd>'}

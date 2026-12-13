@@ -853,7 +853,7 @@ const PANNES_DEF = [
   'Erreur d’utilisation',
   'Autre'
 ];
-const STATUTS = {ouverte: ['Ouverte', 'bad'], encours: ['En cours', 'info'], terminee: ['Terminée', 'ok']};
+const STATUTS = {ouverte: ['Ouverte', 'bad'], encours: ['Commencé', 'info'], terminee: ['Terminée', 'ok']};
 const LEGACY_TYPES = {corrective: 'Corrective', preventive: 'Préventive', amelioration: 'Amélioration', controle: 'Contrôle'};
 
 /* ---------------- Stockage ---------------- */

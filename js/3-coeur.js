@@ -962,7 +962,7 @@ const HELP = [
     'report',
     'Faire un rapport',
     [
-      'Dans <b>Travaux</b>, appuyez sur <b>Nouveau rapport</b> (onglet « En cours »), ou cochez ✓ sur un travail.',
+      'Dans <b>Travaux</b>, appuyez sur <b>Nouveau rapport</b> (onglet « Commencés »), ou cochez ✓ sur un travail.',
       'Remplissez <b>Quoi ?</b>, <b>Où ?</b> (le KKS) et <b>Ce qui a été fait</b> : le bouton micro permet de dicter.',
       'Intervenants : vous êtes déjà dedans ; tapez le nom d’un collègue ou d’une entreprise pour l’ajouter.',
       'Pièces prises au magasin : cherchez-les dans le rapport, réglez la quantité avec − et +. <b>Enregistrer</b>.'
@@ -972,7 +972,7 @@ const HELP = [
     'check',
     'Faire un travail',
     [
-      '<b>Travaux</b> a trois onglets : <b>À faire</b>, <b>En cours</b> (rapports pas finis) et <b>Fait</b>.',
+      '<b>Travaux</b> a trois onglets : <b>À faire</b>, <b>Commencés</b> (rapports pas finis) et <b>Fait</b>.',
       'Cliquez sur <b>✓</b> au bout de la ligne : le rapport s’ouvre, déjà rempli. Complétez et enregistrez.',
       'Un travail qui revient passe tout seul à sa prochaine date.'
     ]

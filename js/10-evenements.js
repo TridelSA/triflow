@@ -753,6 +753,7 @@ const ACT = {
   'new-tache': d => newTacheDialog(d.kks),
   'edit-tache': d => tacheDialog(get('taches', d.id)),
   'do-tache': d => doTache(get('taches', d.id)),
+  'start-tache': d => startTache(get('taches', d.id)),
   'plan-done'(d) {
     const x = db.plan.find(y => y.id === d.id);
     if (!x) return;
