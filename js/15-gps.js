@@ -368,6 +368,48 @@ function gpsCur() {
 }
 
 /* ---- Dessin en 3D (isométrique, au style des rayons : surfaces blanches, filets fins) ---- */
+/* surface d'un mur (décimètres carrés) */
+const gpsArea = a => {
+  let t = 0;
+  for (let i = 0; i < a.length; i += 2) {
+    const j = (i + 2) % a.length;
+    t += a[i] * a[j + 1] - a[j] * a[i + 1];
+  }
+  return Math.abs(t) / 2;
+};
+/* image du sol praticable d'un étage (une case de 25 cm = un point), gardée tant que le plan et le thème ne changent pas */
+function gpsFloorImg(id) {
+  const F = GPS.f[id],
+    cs = getComputedStyle(document.documentElement),
+    col = cs.getPropertyValue('--surface').trim() || '#fff',
+    key = GPS.t + '|' + col;
+  if (!F || !F.W) return '';
+  GPS.img = GPS.img || {};
+  if (GPS.img[id]?.k === key) return GPS.img[id].u;
+  let u = '';
+  try {
+    const c = document.createElement('canvas');
+    c.width = F.gw;
+    c.height = F.gh;
+    const x = c.getContext('2d'),
+      d = x.createImageData(F.gw, F.gh),
+      t = document.createElement('canvas').getContext('2d');
+    t.fillStyle = col;
+    t.fillRect(0, 0, 1, 1);
+    const [R, G, B] = t.getImageData(0, 0, 1, 1).data;
+    for (let i = 0; i < F.W.length; i++)
+      if (F.W[i]) {
+        const o = i * 4;
+        ((d.data[o] = R), (d.data[o + 1] = G), (d.data[o + 2] = B), (d.data[o + 3] = 255));
+      }
+    x.putImageData(d, 0, 0);
+    u = c.toDataURL('image/png');
+  } catch (e) {
+    u = '';
+  }
+  GPS.img[id] = {k: key, u};
+  return u;
+}
 const gpsP = (x, y, z) => [(x - y) * GPS_ISO[0], (x + y) * GPS_ISO[1] - z];
 const gpsPoly = (a, z, k = 0.1) => {
   let s = '';
@@ -463,13 +505,18 @@ function gpsSVG() {
     }
     h += `<g class="gp-fl on" data-f="${id}"${cl ? ` clip-path="url(#gpc-${id})"` : ''}>`;
     for (const p of F.slab || []) h += `<path class="gp-slab" d="${gpsPoly(p, z)}"/>`;
+    /* sol où l'on marche, en clair (le reste de la dalle = machines, locaux fermés : gris) */
+    const im = gpsFloorImg(id);
+    if (im)
+      h += `<image class="gp-walk" href="${im}" width="${F.gw}" height="${F.gh}" preserveAspectRatio="none" transform="matrix(${[GPS_ISO[0] * F.g, GPS_ISO[1] * F.g, -GPS_ISO[0] * F.g, GPS_ISO[1] * F.g, 0, -z].map(v => +v.toFixed(4)).join(' ')})"/>`;
     for (const p of F.voids || []) h += `<path class="gp-void" d="${gpsPoly(p, z)}"/>`;
-    /* murs montés : côté (gris pâle) puis dessus (blanc, filet) */
+    /* murs pleins et foncés, comme sur un plan d'architecte (les miettes de moins de 0,15 m² sont laissées de côté) */
     let side = '',
       top = '';
     for (const p of F.walls || []) {
+      if (gpsArea(p) < 15) continue;
       side += gpsPoly(p, z);
-      top += gpsPoly(p, z + 1.1);
+      top += gpsPoly(p, z + 1.6);
     }
     h += `<path class="gp-wside" d="${side}"/><path class="gp-wtop" d="${top}"/></g>`;
     const [lx, ly] = cl ? gpsP(cl[0], cl[3], z) : gpsLbl(F, z);
