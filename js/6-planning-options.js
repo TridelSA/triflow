@@ -553,9 +553,20 @@ VIEWS.planning = {
         ([w, t, ic]) =>
           `<tr class="prow2"><th class="pn">${icon(ic)}${t}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(w, d, null)}</td>`).join('')}</tr>`
       ).join('');
-    const mobile = `<div class="pdays">${days.map((d, i) => `<button class="pday ${i === mday ? 'on' : ''} ${d === today ? 'today' : ''} " data-act="pday" data-i="${i}"><b>${DAYS[i]}</b><span>${+d.slice(8)}</span>${prevOf(d) ? `<em>${wxIcon(prevOf(d).code, 22)}${Math.round(prevOf(d).max)}°</em>` : ''}</button>`).join('')}</div>
-      <div class="pmlist">${(() => {
-        const d = days[mday];
+    /* Téléphone : toute la semaine en petites colonnes ; un toucher sur une case ouvre sa petite fenêtre (pm-cell) */
+    const mcell = (who, d, p) => {
+      const items = db.plan.filter(x => x.who === who && x.date === d),
+        pr = p ? presOf(p, d) : null,
+        pc = pr && pr.code && !isDispo(pr.code) ? PCODE[pr.code] || [pr.code, 'on'] : null,
+        txt = items.map(x => {
+          const t = x.tacheId ? get('taches', x.tacheId) : null;
+          return t ? t.titre : x.text || '';
+        });
+      return `<button class="pmc ${pc ? 'k-' + pc[1] : ''} ${pc && items.length ? 'pclash' : ''} ${d === today ? 'today' : ''} ${items.length ? 'has' : ''} ${S.ppick ? 'pick' : ''}" data-act="pm-cell" data-who="${esc(who)}" data-date="${d}" aria-label="${esc(dayLbl(d))}${txt.length ? ' : ' + esc(txt.join(', ')) : ''}">${pc ? `<span class="pcode">${esc(pr.code)}</span>` : ''}${txt.length ? `<span class="pmt">${esc(txt[0])}</span>${txt.length > 1 ? `<small>+${txt.length - 1}</small>` : ''}` : ''}</button>`;
+    };
+    const mobile = `<div class="pmgrid" style="--nd:${nd}">
+      <div class="pmh"><span></span>${days.map((d, i) => `<span class="${d === today ? 'today' : ''}"><b>${DAYS[i]}</b><i>${+d.slice(8)}</i>${prevOf(d) ? `<em>${wxIcon(prevOf(d).code, 16)}${Math.round(prevOf(d).max)}°</em>` : ''}</span>`).join('')}</div>
+      ${(() => {
         let h = '',
           lg = null;
         for (const p of ppl) {
@@ -564,11 +575,13 @@ VIEWS.planning = {
             h += `<div class="pmg">${mdot(metOf(g))}${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}</div>`;
             lg = g;
           }
-          h += `<div class="pmr ${p.id === me ? 'me' : ''}"><span class="pn"><span class="pn-t">${esc(persName(p))}</span></span>${planCell(p.id, d, p)}</div>`;
+          h += `<div class="pmw ${p.id === me ? 'me' : ''}"><span class="pn">${esc(persName(p))}</span>${days.map(d => mcell(p.id, d, p)).join('')}</div>`;
         }
         h +=
           '<div class="pmg">Général</div>' +
-          PLAN_ROWS.map(([w, t]) => `<div class="pmr"><span class="pn">${t}</span>${planCell(w, d, null)}</div>`).join('');
+          PLAN_ROWS.map(([w, t]) => `<div class="pmw"><span class="pn">${t}</span>${days.map(d => mcell(w, d, null)).join('')}</div>`).join(
+            ''
+          );
         return h;
       })()}</div>`;
     return `<header class="page-head"><h1>Planning</h1><div class="tools">

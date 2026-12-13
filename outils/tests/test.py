@@ -388,7 +388,7 @@ async def main():
         ok(await pg.evaluate("nacNames()[0] === 'Nacelle 20 m' && nacNames().length === 3"), 'Options › Nacelles : renommer une nacelle')
         await pg.evaluate("tx(() => { delete db.reglages.nacelles; }); go('planning')"); await pg.wait_for_timeout(300)
         await pg.wait_for_timeout(400); await pg.evaluate("render()"); await pg.wait_for_timeout(200)
-        ok(await pg.evaluate("document.querySelectorAll('.pwx .pwx-d svg').length === 5 && !/idéal|Bons jours/i.test($('.pwx').textContent) && !!document.querySelector('.pdays .pday em svg')"), 'planning : météo de Lausanne de la semaine, discrète et sans avis')
+        ok(await pg.evaluate("document.querySelectorAll('.pwx .pwx-d svg').length === 5 && !/idéal|Bons jours/i.test($('.pwx').textContent) && !!document.querySelector('.pmh em svg')"), 'planning : météo de Lausanne de la semaine, discrète et sans avis')
         ok(await pg.evaluate("!document.querySelector('.wkgrid th.pn .pav')"), 'planning : noms sans pastille d’initiales')
         ok(await pg.evaluate("![...document.querySelectorAll('.wkgrid th.pn')].some(x => x.textContent.includes('ECHO'))"), 'personne en vacances masquée du planning')
         await pg.evaluate("(() => { const e = db.personnes.find(p => /ECHO/.test(p.nom)), d = S.pweek || planWeek(); tx(() => db.plan.push({id: 'pclash1', who: e.id, date: d, text: 'Travail oublié'})); render(); })()"); await pg.wait_for_timeout(300)
@@ -1012,6 +1012,10 @@ async def main():
         for js, nom in [("go('accueil')", 'accueil'), ("S.sel.pieces=null; go('pieces')", 'pieces'), ("S.sel.taches=null; go('taches')", 'travaux'), ("S.sel.interventions=null; S.statut='terminee'; go('interventions')", 'travaux-fait'),
                         ("go('interventions','i1')", 'rapport'), ("go('planning')", 'planning'), ("go('accueil'); quickMove(getPiece('p1'))", 'sortie-rapide')]:
             await aller(js, 'tel-' + nom)
+        await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('planning')"); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("(() => { const g = document.querySelector('.pmgrid'), r = g && g.getBoundingClientRect(), w = g && g.querySelector('.pmw'); return !!w && w.querySelectorAll('.pmc').length >= 5 && r.right <= innerWidth + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1; })()"), 'téléphone : planning de toute la semaine, une petite colonne par jour, sans défilement de côté')
+        await pg.click('.pmw .pmc >> nth=2'); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("!!document.querySelector('dialog[open] textarea[name=text]')"), 'téléphone : toucher une case du planning ouvre sa petite fenêtre')
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('accueil')"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("(() => { const v = [...document.querySelectorAll('#nav > button')].filter(b => b.offsetParent && getComputedStyle(b).display !== 'none'); return v.length === 5 && v.some(b => b.dataset.view === 'planning') && !v.some(b => b.classList.contains('nav-plus')); })()"), 'téléphone : barre du bas à 5 entrées, Planning compris')
         await aller("S.sel.pieces = null; go('pieces')", 'tel-pieces-onglets', 300)

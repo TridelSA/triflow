@@ -56,6 +56,40 @@ const ACT = {
     if (PLAN_TYPE()) planInline(t, d.who, d.date, null);
     else planDialog(d.who, d.date, null);
   },
+  /* Téléphone : case de la semaine touchée = sa petite fenêtre (le texte, ou le choix quand il y a plusieurs choses) */
+  'pm-cell'(d) {
+    if (S.ppick) {
+      placeTask(S.ppick, d.who, d.date);
+      return;
+    }
+    const items = db.plan.filter(x => x.who === d.who && x.date === d.date);
+    if (items.length < 2) return planDialog(d.who, d.date, items[0] || null);
+    const p = getPers(d.who),
+      row = PLAN_ROWS.find(r => r[0] === d.who);
+    dialog({
+      title: `${esc(p ? persName(p) : row ? row[1] : '')} · ${dayLbl(d.date)}`,
+      info: true,
+      saveLabel: 'Fermer',
+      body: `<div class="pmlist2">${items
+        .map(x => {
+          const t = x.tacheId ? get('taches', x.tacheId) : null;
+          return `<button type="button" class="btn pm-it" data-pm-it="${x.id}">${icon(t ? 'check' : 'edit')}<span>${esc(t ? t.titre : x.text)}${t && x.text ? `<small>${esc(x.text)}</small>` : ''}</span></button>`;
+        })
+        .join(
+          ''
+        )}${planTextItem(d.who, d.date) ? '' : `<button type="button" class="btn small" data-pm-it="">${icon('plus')}Ajouter un texte</button>`}</div>`,
+      onOpen(f, dl) {
+        dl.querySelectorAll('[data-pm-it]').forEach(
+          b =>
+            (b.onclick = () => {
+              dl.close();
+              const x = db.plan.find(y => y.id === b.dataset.pmIt);
+              setTimeout(() => planDialog(d.who, d.date, x || null), 0);
+            })
+        );
+      }
+    });
+  },
   'plan-del'(d) {
     const x = db.plan.find(y => y.id === d.id);
     if (!x) return;

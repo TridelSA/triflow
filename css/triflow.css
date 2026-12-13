@@ -3361,3 +3361,34 @@ fieldset.prep legend .ico{width:15px;height:15px}
 .mh-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .mh-acts .mh-signal{margin-top:0}
 .mh-gps .ico{color:var(--accent)}
+
+/* ===== PLANNING AU TÉLÉPHONE : TOUTE LA SEMAINE (décembre 2026, demande de Thomas) =====
+   Une ligne par personne, une petite colonne par jour ; toucher une case = sa petite fenêtre. */
+.pmgrid{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:pan-y}
+.pmh,.pmw{display:grid;grid-template-columns:72px repeat(var(--nd),minmax(0,1fr))}
+.pmh{position:sticky;top:0;z-index:2;background:var(--surface);border-bottom:1px solid var(--line)}
+.pmh>span{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0 5px;font-size:.7rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.pmh b{font-weight:500}
+.pmh i{font-style:normal;font-size:.95rem;font-weight:600;color:var(--ink)}
+.pmh em{display:flex;align-items:center;gap:1px;font-style:normal;font-size:.66rem}
+.pmh .today i{color:var(--accent)}
+.pmh .today{box-shadow:inset 0 -2px 0 var(--accent)}
+.pmgrid .pmg{padding:6px 10px 4px;font-size:.72rem;text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted);background:var(--sunk);border-top:1px solid var(--line)}
+.pmw{border-top:1px solid var(--line)}
+.pmw .pn{padding:6px 6px 6px 10px;font-size:.72rem;font-weight:600;line-height:1.15;overflow-wrap:anywhere;display:flex;align-items:center;border-right:1px solid var(--line)}
+.pmw.me .pn{background:var(--accent-soft)}
+.pmc{all:unset;box-sizing:border-box;min-height:52px;padding:3px;display:flex;flex-direction:column;gap:2px;align-items:stretch;border-left:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent;min-width:0}
+.pmc:first-of-type{border-left:0}
+.pmc.today{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.pmc:active{background:var(--sunk)}
+.pmc .pcode{align-self:center;font-size:.62rem;padding:0 3px}
+.pmc .pmt{font-size:.64rem;line-height:1.2;padding:2px 3px;border-radius:5px;background:var(--accent-soft);color:var(--ink);overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere;hyphens:auto}
+.pmc small{font-size:.6rem;color:var(--muted);text-align:center}
+.pmc.k-abs{background:repeating-linear-gradient(135deg,var(--bad-soft) 0 5px,transparent 5px 10px)}
+.pmc.k-rot{background:var(--steel-soft)}
+.pmc.pclash{box-shadow:inset 0 0 0 2px var(--warn)}
+.pmc.pick{box-shadow:inset 0 0 0 1px var(--accent)}
+.pmlist2{display:flex;flex-direction:column;gap:8px}
+.pmlist2 .pm-it{justify-content:flex-start;text-align:left;white-space:normal;min-height:44px}
+.pmlist2 .pm-it span{display:flex;flex-direction:column}
+.pmlist2 .pm-it small{color:var(--muted);font-weight:400}
