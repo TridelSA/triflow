@@ -57,7 +57,10 @@ function gpsDecode(d) {
   }
   return {...d, W, C};
 }
-const gpsFloors = () => Object.keys(GPS.f || {}).sort();
+/* Étages de Tridel, du plus bas au plus haut (Thomas, décembre 2026) */
+const GPS_ORDRE = ['S3', 'S2', 'S1', 'R0', 'E1', 'E2', 'E3', 'E4', 'E5', 'E6'];
+const gpsRang = f => (GPS_ORDRE.includes(f) ? GPS_ORDRE.indexOf(f) : 99);
+const gpsFloors = () => Object.keys(GPS.f || {}).sort((a, b) => gpsRang(a) - gpsRang(b) || a.localeCompare(b));
 const gpsZ = f => (GPS.zs && f in GPS.zs ? GPS.zs[f] : gpsFloors().indexOf(f) * GPS_DZ);
 const gpsFl = n => (/^([A-Z]\d)\./i.exec(n || '') || [])[1]?.toUpperCase() || '';
 
@@ -281,7 +284,7 @@ function gpsSVG() {
   const all = gpsFloors(),
     {a, b, r} = gpsCur();
   /* étages montrés : celui choisi, sinon ceux du trajet, sinon tous (empilés) */
-  const fl = S.gpsF ? [S.gpsF] : r ? [...new Set(r.legs.map(l => l.f))].sort() : all,
+  const fl = S.gpsF ? [S.gpsF] : r ? [...new Set(r.legs.map(l => l.f))].sort((x, y) => gpsRang(x) - gpsRang(y)) : all,
     act = new Set(fl);
   /* trajet sur deux étages : chaque étage découpé autour de son morceau de chemin (un îlot), îlots posés l'un
      au-dessus de l'autre sans se cacher, reliés par l'escalier */

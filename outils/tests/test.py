@@ -785,6 +785,7 @@ async def main():
         await pg.wait_for_timeout(700)
         ok(await pg.evaluate("!!(GPS.f && GPS.f.E1 && GPS.f.E1.W.length === 160 * 120 && document.querySelector('.gp-map svg.gp-svg .gp-fl'))"), 'GPS : plans chargés à l’ouverture de la page (collection carte), étages dessinés')
         ok(await pg.evaluate("!db.carte && !CLOUD.synced.has('carte|E1')"), 'GPS : les plans ne sont pas chargés avec le reste de la base')
+        ok(await pg.evaluate("(() => { const f = GPS.f; GPS.f = {E2: 1, R0: 1, S3: 1, E1: 1, S1: 1}; const o = gpsFloors().join(); GPS.f = f; return o === 'S3,S1,R0,E1,E2'; })()"), 'GPS : étages dans l’ordre, du plus bas (S3) au plus haut (E5)')
         await pg.evaluate("S.gpsFrom = 'E1.01'; S.gpsTo = 'E1.04'; render()"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("(r => r && r.legs.length === 1 && r.m > 28 && r.m < 50 && r.legs[0].pts.every(([x, y]) => GPS.f.E1.W[Math.floor(y / 0.25) * 160 + Math.floor(x / 0.25)]))(gpsCur().r) && !!document.querySelector('.gp-route') && /Arrivée : E1.04/.test(document.querySelector('.gp-steps').textContent)"), 'GPS : chemin sur le même étage, par les portes, sans traverser de mur')
         await pg.evaluate("S.gpsTo = 'E2.03'; render()"); await pg.wait_for_timeout(300)
@@ -794,8 +795,8 @@ async def main():
         await pg.click('.gp-room[data-room="E1.03"] circle', force=True); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("S.gpsTo === 'E1.03' && !!gpsCur().r"), 'GPS : toucher un local sur le plan = y aller')
         await pg.evaluate("S.gpsPlace = 'E2.09'; S.gpsF = 'E2'; render()"); await pg.wait_for_timeout(300)
-        b = await pg.evaluate("(() => { const r = document.querySelector('.gp-map').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
-        await pg.mouse.click(b[0], b[1]); await pg.wait_for_timeout(300)
+        gb = await pg.evaluate("(() => { const r = document.querySelector('.gp-map').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+        await pg.mouse.click(gb[0], gb[1]); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("(r => r && r.f === 'E2' && r.x > -50 && r.x < 90)(db.reglages.carte && db.reglages.carte.rooms['E2.09']) && gpsRooms().some(r => r.n === 'E2.09')"), 'GPS : un responsable place un local sur le plan')
         await pg.evaluate("S.opt = 'plans'; go('options')"); await pg.wait_for_timeout(300)
         # Portes : on en ajoute, on les glisse le long des murs ; le chemin du scan part de la porte la plus proche

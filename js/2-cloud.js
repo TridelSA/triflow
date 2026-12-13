@@ -315,7 +315,7 @@ const CLOUD = {
             }
           }
         }
-        for (const k of this.synced.keys()) if (!cur.has(k)) changes.push({k, del: true});
+        for (const k of this.synced.keys()) if (!cur.has(k) && !k.startsWith('carte|')) changes.push({k, del: true});
         if (!changes.length) break;
         let jr = [];
         try {
