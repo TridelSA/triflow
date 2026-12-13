@@ -213,8 +213,7 @@ VIEWS.accueil = {
         ${mp ? `<section class="mh-card"><p class="mh-lbl">Au planning aujourd’hui</p><div class="md-plan">${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui</span>'}</div></section>` : ''}
         <p class="mh-lbl">${me ? 'Mes travaux' : 'Travaux urgents'}</p>
         ${rows.length || reps.length ? `<ul class="mh-card mh-list">${rows.slice(0, 6).join('')}${reps.map(rrow).join('')}</ul>${rows.length > 6 ? `<button class="mh-more" data-act="pour-set-go" data-v="${me ? 'p:' + me : ''}">Voir les ${rows.length} travaux ›</button>` : ''}` : `<div class="mh-card mh-ok">${icon('check')}<span>Rien d’urgent${me ? ' pour vous' : ''}.</span></div>`}
-        <div class="mh-acts"><button class="mh-card mh-signal mh-gps" data-act="nav" data-view="gps">${icon('gps')}<span>GPS de l’usine</span></button>
-        <button class="mh-card mh-signal" data-act="signal">${icon('bell')}<span>Signaler un problème</span></button></div>
+        <button class="mh-card mh-signal" data-act="signal">${icon('bell')}<span>Signaler un problème</span></button>
       </div>`;
     })();
     const dt0 = new Date(today + 'T12:00:00');

@@ -5,22 +5,6 @@
    ===================================================================== */
 const ACT = {
   scan: () => scanDialog(),
-  /* GPS de l'usine (15-gps) */
-  'gps-pick': d => gpsPickDialog(d.k),
-  'gps-swap'() {
-    [S.gpsFrom, S.gpsTo] = [S.gpsTo, S.gpsFrom];
-    render();
-  },
-  'gps-floor'(d) {
-    S.gpsF = d.f || '';
-    render();
-  },
-  'gps-place': () => gpsPlaceDialog(),
-  'gps-place-stop'() {
-    S.gpsPlace = '';
-    render();
-  },
-  'gps-reload': () => gpsLoad(true),
   pweek(d) {
     const n = +d.n;
     S.pweek = n ? isoAdd(S.pweek || planWeek(), n) : planWeek();

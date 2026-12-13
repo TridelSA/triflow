@@ -777,42 +777,6 @@ async def main():
         ok(await pg.evaluate("canDel() ? !!document.querySelector('[data-act=del-lieux-vides]') && lieuVide(getLieu('vd1')) && !lieuVide(getLieu('ct1')) : lieuVide(getLieu('vd1'))"), 'Options › Emplacements : « Supprimer les emplacements vides » (cadres)')
         await pg.evaluate("(() => { lieuxDelete(['vd1', 'ct2']); tx(() => { db.pieces[0].stock = db.pieces[0].stock.filter(s => !['ct1', 'st1a'].includes(s.lieuId)); db.lieux = db.lieux.filter(l => !['ct1', 'st1a', 'st1b'].includes(l.id)); db.salles = db.salles.filter(s => s.id !== 'st1'); }); S.opt = 'plans'; go('options'); })()"); await pg.wait_for_timeout(400)
         ok(await pg.evaluate("!getLieu('vd1') && !getLieu('ct2')"), 'emplacements vides supprimés')
-        # GPS de l'usine : plan inventé (2 étages de 40 × 30 m, un couloir, 4 locaux par étage, un escalier), jamais les vrais plans
-        await pg.evaluate("""(() => {
-          const g = 0.25, gw = 160, gh = 120, W = new Uint8Array(gw * gh).fill(1);
-          const blk = (x0, y0, x1, y1) => { for (let y = Math.round(y0 / g); y < Math.round(y1 / g); y++) for (let x = Math.round(x0 / g); x < Math.round(x1 / g); x++) W[y * gw + x] = 0; };
-          blk(0, 0, 40, 0.5); blk(0, 29.5, 40, 30); blk(0, 0, 0.5, 30); blk(39.5, 0, 40, 30);
-          for (const y of [12, 16]) for (let x = 0; x < 40; x += 10) { blk(x, y, x + 4, y + 0.25); blk(x + 5.5, y, x + 10, y + 0.25); }
-          for (const x of [10, 20, 30]) { blk(x, 0, x + 0.25, 12); blk(x, 16.25, x + 0.25, 30); }
-          const rle = () => { const r = []; let v = W[0], k = 0; for (const c of W) { if (c === v) k++; else { r.push(k.toString(36)); v = c; k = 1; } } r.push(k.toString(36)); return W[0] + ':' + r.join(','); };
-          const rect = (x0, y0, x1, y1) => [x0, y0, x1, y0, x1, y1, x0, y1].map(v => v * 10);
-          const fl = n => ({id: n, z: 0, w: 40, h: 30, g, gw, gh, walk: rle(), walls: [rect(0, 0, 40, 0.5), rect(0, 29.5, 40, 30), rect(0, 0, 0.5, 30), rect(39.5, 0, 40, 30), rect(10, 0, 10.25, 12), rect(20, 0, 20.25, 12), rect(30, 0, 30.25, 12)], slab: [rect(0, 0, 40, 30)], voids: [], rooms: [1, 2, 3, 4].map(i => ({n: n + '.0' + i, x: i * 10 - 5, y: 6}))});
-          const add = (id, data) => window.__srv.rows.set('carte|' + id, {collection: 'carte', id, data, rev: 1});
-          add('E1', {...fl('E1'), clean: 1, rm: [[5, 5, 95, 5, 95, 115, 5, 115]], co: [[5, 125, 395, 125, 395, 155, 5, 155]], dr: [[100, 60, 100, 72, 1]]}); add('E2', fl('E2')); add('meta', {stairs: [{id: 'A', f: {E1: [37, 14], E2: [37, 14]}}]});
-          GPS.f = null; go('gps');
-        })()""")
-        await pg.wait_for_timeout(700)
-        ok(await pg.evaluate("!!(GPS.f && GPS.f.E1 && GPS.f.E1.W.length === 160 * 120 && document.querySelector('.gp-map svg.gp-svg .gp-fl'))"), 'GPS : plans chargés à l’ouverture de la page (collection carte), étages dessinés')
-        ok(await pg.evaluate("!db.carte && !CLOUD.synced.has('carte|E1')"), 'GPS : les plans ne sont pas chargés avec le reste de la base')
-        ok(await pg.evaluate("VIEWS.accueil.shell().includes('data-view=\"gps\"')"), 'GPS : bouton sur l’accueil du téléphone')
-        ok(await pg.evaluate("(() => { const f = GPS.f; GPS.f = {E2: 1, R0: 1, S3: 1, E1: 1, S1: 1}; const o = gpsFloors().join(); GPS.f = f; return o === 'S3,S1,R0,E1,E2'; })()"), 'GPS : étages dans l’ordre, du plus bas (S3) au plus haut (E5)')
-        await pg.evaluate("S.gpsFrom = 'E1.01'; S.gpsTo = 'E1.04'; render()"); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("(r => r && r.legs.length === 1 && r.m > 28 && r.m < 50 && r.legs[0].pts.every(([x, y]) => GPS.f.E1.W[Math.floor(y / 0.25) * 160 + Math.floor(x / 0.25)]))(gpsCur().r) && !!document.querySelector('.gp-route') && /Arrivée : E1.04/.test(document.querySelector('.gp-steps').textContent)"), 'GPS : chemin sur le même étage, par les portes, sans traverser de mur')
-        await pg.evaluate("S.gpsTo = 'E2.03'; render()"); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("(r => r && r.legs.length === 2 && r.st.id === 'A' && r.up === 1)(gpsCur().r) && /Escalier A : monter au E2/.test(document.querySelector('.gp-steps').textContent) && !!document.querySelector('.gp-st.on')"), 'GPS : d’un étage à l’autre par l’escalier')
-        await capture('ordi-gps')
-        ok(await pg.evaluate("(() => { const st = GPS.meta.stairs; GPS.meta.stairs = [{id: 'L', k: 'asc', n: 'Ascenseur', f: {E1: [37, 14], E2: [37, 14]}}]; GPS.t++; const r = gpsCur().r; render(); const t = document.querySelector('.gp-steps').textContent; GPS.meta.stairs = st; GPS.t++; render(); return !!r && r.hops[0].s.id === 'L' && /Ascenseur : monter au E2/.test(t); })()"), 'GPS : par l’ascenseur quand il n’y a que lui')
-        await pg.evaluate("S.gpsF = ''; S.gpsFrom = ''; S.gpsTo = ''; render()"); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("document.querySelectorAll('.gp-room').length > 0 && !document.querySelector('.gp-room text')"), 'GPS : tous les étages = points des locaux sans leurs numéros')
-        await pg.evaluate("S.gpsF = 'E1'; S.gpsFrom = 'E1.01'; S.gpsTo = ''; render()"); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("!!document.querySelector('.gp-room text')"), 'GPS : un seul étage = numéros des locaux')
-        ok(await pg.evaluate("GPS.flat && document.querySelectorAll('.gp-fl.cln .gp-rm').length === 1 && !!document.querySelector('.gp-fl.cln .gp-co') && !!document.querySelector('.gp-fl.cln .gp-wtop') && !document.querySelector('.gp-fl.cln .gp-wside') && !!document.querySelector('.gp-fl.cln .gp-door')"), 'GPS : un étage = vue de dessus, pièces, couloirs, murs pleins et portes')
-        await pg.click('.gp-room[data-room="E1.03"] circle', force=True); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("S.gpsTo === 'E1.03' && !!gpsCur().r"), 'GPS : toucher un local sur le plan = y aller')
-        await pg.evaluate("S.gpsPlace = 'E2.09'; S.gpsF = 'E2'; render()"); await pg.wait_for_timeout(300)
-        gb = await pg.evaluate("(() => { const r = document.querySelector('.gp-map').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
-        await pg.mouse.click(gb[0], gb[1]); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("(r => r && r.f === 'E2' && r.x > -50 && r.x < 90)(db.reglages.carte && db.reglages.carte.rooms['E2.09']) && gpsRooms().some(r => r.n === 'E2.09')"), 'GPS : un responsable place un local sur le plan')
         await pg.evaluate("S.opt = 'plans'; go('options')"); await pg.wait_for_timeout(300)
         # Portes : on en ajoute, on les glisse le long des murs ; le chemin du scan part de la porte la plus proche
         await pg.click('[data-act=plan-door-add]'); await pg.wait_for_timeout(300)
