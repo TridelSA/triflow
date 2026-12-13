@@ -56,6 +56,23 @@ function gpsDecode(d) {
     const x = j % gw;
     C[j] = (x > 0 && !W[j - 1]) || (x < gw - 1 && !W[j + 1]) || !W[j - gw] || !W[j + gw] ? 3 : 2;
   }
+  /* mur mince (75 cm au plus) entre deux endroits où l'on marche : on peut le traverser, mais cher (≈ 25 m par case) ;
+     sur les plans où les portes n'ont pas été vues (sous-sols imprimés), le chemin suppose une porte */
+  const P = new Uint8Array(n);
+  for (let j = 0; j < n; j++) {
+    if (W[j]) {
+      P[j] = 1;
+      continue;
+    }
+    const x = j % gw,
+      w = k => j + k >= 0 && j + k < n && W[j + k];
+    const hz = x > 2 && x < gw - 3 && (w(-1) || w(-2) || w(-3)) && (w(1) || w(2) || w(3)),
+      vt = (w(-gw) || w(-2 * gw) || w(-3 * gw)) && (w(gw) || w(2 * gw) || w(3 * gw));
+    if (hz || vt) {
+      P[j] = 1;
+      C[j] = 200;
+    }
+  }
   /* morceaux reliés : un point posé dans un vide ou un recoin va au morceau assez grand le plus proche (B = 1) */
   const B = new Uint8Array(n),
     seen = new Uint8Array(n),
@@ -77,7 +94,7 @@ function gpsDecode(d) {
     }
     if (t * d.g * d.g >= 40) for (let i = 0; i < t; i++) B[q[i]] = 1;
   }
-  return {...d, W, C, B};
+  return {...d, W, C, B, P};
 }
 /* Étages de Tridel, du plus bas au plus haut (Thomas, décembre 2026) */
 const GPS_ORDRE = ['S3', 'S2', 'S1', 'R0', 'E1', 'E2', 'E3', 'E4', 'E5', 'E6'];
@@ -184,11 +201,11 @@ function gpsDij(F, src, stop = -1) {
     const ux = u % gw;
     for (let k = 0; k < 8; k++) {
       const v = u + N[k];
-      if (v < 0 || v >= n || !F.W[v]) continue;
+      if (v < 0 || v >= n || !F.P[v]) continue;
       const vx = v % gw;
       if (Math.abs(vx - ux) > 1) continue;
       /* pas de coin coupé entre deux murs */
-      if (k > 3 && (!F.W[u + (vx - ux)] || !F.W[u + (v - u - (vx - ux))])) continue;
+      if (k > 3 && (!F.W[u + (vx - ux)] || !F.W[u + (v - u - (vx - ux))])) continue; // en biais : seulement en terrain libre
       const nd = du + (L[k] * (F.C[u] + F.C[v])) / 4;
       if (nd < dist[v]) {
         dist[v] = nd;
@@ -249,6 +266,9 @@ function gpsLinks(f, s) {
   }
   return (GPS.cc[k] = out);
 }
+// longueur réelle d'un trajet dessiné (mètres)
+const gpsLen = legs =>
+  legs.reduce((t, l) => t + l.pts.reduce((u, p, i) => (i ? u + Math.hypot(p[0] - l.pts[i - 1][0], p[1] - l.pts[i - 1][1]) : 0), 0), 0);
 function gpsRoute(a, b) {
   const FA = GPS.f[a.f],
     FB = GPS.f[b.f];
@@ -259,7 +279,7 @@ function gpsRoute(a, b) {
   const ST = (GPS.meta?.stairs || []).filter(s => s.f),
     rank = f => gpsFloors().indexOf(f),
     DA = gpsDij(FA, sa),
-    DB = a.f === b.f ? DA : gpsDij(FB, sb),
+    DB = gpsDij(FB, sb), // depuis l'arrivée (même étage : un autre calcul, les distances partent de l'autre bout)
     cell = (F, s, f) => gpsNear(F, ...s.f[f]);
   /* petit graphe : départ « S », arrivée « T », et chaque escalier à chaque étage « id|étage » */
   const best = new Map([['S', 0]]),
@@ -303,17 +323,18 @@ function gpsRoute(a, b) {
   /* le trajet, étage par étage */
   const seq = [];
   for (let n = 'T'; n; n = from.get(n)) seq.unshift(n);
-  if (seq.length === 2)
-    return {legs: [{f: a.f, pts: gpsPath(FA, DA, sb)}], m: DA.dist[sb] * FA.g, st: null, hops: [], up: 0, sec: best.get('T')};
+  if (seq.length === 2) {
+    const legs = [{f: a.f, pts: gpsPath(FA, DA, sb)}],
+      m = gpsLen(legs);
+    return {legs, m, st: null, hops: [], up: 0, sec: m / 1.2};
+  }
   const nodes = seq.slice(1, -1).map(n => {
     const [id, f] = n.split('|');
     return {s: ST.find(x => x.id === id), f};
   });
   const legs = [],
     hops = [];
-  let m = 0;
   legs.push({f: a.f, pts: gpsPath(FA, DA, cell(FA, nodes[0].s, a.f))});
-  m += DA.dist[cell(FA, nodes[0].s, a.f)] * FA.g;
   for (let i = 0; i < nodes.length - 1; i++) {
     const p = nodes[i],
       q = nodes[i + 1];
@@ -325,13 +346,14 @@ function gpsRoute(a, b) {
         c1 = cell(F, q.s, p.f),
         D = gpsDij(F, c0, c1);
       legs.push({f: p.f, pts: gpsPath(F, D, c1)});
-      m += D.dist[c1] * F.g;
     }
   }
   const last = nodes[nodes.length - 1];
   legs.push({f: b.f, pts: gpsPath(FB, DB, cell(FB, last.s, b.f)).reverse()});
-  m += DB.dist[cell(FB, last.s, b.f)] * FB.g;
-  return {legs, m, st: hops[0]?.s || null, hops, up: rank(b.f) - rank(a.f), sec: best.get('T')};
+  // distance vraie le long du dessin (un mur mince traversé ne compte pas sa pénalité)
+  const mm = gpsLen(legs),
+    sec = mm / 1.2 + hops.reduce((t, h) => t + gpsVert(h.s, Math.abs(rank(h.b) - rank(h.a))), 0);
+  return {legs, m: mm, st: hops[0]?.s || null, hops, up: rank(b.f) - rank(a.f), sec};
 }
 /* Mémoire du dernier calcul (le dessin se refait souvent : on ne recalcule pas) */
 function gpsCur() {
