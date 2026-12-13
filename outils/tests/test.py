@@ -788,7 +788,7 @@ async def main():
           const rect = (x0, y0, x1, y1) => [x0, y0, x1, y0, x1, y1, x0, y1].map(v => v * 10);
           const fl = n => ({id: n, z: 0, w: 40, h: 30, g, gw, gh, walk: rle(), walls: [rect(0, 0, 40, 0.5), rect(0, 29.5, 40, 30), rect(0, 0, 0.5, 30), rect(39.5, 0, 40, 30), rect(10, 0, 10.25, 12), rect(20, 0, 20.25, 12), rect(30, 0, 30.25, 12)], slab: [rect(0, 0, 40, 30)], voids: [], rooms: [1, 2, 3, 4].map(i => ({n: n + '.0' + i, x: i * 10 - 5, y: 6}))});
           const add = (id, data) => window.__srv.rows.set('carte|' + id, {collection: 'carte', id, data, rev: 1});
-          add('E1', {...fl('E1'), clean: 1, rm: [[5, 5, 95, 5, 95, 115, 5, 115]], co: [[5, 125, 395, 125, 395, 155, 5, 155]]}); add('E2', fl('E2')); add('meta', {stairs: [{id: 'A', f: {E1: [37, 14], E2: [37, 14]}}]});
+          add('E1', {...fl('E1'), clean: 1, rm: [[5, 5, 95, 5, 95, 115, 5, 115]], co: [[5, 125, 395, 125, 395, 155, 5, 155]], dr: [[100, 60, 100, 72, 1]]}); add('E2', fl('E2')); add('meta', {stairs: [{id: 'A', f: {E1: [37, 14], E2: [37, 14]}}]});
           GPS.f = null; go('gps');
         })()""")
         await pg.wait_for_timeout(700)
@@ -806,7 +806,7 @@ async def main():
         ok(await pg.evaluate("document.querySelectorAll('.gp-room').length > 0 && !document.querySelector('.gp-room text')"), 'GPS : tous les étages = points des locaux sans leurs numéros')
         await pg.evaluate("S.gpsF = 'E1'; S.gpsFrom = 'E1.01'; S.gpsTo = ''; render()"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("!!document.querySelector('.gp-room text')"), 'GPS : un seul étage = numéros des locaux')
-        ok(await pg.evaluate("GPS.flat && document.querySelectorAll('.gp-fl.cln .gp-rm').length === 1 && !!document.querySelector('.gp-fl.cln .gp-co') && !!document.querySelector('.gp-fl.cln .gp-wtop') && !document.querySelector('.gp-fl.cln .gp-wside')"), 'GPS : un étage = vue de dessus, pièces, couloirs et murs pleins')
+        ok(await pg.evaluate("GPS.flat && document.querySelectorAll('.gp-fl.cln .gp-rm').length === 1 && !!document.querySelector('.gp-fl.cln .gp-co') && !!document.querySelector('.gp-fl.cln .gp-wtop') && !document.querySelector('.gp-fl.cln .gp-wside') && !!document.querySelector('.gp-fl.cln .gp-door')"), 'GPS : un étage = vue de dessus, pièces, couloirs, murs pleins et portes')
         await pg.click('.gp-room[data-room="E1.03"] circle', force=True); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("S.gpsTo === 'E1.03' && !!gpsCur().r"), 'GPS : toucher un local sur le plan = y aller')
         await pg.evaluate("S.gpsPlace = 'E2.09'; S.gpsF = 'E2'; render()"); await pg.wait_for_timeout(300)

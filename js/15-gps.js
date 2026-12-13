@@ -527,7 +527,28 @@ function gpsSVG() {
       side += gpsPoly(p, z);
       top += gpsPoly(p, z + (GPS.flat ? 0 : 1.6));
     }
-    h += `${GPS.flat ? '' : `<path class="gp-wside" d="${side}"/>`}<path class="gp-wtop" d="${top}"/></g>`;
+    /* portes : ouverture dans le mur, battant et arc comme sur le plan d'architecte ([x1, y1, x2, y2, côté], dm) */
+    let dr = '';
+    for (const [x1, y1, x2, y2, sd] of F.dr || []) {
+      const w = Math.hypot(x2 - x1, y2 - y1) / 10,
+        ux = (x2 - x1) / 10 / w,
+        uy = (y2 - y1) / 10 / w,
+        nx = uy * sd,
+        ny = -ux * sd,
+        ax = x1 / 10,
+        ay = y1 / 10,
+        zt = z + (GPS.flat ? 0 : 0.05);
+      const pt = (x, y) =>
+        gpsP(x, y, zt)
+          .map(v => v.toFixed(1))
+          .join(' ');
+      dr += `M${pt(ax, ay)}L${pt(ax + nx * w, ay + ny * w)}`;
+      for (let i = 0; i <= 8; i++) {
+        const t = (Math.PI / 2) * (1 - i / 8);
+        dr += `L${pt(ax + (ux * Math.cos(t) + nx * Math.sin(t)) * w, ay + (uy * Math.cos(t) + ny * Math.sin(t)) * w)}`;
+      }
+    }
+    h += `${GPS.flat ? '' : `<path class="gp-wside" d="${side}"/>`}<path class="gp-wtop" d="${top}"/>${dr ? `<path class="gp-door" d="${dr}"/>` : ''}</g>`;
     const [lx, ly] = cl ? gpsP(cl[0], cl[3], z) : gpsLbl(F, z);
     h += `<text class="gp-flt" x="${F1(lx - 2 * k)}" y="${F1(ly)}">${esc(id)}</text>`;
   }
