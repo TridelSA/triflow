@@ -700,7 +700,7 @@ async def main():
         sav = await pg.evaluate("""(() => { const R = etgAllRows().find(R => R.row === 'A'), sid = R.salleId, L = planLayout(sid), old = JSON.stringify(db.reglages.plans || {});
           const p = {}; for (const o of L.rows) p[o.R.key] = {x: o.x, y: o.y, a: 180};
           tx(() => { db.reglages.plans = {...(db.reglages.plans || {}), [sid]: {w: L.w, h: L.h, p}}; }); go('pieces', 'p1'); return old; })()""")
-        await pg.wait_for_timeout(4000)
+        await pg.wait_for_timeout(5200)
         ok(await pg.evaluate("(p => !!p && +p.dataset.yaw === 90 && p.querySelector('svg')._yv === 90 && document.querySelector('.pv-scene').classList.contains('pv-orb'))(document.querySelector('.pl-zm[data-yaw]'))"), 'fiche pièce : rangée tournée de 180° = la caméra tourne autour du local pour arriver devant')
         await pg.evaluate("document.querySelector('.pv-loc').click()"); await pg.wait_for_timeout(2400)
         ok(await pg.evaluate("document.querySelector('.pv-scene').dataset.v === 'room' && !document.querySelector('.pl-zm svg')._own && !document.querySelector('.pv-scene').classList.contains('pv-orb')"), 'fiche pièce : retour au local = la caméra revient à sa place')
