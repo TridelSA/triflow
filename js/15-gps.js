@@ -410,7 +410,8 @@ function gpsFloorImg(id) {
   GPS.img[id] = {k: key, u};
   return u;
 }
-const gpsP = (x, y, z) => [(x - y) * GPS_ISO[0], (x + y) * GPS_ISO[1] - z];
+/* projection : vue 3D (étages empilés) ou vue de dessus comme un plan d'architecte (un seul étage, GPS.flat) */
+const gpsP = (x, y, z) => (GPS.flat ? [x, y] : [(x - y) * GPS_ISO[0], (x + y) * GPS_ISO[1] - z]);
 const gpsPoly = (a, z, k = 0.1) => {
   let s = '';
   for (let i = 0; i < a.length; i += 2) {
@@ -444,6 +445,8 @@ function gpsSVG() {
   /* étages montrés : celui choisi, sinon ceux du trajet, sinon tous (empilés) */
   const fl = S.gpsF ? [S.gpsF] : r ? [...new Set(r.legs.map(l => l.f))].sort((x, y) => gpsRang(x) - gpsRang(y)) : all,
     act = new Set(fl);
+  /* un seul étage = vue de dessus, plus facile à lire (Thomas, décembre 2026) */
+  GPS.flat = fl.length === 1;
   /* trajet sur deux étages : chaque étage découpé autour de son morceau de chemin (un îlot), îlots posés l'un
      au-dessus de l'autre sans se cacher, reliés par l'escalier */
   const isl = {};
@@ -508,7 +511,7 @@ function gpsSVG() {
     /* sol où l'on marche, en clair (le reste de la dalle = machines, locaux fermés : gris) */
     const im = gpsFloorImg(id);
     if (im)
-      h += `<image class="gp-walk" href="${im}" width="${F.gw}" height="${F.gh}" preserveAspectRatio="none" transform="matrix(${[GPS_ISO[0] * F.g, GPS_ISO[1] * F.g, -GPS_ISO[0] * F.g, GPS_ISO[1] * F.g, 0, -z].map(v => +v.toFixed(4)).join(' ')})"/>`;
+      h += `<image class="gp-walk" href="${im}" width="${F.gw}" height="${F.gh}" preserveAspectRatio="none" transform="matrix(${(GPS.flat ? [F.g, 0, 0, F.g, 0, 0] : [GPS_ISO[0] * F.g, GPS_ISO[1] * F.g, -GPS_ISO[0] * F.g, GPS_ISO[1] * F.g, 0, -z]).map(v => +v.toFixed(4)).join(' ')})"/>`;
     for (const p of F.voids || []) h += `<path class="gp-void" d="${gpsPoly(p, z)}"/>`;
     /* murs pleins et foncés, comme sur un plan d'architecte (les miettes de moins de 0,15 m² sont laissées de côté) */
     let side = '',
@@ -705,8 +708,9 @@ function gpsAt(svg, ev, f) {
   pt.x = ev.clientX;
   pt.y = ev.clientY;
   const p = pt.matrixTransform(svg.getScreenCTM().inverse()),
-    z = gpsZ(f) + 0.3,
-    u = p.x / GPS_ISO[0],
+    z = gpsZ(f) + 0.3;
+  if (GPS.flat) return [p.x, p.y];
+  const u = p.x / GPS_ISO[0],
     v = (p.y + z) / GPS_ISO[1];
   return [(u + v) / 2, (v - u) / 2];
 }

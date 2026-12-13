@@ -3395,7 +3395,7 @@ fieldset.prep legend .ico{width:15px;height:15px}
 
 /* GPS lisible (décembre 2026, Thomas : « on n'arrive pas à se représenter les murs ») : sol praticable clair,
    le reste de la dalle gris (machines, locaux fermés), murs pleins foncés */
-.gp-fl.on .gp-slab{fill:color-mix(in srgb,var(--ink) 13%,var(--surface));fill-opacity:1;stroke-opacity:.5}
+.gp-fl.on .gp-slab{fill:color-mix(in srgb,var(--ink) 20%,var(--surface));fill-opacity:1;stroke-opacity:.5}
 .gp-walk{pointer-events:none}
 .gp-fl.on .gp-void{fill:color-mix(in srgb,var(--ink) 5%,var(--surface));stroke-opacity:.45}
 .gp-wside{fill:var(--ink);fill-opacity:.55}
