@@ -3380,7 +3380,7 @@ fieldset.prep legend .ico{width:15px;height:15px}
 @media (max-width:760px){
   .etg-mob{overflow:visible}
   .etg-mob .fbar{position:relative;z-index:30}
-  .etg-mob:has(.fm[open]) .pv-scene{visibility:hidden}
+  .etg-mob.menu-on .pv-scene{visibility:hidden}
 }
 
 /* Menu « Rangée » au téléphone : rangé par salle, un toucher ouvre ses rangées */

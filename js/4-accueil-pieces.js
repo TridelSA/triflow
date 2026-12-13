@@ -490,8 +490,11 @@ VIEWS.pieces = {
       .map(([v, t]) => `<option value="${v}" ${S.psort === v ? 'selected' : ''}>${t}</option>`)
       .join('')}</select></label></span></div>`;
     /* Téléphone : l'onglet Pièces ouvre l'accueil « Le magasin » ; la liste vient avec une recherche, un filtre ou « Toutes les pièces » */
-    if (!S.arch.pieces && !S.pall && !S.q.pieces && !S.paic && !S.ploc && matchMedia('(max-width: 760px)').matches)
+    if (!S.arch.pieces && !S.pall && !S.q.pieces && !S.paic && !S.ploc && matchMedia('(max-width: 760px)').matches) {
+      /* une pièce ouverte : la liste est cachée, on ne dessine pas l'accueil derrière (le film du rayon saccadait) */
+      if (S.sel.pieces && getPiece(S.sel.pieces)) return '';
       return `<button class="btn ph-all" data-act="pall">${icon('box')}Toutes les pièces <span class="muted">${num(rows.length)}</span></button>${piecesHome(true)}`;
+    }
     return `${more}<div class="plist">${rows
       .slice(0, S.plimit)
       .map(p => {

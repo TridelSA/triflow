@@ -1374,6 +1374,15 @@ if (CLOUD.cfg().url) {
     g = null;
   });
 })();
+/* Menu « Rangée » du téléphone ouvert : le dessin est caché (classe posée ici plutôt qu'un sélecteur :has, coûteux pendant le film) */
+document.addEventListener(
+  'toggle',
+  e => {
+    const m = e.target.closest?.('.etg-mob');
+    if (m && e.target.matches('details.fm')) m.classList.toggle('menu-on', e.target.open);
+  },
+  true
+);
 /* Menus de filtre (fmenu) : un seul ouvert à la fois ; se ferment après un choix ou en cliquant ailleurs */
 document.addEventListener(
   'click',

@@ -661,6 +661,7 @@ function sceneStep(sc, d) {
 /** Rejoue l'animation (épingle qui tombe, rangée qui s'allume) quand le plan montre une autre rangée. */
 function planAnim() {
   for (const el of $$('.plan-iso')) {
+    if (el.classList.contains('ph-iso')) continue; // petits plans de l'accueil des pièces : immobiles
     const sc = el.closest('.pv-scene');
     if (sc && !el.querySelector('svg')?._own) sc.classList.remove('pv-orb'); // dessin tourné remplacé par morph()
     if (el._played === el.dataset.anim) {
