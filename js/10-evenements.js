@@ -154,7 +154,7 @@ const ACT = {
         : null
     );
   },
-  signal: () => signalDialog(),
+  signal: d => signalDialog(d?.kks),
   'dem-ok'(d) {
     const t = get('taches', d.id);
     if (!t?.demande) return;
@@ -754,6 +754,30 @@ const ACT = {
   'edit-tache': d => tacheDialog(get('taches', d.id)),
   'do-tache': d => doTache(get('taches', d.id)),
   'start-tache': d => startTache(get('taches', d.id)),
+  pallw() {
+    S.pallw = !S.pallw;
+    S.pmine = false;
+    render();
+  },
+  pmine() {
+    S.pmine = true;
+    S.pallw = false;
+    render();
+  },
+  /* « Pas fait hier » : c'est fait (rapport d'aujourd'hui) ou remis au prochain jour ouvrable */
+  'pf-done'(d) {
+    const x = db.plan.find(y => y.id === d.id),
+      t = x && get('taches', x.tacheId);
+    if (t) doTache(t, {who: [x.who]});
+  },
+  'pf-move'(d) {
+    const x = db.plan.find(y => y.id === d.id);
+    if (!x) return;
+    const nd = nextWorkday();
+    tx(() => db.plan.push({id: uid(), date: nd, who: x.who, tacheId: x.tacheId, text: x.text || ''}));
+    render();
+    toast(`Remis au planning ${dayLbl(nd).toLowerCase()}`, '', true);
+  },
   'plan-done'(d) {
     const x = db.plan.find(y => y.id === d.id);
     if (!x) return;

@@ -146,7 +146,7 @@ async def main():
         ok(await pg.evaluate("!!document.querySelector('#detail .ph-th img[src^=\"data:\"]') && !!document.querySelector('#list .ph-row')"), 'photo d’une pièce : envoyée, affichée dans la fiche et la liste')
         # Métier : demande, points à contrôler, cause de panne, pièces de l'équipement
         await pg.evaluate("signalDialog()"); await pg.wait_for_timeout(200)
-        await pg.fill('dialog[open] input[name=titre]', 'Fuite sous la pompe'); await pg.click('dialog[open] .prio-o:has(input[name=grp])'); await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(400)
+        await pg.fill('dialog[open] textarea[name=titre]', 'Fuite sous la pompe'); await pg.click('dialog[open] .prio-o:has(input[name=grp])'); await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(400)
         ok(await pg.evaluate("db.taches.some(t => t.titre === 'Fuite sous la pompe' && t.demande && !t.demande.ok && t.kind === 'petit')"), 'signaler un problème : demande créée')
         await pg.evaluate("const t = db.taches.find(t => t.titre === 'Fuite sous la pompe'); go('taches', t.id)"); await pg.wait_for_timeout(300)
         await pg.click('#detail [data-act=dem-ok]'); await pg.wait_for_timeout(300)
@@ -379,6 +379,7 @@ async def main():
         await pg.evaluate("planDialog('row:nacelle', S.pweek || planWeek())"); await pg.wait_for_timeout(200)
         await capture('dialogue-nacelles')
         await pg.fill('dialog[open] input[name=w1]', 'Lima'); await pg.fill('dialog[open] input[name=o1]', 'halle chaudière')
+        await pg.evaluate("document.querySelectorAll('dialog[open] .pcopy').forEach(x => x.open = true)")
         await pg.click('dialog[open] input[name=d]:not(:disabled)'); await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("db.plan.filter(x => x.who === 'row:nacelle' && x.text === 'Nacelle orange : Lima (halle chaudière)').length === 2"), 'planning : nacelle orange réservée pour Lima sur deux jours')
         ok(await pg.evaluate("(() => { const t = planSheetHTML(); return /class=.xd2.>[0-9]{2}[.][0-9]{2}[.][0-9]{2}</.test(t); })()"), 'impression : dates en JJ.MM.AA')
@@ -442,7 +443,7 @@ async def main():
         await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate(f"!!document.querySelector('.wkgrid') && db.plan.some(x => x.who === '{who}' && x.date === '{tue}' && /Texte de test/.test(x.text || ''))"), 'planning : texte copié sur un autre jour depuis sa fenêtre')
         await pg.evaluate(f"planDialog('{who}', '{mon}')"); await pg.wait_for_timeout(200)
-        await pg.fill('dialog[open] textarea[name=text]', 'Ronde hebdo'); await pg.click('dialog[open] input[name=rep][value="4"]', force=True); await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(300)
+        await pg.fill('dialog[open] textarea[name=text]', 'Ronde hebdo'); await pg.evaluate("document.querySelector('dialog[open] .pcopy').open = true"); await pg.click('dialog[open] input[name=rep][value="4"]', force=True); await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate(f"[0, 7, 14, 21].every(k => db.plan.some(x => x.who === '{who}' && x.date === isoAdd('{mon}', k) && x.text === 'Ronde hebdo')) && !db.plan.some(x => x.text === 'Ronde hebdo' && x.date === isoAdd('{mon}', 28)) && planRepeat(['2026-12-14'], 'an').all.join() === '2026-12-14,2026-12-21,2026-12-28'"), 'planning : « Chaque semaine » remplit les semaines suivantes')
         await aller("S.sel.pieces=null; S.ploc=''; go('pieces'); document.querySelector('details[data-ploc]').open = true", 'dialogue-emplacements', 300)
         ok(await pg.evaluate("document.querySelectorAll('details[data-ploc] .pl-row').length > 0 && document.querySelector('details[data-ploc] .fm-pop').getBoundingClientRect().height < 460"), 'Pièces : le filtre Emplacement est un petit menu (plus de grande fenêtre)')
@@ -945,6 +946,23 @@ async def main():
         ok(r == 'true,true,true', 'travail : À faire → « Je commence » → Commencé (rapport ouvert, sans fenêtre), « Revient chaque mois » (' + r + ')')
         r = await pg.evaluate("""(() => { const n0 = niveau; niveau = () => 0; S.sel.taches = null; go('taches'); const a = !document.querySelector('[data-act=tpick-on]') && !document.querySelector('[data-act=wsys]') && ![...document.querySelectorAll('.fm-l')].some(x => x.textContent === 'Trier'); niveau = n0; render(); const b = !!document.querySelector('[data-act=tpick-on]'); return a && b; })()""")
         ok(r is True, 'Travaux : « Trier », « Installation » et « Choisir plusieurs » seulement pour les responsables')
+        # Étape 3 : l'équipement scanné = ses derniers rapports + deux gros boutons ; Signaler = dicter + photo, machine déjà choisie
+        r = await pg.evaluate("""(() => { const k = db.kks.find(live); go('kks', k.id); const a = !!document.querySelector('#detail .kbig [data-act=signal][data-kks]') && !!document.querySelector('#detail .kbig [data-act=new-int][data-kks]') && document.querySelectorAll('#detail .pd-sec')[0].querySelectorAll('tr[data-id], tr[data-act]').length <= 3;
+          document.querySelector('#detail .kbig [data-act=signal]').click(); const d = document.querySelector('dialog[open]'); const b = !!d && d.querySelector('input[name=kks]').dataset.id === k.id && !!d.querySelector('textarea[name=titre]') && !!d.querySelector('.r-photo');
+          d.querySelector('textarea[name=titre]').value = 'Bruit anormal test'; const g = d.querySelector('input[name=grp]'); g.checked = true; d.querySelector('button[type=submit]').click();
+          const t = db.taches.find(t => t.titre === 'Bruit anormal test'); const c = !!t && t.kksId === k.id && !!t.demande; if (t) tx(() => { db.taches = db.taches.filter(x => x !== t); }); return [a, b, c].join(); })()""")
+        ok(r == 'true,true,true', 'équipement : derniers rapports + « Signaler un problème » / « J’ai fait un travail » ; signalement sur cette machine (' + r + ')')
+        # Étape 4 : planning branché
+        r = await pg.evaluate("""(() => { const me = meId(); const t = db.taches.find(t => live(t) && t.actif !== false && !openRun(t) && !db.plan.some(x => x.tacheId === t.id)); const y = isoAdd(todayISO(), -1);
+          tx(() => { db.plan.push({id: 'pft', date: y, who: me, tacheId: t.id, text: ''}); });
+          const a = planPasFait(me).some(o => o.t.id === t.id); go('accueil'); const b = !!document.querySelector('.pasfait [data-act=pf-move][data-id=pft]');
+          document.querySelector('.pasfait [data-act=pf-move]').click(); const c = !planPasFait(me).some(o => o.t.id === t.id) && db.plan.some(x => x.tacheId === t.id && x.date === nextWorkday());
+          tx(() => { db.plan = db.plan.filter(x => x.tacheId !== t.id); }); return [a, b, c].join(); })()""")
+        ok(r == 'true,true,true', 'planning : « Pas fait hier » dans Ma journée, « Demain » le replace au planning (' + r + ')')
+        r = await pg.evaluate("""(() => { const me = meId(); const n0 = niveau, pw0 = S.pweek; S.pweek = mondayOf(todayISO()); S.pallw = false; niveau = () => 0; go('planning'); const a = !!document.querySelector('.pmobile .mywk') && !!document.querySelector('.wkgrid .pload');
+          ACT.pallw(); const b = !document.querySelector('.pmobile .mywk') && !!document.querySelector('.pmobile .pmgrid'); niveau = n0; S.pallw = false; S.pweek = pw0; render();
+          planDialog(me, todayISO(), null); const d = document.querySelector('dialog[open]'); const c = !!d.querySelector('details.pcopy') && !d.querySelector('details.pcopy').open; d.close(); return [a, b, c].join(); })()""")
+        ok(r == 'true,true,true', 'planning : « Ma semaine » en liste pour les techniciens, charge de chacun, « Copier / répéter » replié (' + r + ')')
         ok(await pg.evaluate("(() => { setPref('grand', true); render(); const a = document.documentElement.hasAttribute('data-big') && parseFloat(getComputedStyle(document.documentElement).fontSize) > 17; setPref('grand', false); render(); return a && !document.documentElement.hasAttribute('data-big'); })()"), 'Mon compte : grand texte (réglage du compte)')
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())")
         ok(await pg.evaluate("(db.reglages.numSuite = {pre: 'RA-', w: 5, n: 4120}, nextNum() === 'RA-04121') && (delete db.reglages.numSuite, /^R\\d{2}-\\d{3}$/.test(nextNum()))"), 'numéros de rapport : continuent la suite CareOffice quand elle est reprise')

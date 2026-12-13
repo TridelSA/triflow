@@ -498,7 +498,8 @@ function planCell(who, iso, p) {
     const t = x.tacheId && get('taches', x.tacheId);
     return !!t && doneOn(t, iso);
   };
-  const clash = !!pc && items.length > 0;
+  const clash = !!pc && items.length > 0,
+    pf = iso < todayISO() ? planCell.pf || (planCell.pf = new Set(planPasFait().map(o => o.t.id))) : null;
   return `<div class="pc ${pc ? 'k-' + pc[1] : p && pr && !pr.code ? 'k-none' : ''} ${clash ? 'pclash' : ''} ${S.pdrop === who + '|' + iso ? 'drop' : ''}" data-act="plan-add" data-who="${esc(who)}" data-date="${iso}" ${items.length ? '' : `aria-label="${esc((p ? persName(p) : who) + ' · ' + fmtD(iso))}"`}>
     ${clash ? `<span class="pabs" title="Prévu, mais absent ce jour-là : ${esc(pc[0])}">${icon('alert')}Absent</span>` : ''}
     ${pc ? `<span class="pcode" title="${esc(pc[0])}${pr.note ? ' · ' + esc(pr.note) : ''}">${esc(pr.code)}</span>` : ''}
@@ -506,7 +507,7 @@ function planCell(who, iso, p) {
       .map(x => {
         const t = x.tacheId ? get('taches', x.tacheId) : null,
           k = t ? getKks(t.kksId) : null;
-        return `<button class="pit ${t ? 'task' : ''} ${done(x) ? 'done' : ''} ${clash ? 'clash' : ''}" data-act="plan-edit" data-id="${x.id}" title="${esc(t ? t.titre : x.text)}"><span>${esc(t ? t.titre : x.text)}</span><span class="pfill" data-fill="${x.id}" title="Tirer pour étirer sur d’autres jours ou copier vers une autre personne" aria-hidden="true"></span>${k ? `<small>${esc(k.code)}</small>` : ''}${t && x.text ? `<small>${esc(x.text)}</small>` : ''}${t ? `<span class="pdel" data-act="plan-del" data-id="${x.id}" role="button" aria-label="Retirer du planning" title="Retirer du planning">×</span>` : ''}</button>`;
+        return `<button class="pit ${t ? 'task' : ''} ${done(x) ? 'done' : ''} ${clash ? 'clash' : ''} ${t && pf && pf.has(t.id) ? 'pnot' : ''}" data-act="plan-edit" data-id="${x.id}" title="${esc(t ? t.titre : x.text)}${t && pf && pf.has(t.id) ? ' · pas fait' : ''}"><span>${esc(t ? t.titre : x.text)}</span><span class="pfill" data-fill="${x.id}" title="Tirer pour étirer sur d’autres jours ou copier vers une autre personne" aria-hidden="true"></span>${k ? `<small>${esc(k.code)}</small>` : ''}${t && x.text ? `<small>${esc(x.text)}</small>` : ''}${t ? `<span class="pdel" data-act="plan-del" data-id="${x.id}" role="button" aria-label="Retirer du planning" title="Retirer du planning">×</span>` : ''}</button>`;
       })
       .join('')}
     ${pr && pr.note ? `<span class="pnote">${esc(pr.note)}</span>` : ''}</div>`;
@@ -545,7 +546,7 @@ VIEWS.planning = {
       }
       if (eq && eq !== lastEq && lastEq !== null) rows += `<tr class="peq"><td colspan="${nd + 1}"></td></tr>`;
       lastEq = eq || lastEq;
-      rows += `<tr class="${p.id === me ? 'me' : ''}"><th class="pn"><span class="pn-t">${esc(persName(p))}${eq ? `<small>Éq. ${eq}</small>` : ''}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
+      rows += `<tr class="${p.id === me ? 'me' : ''}"><th class="pn"><span class="pn-t">${esc(persName(p))}${eq ? `<small>Éq. ${eq}</small>` : ''}</span>${planLoad(p, days)}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
     }
     rows +=
       `<tr class="pg"><th colspan="${nd + 1}">Général</th></tr>` +
@@ -564,7 +565,11 @@ VIEWS.planning = {
         });
       return `<button class="pmc ${pc ? 'k-' + pc[1] : ''} ${pc && items.length ? 'pclash' : ''} ${d === today ? 'today' : ''} ${items.length ? 'has' : ''} ${S.ppick ? 'pick' : ''}" data-act="pm-cell" data-who="${esc(who)}" data-date="${d}" aria-label="${esc(dayLbl(d))}${txt.length ? ' : ' + esc(txt.join(', ')) : ''}">${pc ? `<span class="pcode">${esc(pr.code)}</span>` : ''}${txt.length ? `<span class="pmt">${esc(txt[0])}</span>${txt.length > 1 ? `<small>+${txt.length - 1}</small>` : ''}` : ''}</button>`;
     };
-    const mobile = `<div class="pmgrid" style="--nd:${nd}">
+    planCell.pf = null;
+    const myWk = me && getPers(me) && (niveau() < 1 ? !S.pallw : S.pmine);
+    const mobile = myWk
+      ? `${myWeekHTML(me, days)}<button class="btn mw-all" data-act="pallw">${icon('person')}Voir tout le monde</button>`
+      : `${me && getPers(me) ? `<button class="btn mw-all" data-act="pmine">${icon('calendar')}Ma semaine</button>` : ''}<div class="pmgrid" style="--nd:${nd}">
       <div class="pmh"><span></span>${days.map((d, i) => `<span class="${d === today ? 'today' : ''}"><b>${DAYS[i]}</b><i>${+d.slice(8)}</i>${prevOf(d) ? `<em>${wxIcon(prevOf(d).code, 16)}${Math.round(prevOf(d).max)}°</em>` : ''}</span>`).join('')}</div>
       ${(() => {
         let h = '',
@@ -644,6 +649,84 @@ const mdot = k => (k ? `<i class="mdot m-${k}" aria-hidden="true"></i>` : '');
 const pKey = (t, start, end) =>
   !t.prochaine ? 'asap' : daysTo(t.prochaine) < -365 ? 'vieux' : t.prochaine < start ? 'retard' : t.prochaine <= end ? 'semaine' : 'plus';
 const P_URG = ['retard', 'semaine', 'asap'];
+/* Prévu au planning ces 10 derniers jours, pas fait, pas replanifié : « Pas fait, à replanifier » */
+function planPasFait(who) {
+  const today = todayISO(),
+    d0 = isoAdd(today, -10),
+    out = [],
+    seen = new Set();
+  const l = db.plan
+    .filter(x => x.tacheId && x.date < today && x.date >= d0 && (!who || x.who === who))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  for (const x of l) {
+    const t = get('taches', x.tacheId);
+    if (!t || !live(t) || t.actif === false || seen.has(t.id)) continue;
+    seen.add(t.id);
+    if (db.plan.some(y => y.tacheId === t.id && y.date >= today)) continue;
+    if (db.interventions.some(i => i.tacheId === t.id && live(i) && i.date >= x.date) || (t.faits || []).some(f => f.date >= x.date))
+      continue;
+    out.push({x, t});
+  }
+  return out;
+}
+const pfDay = iso =>
+  daysTo(iso) === -1 ? 'hier' : `${DAYN[(new Date(iso + 'T12:00:00').getDay() + 6) % 7].toLowerCase()} ${+iso.slice(8)}`;
+/* Ma journée : ce qui était prévu et n'a pas été fait */
+function pasFaitHTML(me) {
+  const l = me ? planPasFait(me).slice(0, 3) : [];
+  return l.length
+    ? `<div class="pasfait">${l.map(({x, t}) => `<div class="pf-r">${icon('alert')}<span class="pf-t">Pas fait ${pfDay(x.date)} : <b>${esc(t.titre)}</b></span><span class="pf-b"><button class="btn small" data-act="pf-move" data-id="${x.id}">Demain</button><button class="btn small primary" data-act="pf-done" data-id="${x.id}">${icon('check')}C’est fait</button></span></div>`).join('')}</div>`
+    : '';
+}
+/* Le prochain jour ouvrable après aujourd'hui */
+const nextWorkday = () => {
+  let d = isoAdd(todayISO(), 1);
+  while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = isoAdd(d, 1);
+  return d;
+};
+/* Charge de la semaine d'une personne : un trait par jour (plein = quelque chose de prévu, hachuré = absent) */
+function planLoad(p, days) {
+  const ds = days.slice(0, 5);
+  let n = 0,
+    a = 0;
+  const seg = ds
+    .map(d => {
+      const c = presOf(p, d)?.code,
+        abs = !!c && !isDispo(c),
+        has = db.plan.some(x => x.who === p.id && x.date === d);
+      if (abs) a++;
+      else if (has) n++;
+      return `<i class="${abs ? 'a' : has ? 'f' : ''}"></i>`;
+    })
+    .join('');
+  return `<span class="pload" title="${n} jour${n > 1 ? 's' : ''} prévu${n > 1 ? 's' : ''} sur ${5 - a} disponible${5 - a > 1 ? 's' : ''}" aria-label="${n} jours prévus sur ${5 - a}">${seg}</span>`;
+}
+/* Téléphone, technicien : « Ma semaine » en liste (la grille reste pour les responsables, ou sur demande) */
+function myWeekHTML(me, days) {
+  const p = getPers(me),
+    today = todayISO();
+  return `<div class="mywk">${days
+    .map(d => {
+      const items = db.plan.filter(x => x.who === me && x.date === d),
+        c = p ? presOf(p, d)?.code : '',
+        pc = c && !isDispo(c) ? PCODE[c] || [c, 'on'] : null;
+      return `<section class="mw-d ${d === today ? 'today' : ''} ${d < today ? 'past' : ''}"><h3>${DAYN[days.indexOf(d)] || dayLbl(d)} <span>${+d.slice(8)}.${d.slice(5, 7)}</span>${pc ? `<em class="pcode k-${pc[1]}">${esc(pc[0])}</em>` : ''}</h3>${
+        items.length
+          ? items
+              .map(x => {
+                const t = x.tacheId ? get('taches', x.tacheId) : null,
+                  k = t ? getKks(t.kksId) : null,
+                  ok = t && doneOn(t, d);
+                return t
+                  ? `<div class="mw-it ${ok ? 'done' : ''}"><button class="mw-l" data-act="goto" data-view="taches" data-id="${t.id}"><b>${mdot(tMet(t))}${esc(t.titre)}</b>${k || x.text ? `<small>${k ? machLbl(k) : ''}${k && x.text ? ' · ' : ''}${esc(x.text || '')}</small>` : ''}</button>${ok ? `<span class="chip ok">Fait</span>` : `<button class="tick" data-act="plan-done" data-id="${x.id}" aria-label="C’est fait : ${esc(t.titre)}">${icon('check')}</button>`}</div>`
+                  : `<div class="mw-it"><button class="mw-l" data-act="plan-edit" data-id="${x.id}"><b>${esc(x.text)}</b></button></div>`;
+              })
+              .join('')
+          : `<p class="mw-none">${pc ? '' : 'Rien de noté'}</p>`
+      }</section>`;
+    })
+    .join('')}</div>`;
+}
 /* Travaux pas encore placés cette semaine, pour les personnes affichées, à glisser dans une case */
 /* Avant d'imprimer : ce qui manque dans la semaine, puis « semaine prête » */
 function planCheckDialog() {
@@ -693,7 +776,8 @@ function planSideTasks(days, ppl) {
     start = days[0],
     q = norm(S.q.planside || '');
   const whoKeys = ppl.map(p => 'p:' + p.id),
-    planned = new Set(db.plan.filter(x => x.tacheId && x.date >= start && x.date <= end).map(x => x.tacheId));
+    pf = new Set(planPasFait().map(o => o.t.id)),
+    planned = new Set(db.plan.filter(x => x.tacheId && x.date >= start && x.date <= end && !pf.has(x.tacheId)).map(x => x.tacheId));
   let ts = db.taches.filter(t => live(t) && t.actif !== false && !planned.has(t.id) && (!t.assign?.v || whoKeys.some(k => forWho(t, k))));
   if (q) ts = ts.filter(t => norm(`${t.titre} ${getKks(t.kksId)?.code || ''} ${assignLabel(t.assign)}`).includes(q));
   return ts;
@@ -709,8 +793,9 @@ function planSideHTML(days, ppl) {
   const cnt = m => all.filter(t => (!m || tMet(t) === m) && P_URG.includes(pKey(t, start, end))).length;
   const chip = (k, lbl) =>
     `<button role="tab" class="ychip ps-m" data-act="plan-met" data-m="${k}" aria-selected="${met === k}" title="${esc(lbl)}" aria-label="${esc(lbl)} : ${cnt(k)}">${k ? mdot(k) : 'Tout '}<small>${cnt(k)}</small></button>`;
-  const sec = {retard: [], semaine: [], asap: [], plus: [], vieux: []};
-  for (const t of ts) sec[pKey(t, start, end)].push(t);
+  const sec = {pasfait: [], retard: [], semaine: [], asap: [], plus: [], vieux: []},
+    pfs = new Set(planPasFait().map(o => o.t.id));
+  for (const t of ts) sec[pfs.has(t.id) ? 'pasfait' : pKey(t, start, end)].push(t);
   for (const k of ['retard', 'semaine', 'plus', 'vieux'])
     sec[k].sort((a, b) => (a.prochaine || '').localeCompare(b.prochaine || '') || petitSort(a, b));
   sec.asap.sort(petitSort);
@@ -737,6 +822,7 @@ function planSideHTML(days, ppl) {
   };
   const pk = S.ppick && get('taches', S.ppick);
   const body =
+    block('pasfait', 'Pas fait, à replanifier', 'late') +
     block('retard', 'En retard', 'late') +
     block('semaine', 'Cette semaine', 'week') +
     block('asap', 'Dès que possible', 'week') +
@@ -1496,9 +1582,9 @@ function planDialog(who, date, item, pre = '') {
     title: isNew ? `Planifier · ${titre}` : titre,
     saveLabel: isNew ? 'Ajouter' : 'Enregistrer',
     body: `${pc && pc[1] === 'abs' ? `<p class="dlg-warn">${icon('out')}${esc(persName(p))} est absent ce jour-là : ${esc(pc[0])}${pr.note ? ' · ' + esc(pr.note) : ''}.</p>` : pc ? `<p class="hint">Au planning : <b>${esc(pr.code)}</b> · ${esc(pc[0])}${pr.note ? ' · ' + esc(pr.note) : ''}</p>` : ''}
-      ${row && who !== 'row:autres' ? '' : `<label>Travail de TriFlow <span class="muted">(facultatif)</span><input name="tache" data-id="${t0 ? t0.id : ''}" data-label="${t0 ? esc(t0.titre) : ''}" value="${t0 ? esc(t0.titre) : ''}" placeholder="Choisir une tâche : tapez un mot ou un KKS…"></label>`}
-      <label>${row && who !== 'row:autres' ? (who === 'row:ext' ? 'Entreprise et travail' : 'Réservation') : 'Travail à faire / remarque'}<textarea name="text" rows="3" ${who === 'row:ext' ? 'list="dl-marques"' : ''} placeholder="${who === 'row:ext' ? 'ex. Caliqua : révision vanne 1LAB40AA410' : who === 'row:nacelle' ? 'ex. Nacelle 20 m · halle chaudière · 8h–12h' : 'ex. Aider Lima au remplacement des toiles'}">${esc(item?.text || pre)}</textarea></label>
-      ${
+      ${row && who !== 'row:autres' ? '' : `<label>Quel travail ?<input name="tache" data-id="${t0 ? t0.id : ''}" data-label="${t0 ? esc(t0.titre) : ''}" value="${t0 ? esc(t0.titre) : ''}" placeholder="Choisir une tâche : tapez un mot ou un KKS…"></label>`}
+      <label>${row && who !== 'row:autres' ? (who === 'row:ext' ? 'Entreprise et travail' : 'Réservation') : 'Ou autre chose (texte libre)'}<textarea name="text" rows="3" ${who === 'row:ext' ? 'list="dl-marques"' : ''} placeholder="${who === 'row:ext' ? 'ex. Caliqua : révision vanne 1LAB40AA410' : who === 'row:nacelle' ? 'ex. Nacelle 20 m · halle chaudière · 8h–12h' : 'ex. Aider Lima au remplacement des toiles'}">${esc(item?.text || pre)}</textarea></label>
+      <details class="more pcopy"><summary>${icon('repeat')}Copier / répéter</summary>${
         p
           ? `<fieldset><legend>${isNew ? 'Jours' : 'Aussi ces jours'}</legend><div class="pdchk">${days.map((d, i) => `<label class="chk"><input type="checkbox" name="d" value="${d}" ${d === date ? 'checked' : ''} ${!isNew && d === date ? 'disabled' : ''}> ${DAYS[i]} ${+d.slice(8)}</label>`).join('')}</div></fieldset>
       <fieldset><legend>Aussi pour</legend>${
@@ -1514,7 +1600,7 @@ function planDialog(who, date, item, pre = '') {
       }<input name="other" placeholder="Autre personne…" aria-label="Aussi pour une autre personne" autocomplete="off"></fieldset>`
           : ''
       }
-      <fieldset class="prep"><legend>${icon('repeat')}Chaque semaine</legend><div class="pills" role="radiogroup" aria-label="Répéter chaque semaine">${PLAN_REP.map(([k, l]) => sp('rep', k, l, '')).join('')}</div></fieldset>
+      <fieldset class="prep"><legend>${icon('repeat')}Chaque semaine</legend><div class="pills" role="radiogroup" aria-label="Répéter chaque semaine">${PLAN_REP.map(([k, l]) => sp('rep', k, l, '')).join('')}</div></fieldset></details>
       ${!isNew ? `<div class="tools">${t0 ? `<button type="button" class="btn small" data-go-task="${t0.id}">${icon('repeat')}Ouvrir la tâche</button>` : ''}<button type="button" class="btn small primary" data-plan-done="${item.id}">${icon('check')}${t0 ? 'C’est fait' : 'C’est fait : faire le rapport'}</button></div>` : ''}`,
     del: isNew
       ? null

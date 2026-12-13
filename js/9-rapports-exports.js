@@ -183,7 +183,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
       </details>
       <input type="hidden" name="statut" value="${v.statut === 'terminee' ? 'terminee' : 'encours'}">`,
     saveLabel: done ? 'Enregistrer' : `${icon('check')}C’est terminé`,
-    cls: 'rdlg',
+    cls: done ? 'rdlg r-done' : 'rdlg',
     del: isNew ? null : archDel('interventions', it, () => HARD.interventions(it)),
     onOpen(f, d) {
       combo(f.elements.kks, {items: kksItems});

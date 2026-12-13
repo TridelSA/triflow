@@ -3482,3 +3482,48 @@ html[data-big]{font-size:115%}
 .tdo-int{margin:6px 0 12px}
 .tdo-int .btn{min-height:48px}
 @media (max-width:760px){.tdo-int .btn{width:100%;justify-content:center}}
+
+/* ===== ÉQUIPEMENT SCANNÉ : deux gros boutons ; Signaler = dicter + photo ===== */
+.kacts.kbig{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 10px}
+.kacts.kbig .btn{min-height:56px;justify-content:center;font-size:var(--t-base);white-space:normal;text-align:center}
+.sdlg .s-mach{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:var(--t-base)}
+.sdlg .s-mach svg{width:18px;height:18px;color:var(--muted)}
+@media (max-width:760px){.kacts.kbig{grid-template-columns:1fr}}
+
+/* ===== PLANNING BRANCHÉ (décembre 2026) : pas fait, charge, ma semaine ===== */
+.pload{display:flex;gap:2px;margin-top:4px}
+.pload i{width:9px;height:4px;border-radius:2px;background:var(--line)}
+.pload i.f{background:var(--accent)}
+.pload i.a{background:repeating-linear-gradient(135deg,var(--line) 0 2px,transparent 2px 4px)}
+.pit.pnot{border-style:dashed !important;border-color:var(--signal) !important}
+.pit.pnot > span:first-child::after{content:" · pas fait";color:var(--warn);font-weight:500}
+.pasfait{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.pf-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--warn-soft);background:var(--warn-soft);border-radius:var(--r-md);color:var(--ink);font-size:var(--t-md)}
+.pf-r > svg{width:16px;height:16px;color:var(--warn);flex:none}
+.pf-t{flex:1 1 180px;min-width:0}
+.pf-b{display:flex;gap:6px;margin-left:auto}
+.pf-b .btn{min-height:38px}
+.md-itw{display:inline-flex;align-items:center;gap:6px;max-width:100%}
+.md-itw .tick{width:34px;height:34px;flex:none}
+.md-itw.done .md-it{text-decoration:line-through;color:var(--muted)}
+.mywk{display:flex;flex-direction:column;gap:10px;margin:4px 0 12px}
+.mw-d{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:10px 12px}
+.mw-d.today{border-color:var(--accent-line);box-shadow:inset 3px 0 0 var(--accent)}
+.mw-d.past{opacity:.8}
+.mw-d h3{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font-size:var(--t-base);font-weight:600}
+.mw-d h3 span{color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+.mw-d h3 .pcode{margin-left:auto;font-style:normal;font-size:var(--t-sm);font-weight:500;color:var(--muted)}
+.mw-it{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.mw-it:first-of-type{border-top:0}
+.mw-l{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 0;color:var(--ink);font:inherit;display:flex;flex-direction:column;gap:2px;min-height:44px;justify-content:center}
+.mw-l b{font-weight:500}
+.mw-l small{color:var(--muted);font-size:var(--t-sm)}
+.mw-it.done b{text-decoration:line-through;color:var(--muted)}
+.mw-it .tick{width:44px;height:44px;flex:none}
+.mw-none{margin:0;color:var(--muted);font-size:var(--t-sm)}
+.mw-all{width:100%;justify-content:center;min-height:44px;margin:0 0 10px}
+.pcopy summary{font-weight:500}
+.sdlg .prio-pick{flex-wrap:wrap}
+.sdlg .prio-pick .prio-o{flex:1 1 120px}
+@media (max-width:760px){.r-done footer button[type=submit], .sdlg footer button[type=submit]{grid-column:1 / -1}}
+@media (max-width:760px){.k-newt{display:none}}

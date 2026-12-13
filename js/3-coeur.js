@@ -2522,6 +2522,7 @@ function fillDetail() {
           (String(S.sel.interventions || '').startsWith('t:') && get('taches', S.sel.interventions.slice(2)))
         )) ||
       (S.view === 'taches' && !!get('taches', S.sel.taches)) ||
+      (S.view === 'kks' && !!getKks(S.sel.kks)) ||
       (S.view === 'lieux' && !!getLieu(S.sel.lieux))
   );
   /* Téléphone : en ouvrant une fiche, on la montre depuis son début */

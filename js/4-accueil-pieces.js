@@ -164,11 +164,11 @@ VIEWS.accueil = {
       const it = x => {
         const t = x.tacheId && get('taches', x.tacheId);
         return t
-          ? `<button class="md-it task" data-act="goto" data-view="taches" data-id="${t.id}">${mdot(tMet(t))}${esc(t.titre)}</button>`
+          ? `<span class="md-itw ${doneOn(t, today) ? 'done' : ''}"><button class="md-it task" data-act="goto" data-view="taches" data-id="${t.id}">${mdot(tMet(t))}${esc(t.titre)}</button>${doneOn(t, today) ? `<span class="chip ok">Fait</span>` : `<button class="tick" data-act="plan-done" data-id="${x.id}" aria-label="C’est fait : ${esc(t.titre)}" title="C’est fait">${icon('check')}</button>`}</span>`
           : `<span class="md-it">${esc(x.text)}</span>`;
       };
       myday = `<section class="myday"><div class="md-h"><div class="md-t"><h2>Ma journée</h2>${wxToday()}</div><span class="md-btns"><button class="btn" data-act="signal">${icon('bell')}Signaler un problème</button><button class="md-scan no-desk" data-act="scan">${icon('scan')}<span>Scanner une pièce</span></button><button class="md-scan desk-only" data-act="quick-move" data-type="sortie">${icon('out')}<span>Sortir une pièce</span></button></span></div>
-        ${motHTML()}<div class="md-plan"><span class="md-l">${icon('calendar')}Au planning</span>${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui</span>'}</div>
+        ${motHTML()}<div class="md-plan"><span class="md-l">${icon('calendar')}Au planning</span>${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui</span>'}</div>${pasFaitHTML(me)}
         ${mrows.length ? `<ul class="bt-rows">${mrows.slice(0, 5).join('')}</ul>${mrows.length > 5 ? `<button class="link" data-act="pour-set-go" data-v="p:${me}">Voir mes ${mrows.length} travaux</button>` : ''}` : '<p class="bt-empty">Aucun travail urgent pour vous</p>'}</section>`;
     } else
       myday = `<section class="myday"><div class="md-h"><div class="md-t"><h2>Aujourd’hui</h2>${wxToday()}</div><span class="md-btns"><button class="btn" data-act="signal">${icon('bell')}Signaler un problème</button></span></div>${motHTML()}</section>`;
@@ -200,7 +200,7 @@ VIEWS.accueil = {
       const it = x => {
         const t = x.tacheId && get('taches', x.tacheId);
         return t
-          ? `<button class="md-it task" data-act="goto" data-view="taches" data-id="${t.id}">${mdot(tMet(t))}${esc(t.titre)}</button>`
+          ? `<span class="md-itw ${doneOn(t, today) ? 'done' : ''}"><button class="md-it task" data-act="goto" data-view="taches" data-id="${t.id}">${mdot(tMet(t))}${esc(t.titre)}</button>${doneOn(t, today) ? `<span class="chip ok">Fait</span>` : `<button class="tick" data-act="plan-done" data-id="${x.id}" aria-label="C’est fait : ${esc(t.titre)}" title="C’est fait">${icon('check')}</button>`}</span>`
           : `<span class="md-it">${esc(x.text)}</span>`;
       };
       const dt = new Date(today + 'T12:00:00'),
@@ -210,7 +210,7 @@ VIEWS.accueil = {
         <h1 class="mh-h">${DAYN[(dt.getDay() + 6) % 7]} ${dt.getDate()} ${MOIS_L[dt.getMonth()]}</h1>
         <p class="mh-date">Semaine ${isoWeek(today)}</p>
         ${motHTML('mh-mot')}
-        ${mp ? `<section class="mh-card"><p class="mh-lbl">Au planning aujourd’hui</p><div class="md-plan">${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui</span>'}</div></section>` : ''}
+        ${mp ? `<section class="mh-card"><p class="mh-lbl">Au planning aujourd’hui</p><div class="md-plan">${absent ? '<span class="md-it abs">Pas au planning aujourd’hui</span>' : items.length ? items.map(it).join('') : '<span class="muted">Rien de noté pour aujourd’hui</span>'}</div>${pasFaitHTML(me)}</section>` : ''}
         <p class="mh-lbl">${me ? 'Mes travaux' : 'Travaux urgents'}</p>
         ${rows.length || reps.length ? `<ul class="mh-card mh-list">${rows.slice(0, 6).join('')}${reps.map(rrow).join('')}</ul>${rows.length > 6 ? `<button class="mh-more" data-act="pour-set-go" data-v="${me ? 'p:' + me : ''}">Voir les ${rows.length} travaux ›</button>` : ''}` : `<div class="mh-card mh-ok">${icon('check')}<span>Rien d’urgent${me ? ' pour vous' : ''}.</span></div>`}
         <button class="mh-card mh-signal" data-act="signal">${icon('bell')}<span>Signaler un problème</span></button>

@@ -1224,15 +1224,14 @@ VIEWS.kks = {
       allI = S.kAll === k.id;
     const stat = (n, t, sub, tone = '') =>
       `<div class="kst ${tone}"><b>${n}</b><span>${t}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
-    return `${S.q.kks || S.arch.kks ? '' : `<button class="btn small back" data-act="kks-back">${icon('chev')}${sysEff(k.code) ? `${sysEff(k.code)} ${esc(sysName(sysEff(k.code)))}` : 'Retour'}</button>`}${archBanner('kks', k)}
-      <div class="pd-head"><span class="kks big">${esc(k.code)}</span><div class="pd-tools"><button class="btn small" data-act="edit-kks" data-id="${k.id}">${icon('edit')}Modifier</button><button class="btn small" data-act="new-tache" data-kks="${k.id}">${icon('plus')}Travail</button>${toolBtn(k.arch ? ['unarch', 'Restaurer l’équipement', 'archive', {col: 'kks', id: k.id}] : ['arch', 'Archiver l’équipement', 'archive', {col: 'kks', id: k.id}])}</div></div>
+    return `${S.q.kks || S.arch.kks ? `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour</button>` : `<button class="btn small back" data-act="kks-back">${icon('chev')}${sysEff(k.code) ? `${sysEff(k.code)} ${esc(sysName(sysEff(k.code)))}` : 'Retour'}</button>`}${archBanner('kks', k)}
+      <div class="pd-head"><span class="kks big">${esc(k.code)}</span><div class="pd-tools"><button class="btn small" data-act="edit-kks" data-id="${k.id}">${icon('edit')}Modifier</button>${niveau() >= 1 ? `<button class="btn small k-newt" data-act="new-tache" data-kks="${k.id}">${icon('plus')}Travail</button>` : ''}${toolBtn(k.arch ? ['unarch', 'Restaurer l’équipement', 'archive', {col: 'kks', id: k.id}] : ['arch', 'Archiver l’équipement', 'archive', {col: 'kks', id: k.id}])}</div></div>
       <h2 class="pd-title">${esc(k.designation)}</h2>
       <p class="pd-sub">${sysEff(k.code) ? `<button class="link" data-act="sys-sel" data-sys="${sysEff(k.code)}">${esc(sysLabel(k.code))}</button>` : '<span class="muted">Sans système</span>'}${k.aic ? ` · AIC <span class="aic">${esc(k.aic)}</span>` : ''}</p>
       <div class="kstats">${stat(ps.length, plural(ps.length, 'pièce de rechange', 'pièces de rechange'), ps.length ? `${inStock} en stock` : '', ps.length && !inStock ? 'bad' : '')}${stat(ints.length, plural(ints.length, 'rapport', 'rapports'), ints[0] ? `dernier le ${fmtD(ints[0].date)}` : '')}${stat(ts.length, plural(ts.length, 'travail', 'travaux'), nxt ? `prochaine le ${fmtD(nxt.prochaine)}` : '', nxt && daysTo(nxt.prochaine) < 0 ? 'bad' : '')}</div>
-      <div class="kacts"><button class="btn primary" data-act="new-int" data-kks="${k.id}">${icon('report')}Nouveau rapport</button><button class="btn" data-act="new-tache" data-kks="${k.id}">${icon('check')}Nouveau travail</button></div>
-      ${ts.length ? `<section class="pd-sec"><h3>${icon('repeat')}Tâches</h3><div class="tbl-wrap"><table class="tbl compact"><tbody>${ts.map(t => tacheRow(t, false)).join('')}</tbody></table></div></section>` : ''}
-
-      <section class="pd-sec"><h3>${icon('report')}Rapports <span class="muted">${ints.length || ''}</span></h3>${ints.length ? intTable(allI ? ints : ints.slice(0, 6), true) + (ints.length > 6 ? `<button class="link" data-act="k-all" data-id="${k.id}">${allI ? 'Réduire' : `Voir les ${ints.length} rapports`}</button>` : '') : '<p class="empty-line">Aucun rapport sur cet équipement</p>'}</section>
+      <div class="kacts kbig"><button class="btn kb-sig" data-act="signal" data-kks="${k.id}">${icon('bell')}<span>Signaler un problème</span></button><button class="btn primary kb-fait" data-act="new-int" data-kks="${k.id}">${icon('report')}<span>J’ai fait un travail</span></button></div>
+      <section class="pd-sec"><h3>${icon('report')}${allI ? 'Rapports' : 'Les derniers rapports'} <span class="muted">${ints.length || ''}</span></h3>${ints.length ? intTable(allI ? ints : ints.slice(0, 3), true) + (ints.length > 3 ? `<button class="link" data-act="k-all" data-id="${k.id}">${allI ? 'Réduire' : `Voir les ${ints.length} rapports`}</button>` : '') : '<p class="empty-line">Aucun rapport sur cet équipement</p>'}</section>
+      ${ts.length ? `<section class="pd-sec"><h3>${icon('repeat')}Travaux</h3><div class="tbl-wrap"><table class="tbl compact"><tbody>${ts.map(t => tacheRow(t, false)).join('')}</tbody></table></div></section>` : ''}
       <section class="pd-sec"><h3>${icon('box')}Pièces de rechange <span class="muted">${ps.length || ''}</span></h3>
         ${
           ps.length
@@ -1264,17 +1263,21 @@ function demandeHTML(t) {
       : '<p class="muted">En attente du responsable du métier</p>'
   }</div>`;
 }
-function signalDialog() {
+function signalDialog(kksId) {
+  const k0 = kksId ? getKks(kksId) : null;
   const groups = METIERS.map(([k, lbl]) => [k, lbl, db.listes.groupes.find(g => metOf(g) === k)]).filter(x => x[2]);
   const mine = metOf(getPers(meId())?.groupe);
   dialog({
     title: 'Signaler un problème',
     saveLabel: 'Envoyer',
-    body: `<label>Quel est le problème ?<input name="titre" required placeholder="ex. Fuite d’huile sous la pompe P2"></label>
-      <label>Où ? <span class="muted">(repère KKS, facultatif)</span><input name="kks" data-id="" placeholder="Code ou nom de l’équipement"></label>
+    cls: 'rdlg sdlg',
+    body: `${k0 ? `<p class="s-mach">${icon('plant')}<b>${esc(k0.designation || k0.code)}</b> <span class="kc">${esc(k0.code)}</span></p>` : ''}
+      <section class="r-fait"><label for="s-titre">Quel est le problème ?</label><textarea id="s-titre" name="titre" rows="3" required placeholder="ex. Fuite d’huile sous la pompe"></textarea>
+      <div class="r-acts">${HAS_DICT ? `<button type="button" class="btn r-dict" data-dict="titre" aria-label="Dicter le problème">${icon('mic')}<span>Dicter</span></button>` : ''}<label class="btn r-photo">${icon('camera')}<span>Photo</span><input type="file" accept="image/*" capture="environment" data-photo-pick hidden></label></div>
+      <div data-phwrap>${photoStrip([], {}, false)}</div></section>
+      <label ${k0 ? 'hidden' : ''}>Sur quel équipement ? <span class="muted">(facultatif)</span><input name="kks" data-id="${k0 ? k0.id : ''}" value="${k0 ? esc(kksLabel(k0)) : ''}" placeholder="Code ou nom de l’équipement"></label>
       <fieldset><legend>Pour quel métier ?</legend><div class="prio-pick">${groups.map(([k, lbl, g]) => `<label class="prio-o"><input type="radio" name="grp" value="${esc(g)}" ${k === mine ? 'checked' : ''}><span>${mdot(k)}${lbl}</span></label>`).join('')}</div></fieldset>
-      <label class="toggle"><input type="checkbox" name="urgent"> C’est urgent</label>
-      <fieldset><legend>Photo <span class="muted">(facultatif)</span></legend><div data-phwrap>${photoStrip([], {}, true)}</div></fieldset>`,
+      <label class="toggle"><input type="checkbox" name="urgent"> C’est urgent</label>`,
     onOpen(f, d) {
       d._photos = [];
       combo(f.elements.kks, {
@@ -1292,7 +1295,7 @@ function signalDialog() {
         if (!inp || !inp.files?.length) return;
         try {
           for (const fl of inp.files) d._photos.push(await photoUpload(fl, 'demandes'));
-          $('[data-phwrap]', d).innerHTML = photoStrip(d._photos, {}, true);
+          $('[data-phwrap]', d).innerHTML = photoStrip(d._photos, {}, false);
         } catch (er) {
           toast(er.message, 'bad');
         }
