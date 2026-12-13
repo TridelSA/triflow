@@ -191,7 +191,25 @@ function planCorners(o, grow = 0) {
     [-L, D]
   ].map(([u, v]) => [o.x + u * c - v * s, o.y + u * s + v * c]);
 }
-const planIso = (x, y, z) => [(x - y) * 0.866 * PL_S, ((x + y) * 0.5 - z) * PL_S];
+/* PL_ROT : la caméra tourne autour du local (fiche pièce, rangée tournée vers le fond) : {c, s, cx, cy} */
+let PL_ROT = null;
+const planIso = (x, y, z) => {
+  if (PL_ROT) {
+    const u = x - PL_ROT.cx,
+      v = y - PL_ROT.cy;
+    x = PL_ROT.cx + u * PL_ROT.c - v * PL_ROT.s;
+    y = PL_ROT.cy + u * PL_ROT.s + v * PL_ROT.c;
+  }
+  return [(x - y) * 0.866 * PL_S, ((x + y) * 0.5 - z) * PL_S];
+};
+/** Un sens (vecteur) tourné comme la caméra. */
+const plRv = (x, y) => (PL_ROT ? [x * PL_ROT.c - y * PL_ROT.s, x * PL_ROT.s + y * PL_ROT.c] : [x, y]);
+/** Angle de la caméra pour voir l'avant d'une rangée : la rangée est vue comme une rangée droite, le moins de tour possible. */
+function planYaw(o) {
+  const n = a => (((a % 360) + 540) % 360) - 180,
+    c = [n(-o.a), n(-o.a - 90)].sort((p, q) => Math.abs(p) - Math.abs(q))[0];
+  return Math.abs(c) < 1 ? 0 : Math.round(c);
+}
 const ptsS = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
 /** Petit nom d'une rangée sur le plan. */
 const planLbl = R => (R.arm ? R.row.replace(/^armoire\s*/i, 'Arm. ') : R.gen ? R.row : R.row).slice(0, 16);
@@ -230,7 +248,7 @@ function planDoorSVG(d) {
       planIso(A[0] + (d.u[0] * Math.cos(a) + d.n[0] * Math.sin(a)) * d.L, A[1] + (d.u[1] * Math.cos(a) + d.n[1] * Math.sin(a)) * d.L, 0)
     );
   }
-  return `<g class="pl-door${d.m === 'b' || d.m === 'r' ? ' f' : ''}"><polyline class="pl-swing" points="${ptsS(arc)}"/><polyline class="pl-dframe" points="${ptsS(
+  return `<g class="pl-door${(d.f ?? (d.m === 'b' || d.m === 'r')) ? ' f' : ''}"><polyline class="pl-swing" points="${ptsS(arc)}"/><polyline class="pl-dframe" points="${ptsS(
     [planIso(A[0], A[1], 0), planIso(A[0], A[1], DH), planIso(B[0], B[1], DH), planIso(B[0], B[1], 0)]
   )}"/><polygon class="pl-leaf" points="${ptsS([planIso(A[0], A[1], 0), planIso(A[0], A[1], DH - 0.04), planIso(T[0], T[1], DH - 0.04), planIso(T[0], T[1], 0)])}"/></g>`;
 }
@@ -245,7 +263,17 @@ function planScanSet(ids) {
   );
   PL_SCAN = R ? {k: R.key, t: Date.now()} : null;
 }
-function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
+function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null, opt = null) {
+  const {w, h} = planLayout(salleId),
+    yaw = opt?.yaw || 0;
+  PL_ROT = yaw ? {c: Math.cos((yaw * Math.PI) / 180), s: Math.sin((yaw * Math.PI) / 180), cx: w / 2, cy: h / 2} : null;
+  try {
+    return planIsoSVG0(salleId, hi, cls, zoom, marks, opt);
+  } finally {
+    PL_ROT = null;
+  }
+}
+function planIsoSVG0(salleId, hi, cls, zoom, marks, opt) {
   const {rows, w, h} = planLayout(salleId);
   if (!rows.length) return '';
   const pts = [];
@@ -257,12 +285,40 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
     g += `<line class="pl-grid" x1="${planIso(x, 0, 0)[0]}" y1="${planIso(x, 0, 0)[1]}" x2="${planIso(x, h, 0)[0]}" y2="${planIso(x, h, 0)[1]}"/>`;
   for (let y = 1; y < h; y++)
     g += `<line class="pl-grid" x1="${planIso(0, y, 0)[0]}" y1="${planIso(0, y, 0)[1]}" x2="${planIso(w, y, 0)[0]}" y2="${planIso(w, y, 0)[1]}"/>`;
-  g += `<polygon class="pl-wall" points="${ptsS([planIso(0, 0, 0), planIso(w, 0, 0), planIso(w, 0, 1.3), planIso(0, 0, 1.3)])}"/>`;
-  g += `<polygon class="pl-wall l" points="${ptsS([planIso(0, 0, 0), planIso(0, h, 0), planIso(0, h, 1.3), planIso(0, 0, 1.3)])}"/>`;
+  // murs du fond : ceux qui tournent le dos à la caméra (les deux du haut sans rotation)
+  for (const [a, b, n] of [
+    [
+      [0, 0],
+      [w, 0],
+      [0, -1]
+    ],
+    [
+      [w, 0],
+      [w, h],
+      [1, 0]
+    ],
+    [
+      [w, h],
+      [0, h],
+      [0, 1]
+    ],
+    [
+      [0, h],
+      [0, 0],
+      [-1, 0]
+    ]
+  ]) {
+    const [nx, ny] = plRv(...n);
+    if (nx + ny < -0.001)
+      g += `<polygon class="pl-wall${nx < ny ? ' l' : ''}" points="${ptsS([planIso(...a, 0), planIso(...b, 0), planIso(...b, 1.3), planIso(...a, 1.3)])}"/>`;
+  }
   // portes : celles du fond (murs dessinés) sous les rangées, celles de devant par-dessus
-  const doors = planDoors(salleId, w, h);
+  const doors = planDoors(salleId, w, h).map(d => {
+    const [nx, ny] = plRv(...d.n);
+    return {...d, f: nx + ny <= 0};
+  });
   g += doors
-    .filter(d => d.m === 't' || d.m === 'l')
+    .filter(d => !d.f)
     .map(planDoorSVG)
     .join('');
   /* ouvert par un scan (PL_SCAN) : le chemin à pied depuis la porte la plus proche, le long de l'allée,
@@ -285,7 +341,7 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
     g += `<polyline class="pl-route pl-walk" points="${ptsS(W)}"/><circle class="pl-start" cx="${W[0][0].toFixed(1)}" cy="${W[0][1].toFixed(1)}" r="3"/>`;
   }
   // rangées, de la plus éloignée à la plus proche
-  const sorted = [...rows].sort((a, b) => a.x + a.y - (b.x + b.y));
+  const sorted = [...rows].sort((a, b) => planIso(a.x, a.y, 0)[1] - planIso(b.x, b.y, 0)[1]);
   let pin = '',
     hp = null,
     hb = null;
@@ -297,8 +353,7 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
     for (let i = 0; i < 4; i++) {
       const a = c[i],
         b = c[(i + 1) % 4],
-        nx = b[1] - a[1],
-        ny = -(b[0] - a[0]); // normale extérieure (coins dans le sens du tour)
+        [nx, ny] = plRv(b[1] - a[1], -(b[0] - a[0])); // normale extérieure (coins dans le sens du tour), vue de la caméra
       if (nx + ny <= 0.001) continue;
       const face = [planIso(a[0], a[1], 0), planIso(b[0], b[1], 0), planIso(b[0], b[1], o.H), planIso(a[0], a[1], o.H)];
       f += `<polygon class="pl-side ${nx > ny ? 'dk' : ''}" points="${ptsS(face)}"/>`;
@@ -355,7 +410,7 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
   }
   pin =
     doors
-      .filter(d => d.m === 'b' || d.m === 'r')
+      .filter(d => d.f)
       .map(planDoorSVG)
       .join('') + pin;
   for (const d of doors) pts.push(planIso(d.p[0] + d.n[0] * d.L, d.p[1] + d.n[1] * d.L, 0), planIso(d.p[0], d.p[1], 1.1));
@@ -389,7 +444,12 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null) {
       ty = y0 + vh / 2 - z * (hb[1] + bh / 2);
     cam = `transform-origin:0 0;transform:translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${z.toFixed(2)})`;
   }
-  return `<div class="plan-iso ${cls}${cam ? ' pl-zm' : ''}" data-anim="${esc(hi || '')}"><svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${vw.toFixed(0)} ${vh.toFixed(0)}" role="img" aria-label="Plan du local ${esc(salleCode(getSalle(salleId)))}">${cam ? `<g class="pl-cam" style="${cam}">${g}${pin}</g>` : g + pin}</svg></div>`;
+  if (opt) opt.res = {g: g + pin, hb};
+  // rangée tournée vers le fond : la caméra tournera autour du local en s'approchant (planOrbit)
+  const ho2 = cam && rows.find(o => o.R.key === hi),
+    yw = ho2 ? planYaw(ho2) : 0,
+    orb = yw ? ` data-yaw="${yw}" data-salle="${esc(salleId)}" data-mk="${esc(marks ? JSON.stringify(marks) : '')}"` : '';
+  return `<div class="plan-iso ${cls}${cam ? ' pl-zm' : ''}" data-anim="${esc(hi || '')}"${orb}><svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${vw.toFixed(0)} ${vh.toFixed(0)}"${yw ? ` data-own="${esc(hi + '|' + yw)}"` : ''} role="img" aria-label="Plan du local ${esc(salleCode(getSalle(salleId)))}">${cam ? `<g class="pl-cam" style="${cam}">${g}${pin}</g>` : g + pin}</svg></div>`;
 }
 /* ---------- Fiche pièce / emplacement : une case, trois vues (local entier → zoom sur le rayon → rayon dessiné) ----------
    L'état vit en propriété JS (sc._v) : morph() efface les attributs à chaque mise à jour, planAnim() les remet. */
@@ -397,11 +457,84 @@ const SCN = ['room', 'zoom', 'rayon'];
 const scnCalm = () => !!window._noFilm || matchMedia('(prefers-reduced-motion: reduce)').matches; // _noFilm : pour le test
 const scnKeep = sc => {
   sc.dataset.v = sc._v;
+  sc.classList.toggle('pv-orb', !!sc.querySelector('.pl-zm svg')?._own);
   sc.classList.toggle('pv-user', !!sc._user);
   sc.classList.toggle('pv-hold', !!sc._hold);
 };
 const plKeep = p => p.classList.add('go');
+/* Rangée tournée vers le fond (armoire tournée de 180°…) : en s'approchant, la caméra tourne autour du local pour
+   arriver devant la rangée (demande de Thomas, décembre 2026). Le plan est redessiné à chaque image (planIsoSVG, opt.yaw) ;
+   pendant ce temps svg._own = clé : morph() garde ce dessin. to = vers le rayon (true) ou vers le local entier. */
+function planOrbit(sc, to, anim) {
+  const p = sc.querySelector('.plan-iso.pl-zm[data-yaw]'),
+    svg = p?.querySelector('svg'),
+    g = svg?.querySelector('.pl-cam');
+  if (!g) return;
+  const Y = +p.dataset.yaw,
+    from = svg._own ? svg._yv : 0,
+    goal = to ? Y : 0;
+  cancelAnimationFrame(svg._raf);
+  if (from === goal && !anim) return;
+  if (!svg._own) {
+    svg._g0 = g.innerHTML;
+    svg._s0 = g.getAttribute('style');
+  }
+  svg._own = svg.getAttribute('data-own');
+  sc.classList.add('pv-orb');
+  const sid = p.dataset.salle,
+    hi = p.dataset.anim,
+    mk = p.dataset.mk ? JSON.parse(p.dataset.mk) : null,
+    vb = svg.viewBox.baseVal,
+    cx = vb.x + vb.width / 2,
+    cy = vb.y + vb.height / 2,
+    ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+    frame = (yaw, e) => {
+      const o = {yaw};
+      planIsoSVG(sid, hi, '', true, mk, o);
+      if (!o.res?.hb) return;
+      const hb = o.res.hb,
+        bw = hb[2] - hb[0],
+        bh = hb[3] - hb[1],
+        z = Math.min(6, Math.max(1, Math.min(vb.width / (bw * 1.4), vb.height / (bh * 1.4)))),
+        s = 1 + (z - 1) * e,
+        fx = cx + (hb[0] + bw / 2 - cx) * e,
+        fy = cy + (hb[1] + bh / 2 - cy) * e;
+      g.innerHTML = o.res.g;
+      g.setAttribute(
+        'style',
+        `transform-origin:0 0;transform:translate(${(cx - s * fx).toFixed(1)}px,${(cy - s * fy).toFixed(1)}px) scale(${s.toFixed(3)})`
+      );
+      svg._yv = yaw;
+    },
+    done = () => {
+      if (goal) return;
+      // revenu au local entier : le dessin d'origine, la main rendue au CSS
+      g.innerHTML = svg._g0;
+      g.setAttribute('style', svg._s0);
+      svg._own = null;
+      sc.classList.remove('pv-orb');
+    };
+  if (!anim) {
+    if (goal) frame(goal, 1);
+    return done();
+  }
+  const e0 = to ? 0 : 1,
+    ms = sc._user ? 1100 : 2000,
+    t0 = performance.now();
+  frame(from, e0); // tout de suite : pas d'image avec l'ancien cadrage
+  const step = now => {
+    if (!svg.isConnected || svg._own !== svg.getAttribute('data-own')) return;
+    const t = Math.min(1, (now - t0) / ms),
+      ty = ease(Math.min(1, t / 0.8)), // la caméra tourne d'abord…
+      tz = ease(Math.max(0, (t - 0.15) / 0.85)); // …et s'approche en même temps, un peu après
+    frame(from + (goal - from) * ty, e0 + ((to ? 1 : 0) - e0) * tz);
+    if (t < 1) svg._raf = requestAnimationFrame(step);
+    else done();
+  };
+  svg._raf = requestAnimationFrame(step);
+}
 function sceneSet(sc, v, now) {
+  const prev = sc._v;
   if (v === 'rayon' && sc._hold) {
     // le rayon caché pendant le plan (voir hlMount) : on le rend au moment où il apparaît
     sc._hold = false;
@@ -423,6 +556,8 @@ function sceneSet(sc, v, now) {
     void sc.offsetWidth;
     sc.classList.remove('pv-now');
   }
+  if (prev !== v && sc.querySelector('.pl-zm[data-yaw]'))
+    planOrbit(sc, v !== 'room', !now && !scnCalm() && (prev === 'room' || v === 'room') && prev !== 'rayon' && v !== 'rayon');
 }
 function sceneStop(sc) {
   for (const t of sc._tm || []) clearTimeout(t);
@@ -527,6 +662,7 @@ function sceneStep(sc, d) {
 function planAnim() {
   for (const el of $$('.plan-iso')) {
     const sc = el.closest('.pv-scene');
+    if (sc && !el.querySelector('svg')?._own) sc.classList.remove('pv-orb'); // dessin tourné remplacé par morph()
     if (el._played === el.dataset.anim) {
       // propriété JS : morph() ne l'efface pas (un attribut serait retiré à chaque mise à jour)
       if (sc?._v && sc.dataset.v !== sc._v) sceneSet(sc, sc._v, true);

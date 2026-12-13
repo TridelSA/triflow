@@ -696,6 +696,15 @@ async def main():
         # Plan des locaux : le local en 3D (rangée allumée), réglé dans Options (glisser, tourner)
         await pg.evaluate("window._noFilm = false; S.sel.lieux = null; S.etg = etgAllRows().find(R => R.row === 'A').key; render()"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("document.querySelectorAll('.placeholder .plan-iso .pl-row').length >= 2 && document.querySelectorAll('.placeholder .plan-iso .pl-hi').length === 1 && !!document.querySelector('.placeholder .plan-iso .pl-pin')"), 'plan du local : toutes les rangées, celle affichée allumée avec l’épingle')
+        # rangées tournées vers le fond : la caméra tourne autour du local en s'approchant
+        sav = await pg.evaluate("""(() => { const R = etgAllRows().find(R => R.row === 'A'), sid = R.salleId, L = planLayout(sid), old = JSON.stringify(db.reglages.plans || {});
+          const p = {}; for (const o of L.rows) p[o.R.key] = {x: o.x, y: o.y, a: 180};
+          tx(() => { db.reglages.plans = {...(db.reglages.plans || {}), [sid]: {w: L.w, h: L.h, p}}; }); go('pieces', 'p1'); return old; })()""")
+        await pg.wait_for_timeout(4000)
+        ok(await pg.evaluate("(p => !!p && +p.dataset.yaw === 90 && p.querySelector('svg')._yv === 90 && document.querySelector('.pv-scene').classList.contains('pv-orb'))(document.querySelector('.pl-zm[data-yaw]'))"), 'fiche pièce : rangée tournée de 180° = la caméra tourne autour du local pour arriver devant')
+        await pg.evaluate("document.querySelector('.pv-loc').click()"); await pg.wait_for_timeout(2400)
+        ok(await pg.evaluate("document.querySelector('.pv-scene').dataset.v === 'room' && !document.querySelector('.pl-zm svg')._own && !document.querySelector('.pv-scene').classList.contains('pv-orb')"), 'fiche pièce : retour au local = la caméra revient à sa place')
+        await pg.evaluate("old => { tx(() => { db.reglages.plans = JSON.parse(old); }); go('lieux'); }", sav); await pg.wait_for_timeout(300)
         await pg.evaluate("go('pieces', 'p1')"); await pg.wait_for_timeout(300)
         d0 = await pg.evaluate("document.querySelectorAll('.pv-etg [data-hairline] svg path.dash').length")
         ok(await pg.evaluate("document.querySelector('.pv-scene').dataset.v === 'room' && !!document.querySelector('.pv-etg .plan-iso.pl-zm.go .pl-cam .pl-hi') && !!document.querySelector('.pv-etg .plan-iso .pl-pin') && /scale/.test(document.querySelector('.pl-cam').style.transform)"), 'fiche pièce : d’abord le local entier, l’épingle sur la rangée')
@@ -792,6 +801,7 @@ async def main():
         await pg.evaluate("S.gpsTo = 'E2.03'; render()"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("(r => r && r.legs.length === 2 && r.st.id === 'A' && r.up === 1)(gpsCur().r) && /Escalier A : monter au E2/.test(document.querySelector('.gp-steps').textContent) && !!document.querySelector('.gp-st.on')"), 'GPS : d’un étage à l’autre par l’escalier')
         await capture('ordi-gps')
+        ok(await pg.evaluate("(() => { const st = GPS.meta.stairs; GPS.meta.stairs = [{id: 'L', k: 'asc', n: 'Ascenseur', f: {E1: [37, 14], E2: [37, 14]}}]; GPS.t++; const r = gpsCur().r; render(); const t = document.querySelector('.gp-steps').textContent; GPS.meta.stairs = st; GPS.t++; render(); return !!r && r.hops[0].s.id === 'L' && /Ascenseur : monter au E2/.test(t); })()"), 'GPS : par l’ascenseur quand il n’y a que lui')
         await pg.evaluate("S.gpsF = 'E1'; S.gpsTo = ''; render()"); await pg.wait_for_timeout(300)
         await pg.click('.gp-room[data-room="E1.03"] circle', force=True); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("S.gpsTo === 'E1.03' && !!gpsCur().r"), 'GPS : toucher un local sur le plan = y aller')

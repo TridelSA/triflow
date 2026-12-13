@@ -3026,7 +3026,9 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 .pv-scene .pl-cam *{vector-effect:non-scaling-stroke}
 .pv-scene .pl-cam{transition:transform 1.9s cubic-bezier(.45,0,.2,1)}
 .pv-scene.pv-user .pl-cam{transition-duration:1s}
-.pv-scene[data-v=room] .pl-cam{transform:none !important}
+.pv-scene[data-v=room]:not(.pv-orb) .pl-cam{transform:none !important}
+/* la caméra tourne autour du local (planOrbit) : JS dessine chaque image, sans transition ni animation CSS */
+.pv-scene.pv-orb .pl-cam,.pv-scene.pv-orb .pl-cam *{transition:none !important;animation:none !important}
 .pv-scene[data-v=room] .plan-iso,.pv-scene[data-v=zoom] .plan-iso{opacity:1}
 .pv-scene[data-v=room] .plan-iso svg,.pv-scene[data-v=zoom] .plan-iso svg{transform:none}
 .pv-scene .hl-etagere{transition:opacity .7s ease,scale .9s cubic-bezier(.2,.8,.2,1)}
@@ -3324,6 +3326,7 @@ fieldset.prep legend .ico{width:15px;height:15px}
 .gp-room:hover circle{stroke:var(--accent);stroke-opacity:1}
 .gp-st path{stroke:var(--ink);stroke-opacity:.18;stroke-dasharray:1.5 1.5;stroke-width:.8px;vector-effect:non-scaling-stroke}
 .gp-st text{font:600 calc(var(--k,.3) * 11px) var(--f-body);fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+.gp-st.asc path{stroke-dasharray:4 2}
 .gp-st.on path{stroke:var(--accent);stroke-opacity:1;stroke-dasharray:none;stroke-width:3px}
 .gp-st.on text{fill:var(--accent-ink)}
 /* le chemin : un trait vert qui se dessine, un halo pâle, un point qui avance */

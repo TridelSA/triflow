@@ -28,6 +28,7 @@ async function gpsLoad(force) {
     }
     GPS.f = f;
     GPS.meta = meta;
+    GPS.cc = {};
   } catch (e) {
     GPS.err = String((e && e.message) || e);
   }
@@ -55,7 +56,28 @@ function gpsDecode(d) {
     const x = j % gw;
     C[j] = (x > 0 && !W[j - 1]) || (x < gw - 1 && !W[j + 1]) || !W[j - gw] || !W[j + gw] ? 3 : 2;
   }
-  return {...d, W, C};
+  /* morceaux reliés : un point posé dans un vide ou un recoin va au morceau assez grand le plus proche (B = 1) */
+  const B = new Uint8Array(n),
+    seen = new Uint8Array(n),
+    q = new Int32Array(n);
+  for (let j = 0; j < n; j++) {
+    if (!W[j] || seen[j]) continue;
+    let h = 0,
+      t = 0;
+    q[t++] = j;
+    seen[j] = 1;
+    while (h < t) {
+      const u = q[h++],
+        x = u % gw;
+      for (const v of [x > 0 ? u - 1 : -1, x < gw - 1 ? u + 1 : -1, u - gw, u + gw])
+        if (v >= 0 && v < n && W[v] && !seen[v]) {
+          seen[v] = 1;
+          q[t++] = v;
+        }
+    }
+    if (t * d.g * d.g >= 40) for (let i = 0; i < t; i++) B[q[i]] = 1;
+  }
+  return {...d, W, C, B};
 }
 /* Étages de Tridel, du plus bas au plus haut (Thomas, décembre 2026) */
 const GPS_ORDRE = ['S3', 'S2', 'S1', 'R0', 'E1', 'E2', 'E3', 'E4', 'E5', 'E6'];
@@ -98,14 +120,16 @@ function gpsNear(F, x, y) {
   const g = F.g,
     cx = Math.round(x / g - 0.5),
     cy = Math.round(y / g - 0.5);
-  for (let d = 0; d < 80; d++)
-    for (let dy = -d; dy <= d; dy++)
-      for (let dx = -d; dx <= d; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
-        const X = cx + dx,
-          Y = cy + dy;
-        if (X >= 0 && Y >= 0 && X < F.gw && Y < F.gh && F.W[Y * F.gw + X]) return Y * F.gw + X;
-      }
+  // d'abord une case d'un grand morceau (jusqu'à 25 m), sinon n'importe quelle case libre
+  for (const M of [F.B || F.W, F.W])
+    for (let d = 0; d < 100; d++)
+      for (let dy = -d; dy <= d; dy++)
+        for (let dx = -d; dx <= d; dx += dy === -d || dy === d ? 1 : 2 * d) {
+          const X = cx + dx,
+            Y = cy + dy;
+          if (X >= 0 && Y >= 0 && X < F.gw && Y < F.gh && M[Y * F.gw + X]) return Y * F.gw + X;
+          if (!d) break;
+        }
   return -1;
 }
 /* Plus courts chemins depuis une case (tas binaire sur tableaux typés) ; s'arrête à la case visée si donnée */
@@ -203,7 +227,28 @@ function gpsPath(F, D, to) {
   }
   return out.map(xy);
 }
-/* Itinéraire complet : même étage, ou par l'escalier le plus court entre les deux étages */
+/* Itinéraire complet. Escaliers et ascenseurs (meta.stairs, k = 'esc' | 'asc') : on cherche le trajet le plus rapide,
+   même avec un changement en route (monter par l'escalier F, traverser, reprendre le monte-charge A…).
+   Coûts en secondes : marche 1,2 m/s, escalier 18 s par étage, ascenseur 45 s d'attente + 6 s par étage. */
+const GPS_V = {esc: [0, 18], asc: [45, 6]};
+const gpsLift = s => s.k === 'asc';
+const gpsVert = (s, n) => (GPS_V[s.k] || GPS_V.esc)[0] + (GPS_V[s.k] || GPS_V.esc)[1] * n;
+/** Distances (m) d'un escalier aux autres sur un étage, gardées en mémoire tant que les plans ne changent pas. */
+function gpsLinks(f, s) {
+  const k = `${GPS.t}|${f}|${s.id}`;
+  GPS.cc = GPS.cc || {};
+  if (GPS.cc[k]) return GPS.cc[k];
+  const F = GPS.f[f],
+    c = gpsNear(F, ...s.f[f]),
+    D = gpsDij(F, c),
+    out = {};
+  for (const o of GPS.meta?.stairs || []) {
+    if (o === s || !o.f?.[f]) continue;
+    const d = D.dist[gpsNear(F, ...o.f[f])];
+    if (isFinite(d)) out[o.id] = d * F.g;
+  }
+  return (GPS.cc[k] = out);
+}
 function gpsRoute(a, b) {
   const FA = GPS.f[a.f],
     FB = GPS.f[b.f];
@@ -211,33 +256,82 @@ function gpsRoute(a, b) {
   const sa = gpsNear(FA, a.x, a.y),
     sb = gpsNear(FB, b.x, b.y);
   if (sa < 0 || sb < 0) return null;
-  if (a.f === b.f) {
-    const D = gpsDij(FA, sa, sb);
-    if (!isFinite(D.dist[sb])) return null;
-    return {legs: [{f: a.f, pts: gpsPath(FA, D, sb)}], m: D.dist[sb] * FA.g, st: null};
-  }
-  const DA = gpsDij(FA, sa),
-    DB = gpsDij(FB, sb);
-  let best = null;
-  for (const s of GPS.meta?.stairs || []) {
-    if (!s.f?.[a.f] || !s.f?.[b.f]) continue;
-    const ca = gpsNear(FA, ...s.f[a.f]),
-      cb = gpsNear(FB, ...s.f[b.f]);
-    if (ca < 0 || cb < 0) continue;
-    const L = DA.dist[ca] * FA.g + DB.dist[cb] * FB.g;
-    if (isFinite(L) && (!best || L < best.L)) best = {s, ca, cb, L};
-  }
-  if (!best) return null;
-  const up = gpsFloors().indexOf(b.f) - gpsFloors().indexOf(a.f);
-  return {
-    legs: [
-      {f: a.f, pts: gpsPath(FA, DA, best.ca)},
-      {f: b.f, pts: gpsPath(FB, DB, best.cb).reverse()}
-    ],
-    m: best.L,
-    st: best.s,
-    up
+  const ST = (GPS.meta?.stairs || []).filter(s => s.f),
+    rank = f => gpsFloors().indexOf(f),
+    DA = gpsDij(FA, sa),
+    DB = a.f === b.f ? DA : gpsDij(FB, sb),
+    cell = (F, s, f) => gpsNear(F, ...s.f[f]);
+  /* petit graphe : départ « S », arrivée « T », et chaque escalier à chaque étage « id|étage » */
+  const best = new Map([['S', 0]]),
+    from = new Map(),
+    open = new Set(['S']);
+  const relax = (n, d, p) => {
+    if (d < (best.get(n) ?? Infinity)) {
+      best.set(n, d);
+      from.set(n, p);
+      open.add(n);
+    }
   };
+  while (open.size) {
+    let u = null;
+    for (const n of open) if (u === null || best.get(n) < best.get(u)) u = n;
+    open.delete(u);
+    if (u === 'T') break;
+    const du = best.get(u);
+    if (u === 'S') {
+      if (a.f === b.f && isFinite(DA.dist[sb])) relax('T', du + (DA.dist[sb] * FA.g) / 1.2, 'S');
+      for (const s of ST)
+        if (s.f[a.f]) {
+          const d = DA.dist[cell(FA, s, a.f)];
+          if (isFinite(d)) relax(`${s.id}|${a.f}`, du + (d * FA.g) / 1.2, 'S');
+        }
+      continue;
+    }
+    const [id, f] = u.split('|'),
+      s = ST.find(x => x.id === id);
+    // arrivée : de cet escalier jusqu'au local
+    if (f === b.f) {
+      const d = DB.dist[cell(FB, s, f)];
+      if (isFinite(d)) relax('T', du + (d * FB.g) / 1.2, u);
+    }
+    // monter ou descendre
+    for (const g of Object.keys(s.f)) if (g !== f && GPS.f[g]) relax(`${id}|${g}`, du + gpsVert(s, Math.abs(rank(g) - rank(f))), u);
+    // changer d'escalier en traversant un étage (seulement si celui-ci ne va pas jusqu'à l'arrivée : calcul plus court)
+    if (f !== a.f && f !== b.f && !s.f[b.f]) for (const [o, m] of Object.entries(gpsLinks(f, s))) relax(`${o}|${f}`, du + m / 1.2, u);
+  }
+  if (!best.has('T')) return null;
+  /* le trajet, étage par étage */
+  const seq = [];
+  for (let n = 'T'; n; n = from.get(n)) seq.unshift(n);
+  if (seq.length === 2)
+    return {legs: [{f: a.f, pts: gpsPath(FA, DA, sb)}], m: DA.dist[sb] * FA.g, st: null, hops: [], up: 0, sec: best.get('T')};
+  const nodes = seq.slice(1, -1).map(n => {
+    const [id, f] = n.split('|');
+    return {s: ST.find(x => x.id === id), f};
+  });
+  const legs = [],
+    hops = [];
+  let m = 0;
+  legs.push({f: a.f, pts: gpsPath(FA, DA, cell(FA, nodes[0].s, a.f))});
+  m += DA.dist[cell(FA, nodes[0].s, a.f)] * FA.g;
+  for (let i = 0; i < nodes.length - 1; i++) {
+    const p = nodes[i],
+      q = nodes[i + 1];
+    if (p.f !== q.f) hops.push({s: p.s, a: p.f, b: q.f});
+    else {
+      // traversée d'un étage, d'un escalier à l'autre
+      const F = GPS.f[p.f],
+        c0 = cell(F, p.s, p.f),
+        c1 = cell(F, q.s, p.f),
+        D = gpsDij(F, c0, c1);
+      legs.push({f: p.f, pts: gpsPath(F, D, c1)});
+      m += D.dist[c1] * F.g;
+    }
+  }
+  const last = nodes[nodes.length - 1];
+  legs.push({f: b.f, pts: gpsPath(FB, DB, cell(FB, last.s, b.f)).reverse()});
+  m += DB.dist[cell(FB, last.s, b.f)] * FB.g;
+  return {legs, m, st: hops[0]?.s || null, hops, up: rank(b.f) - rank(a.f), sec: best.get('T')};
 }
 /* Mémoire du dernier calcul (le dessin se refait souvent : on ne recalcule pas) */
 function gpsCur() {
@@ -374,8 +468,10 @@ function gpsSVG() {
     if (ks.length < 2) continue;
     const p0 = gpsP(...s.f[ks[0]], gpsZ(ks[0])),
       p1 = gpsP(...s.f[ks[ks.length - 1]], gpsZ(ks[ks.length - 1]) + 1.2),
-      used = r && r.st && r.st.id === s.id;
-    h += `<g class="gp-st${used ? ' on' : ''}"><path d="M${F1(p0[0])} ${F1(p0[1])}L${F1(p1[0])} ${F1(p1[1])}"/><text x="${F1(p1[0] + 5 * k)}" y="${F1(p1[1] - 3 * k)}">${used ? 'Escalier ' : ''}${esc(s.id)}</text></g>`;
+      used = !!r?.hops?.some(x => x.s.id === s.id),
+      nm = s.n || `Escalier ${s.id}`;
+    if (!used && r && gpsLift(s)) continue; // ascenseurs : seulement celui du trajet (sinon trop de traits)
+    h += `<g class="gp-st${used ? ' on' : ''}${gpsLift(s) ? ' asc' : ''}"><path d="M${F1(p0[0])} ${F1(p0[1])}L${F1(p1[0])} ${F1(p1[1])}"/><text x="${F1(p1[0] + 5 * k)}" y="${F1(p1[1] - 3 * k)}">${esc(used ? nm : gpsLift(s) ? nm.replace(/ des bureaux$/, '') : s.id)}</text></g>`;
   }
   /* itinéraire : toujours par-dessus (comme un GPS) */
   if (r) {
@@ -419,8 +515,13 @@ function gpsMark(p, kind, k = 0.3) {
 /* ---- Page ---- */
 function gpsSteps(a, b, r) {
   if (!r) return '';
-  const min = Math.max(1, Math.round((r.m / 1.2 + (r.up ? Math.abs(r.up) * 20 : 0)) / 60)),
-    st = r.st ? `<li>${icon('arrow')}Escalier ${esc(r.st.id)} : ${r.up > 0 ? 'monter' : 'descendre'} au ${esc(b.f)}</li>` : '';
+  const min = Math.max(1, Math.round((r.sec || r.m / 1.2) / 60)),
+    st = (r.hops || [])
+      .map(
+        h =>
+          `<li>${icon('arrow')}${esc(h.s.n || `Escalier ${h.s.id}`)} : ${gpsRang(h.b) > gpsRang(h.a) ? 'monter' : 'descendre'} au ${esc(h.b)}</li>`
+      )
+      .join('');
   return `<div class="gp-sum"><b>${num(Math.round(r.m))} m</b><span>≈ ${min} min</span></div>
     <ol class="gp-steps"><li>${icon('person')}Départ : ${esc(a.n)}${a.f ? ` (${esc(a.f)})` : ''}</li>${st}<li>${icon('pin')}Arrivée : ${esc(b.n)}</li></ol>`;
 }

@@ -107,6 +107,11 @@ function morphEl(a, b, skip) {
     if (tag === 'TEXTAREA') return;
   }
   if (skip && a.matches(skip)) return;
+  /* contenu dessiné par une animation (plan qui tourne) : gardé tant qu'il montre la même chose (data-own) */
+  if (a._own) {
+    if (a._own === a.getAttribute('data-own')) return;
+    a._own = null;
+  }
   morphKids(a, b, skip);
   if (tag === 'SELECT' && document.activeElement !== a) {
     const o = [...b.options].findIndex(x => x.hasAttribute('selected'));
