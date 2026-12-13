@@ -3354,3 +3354,7 @@ fieldset.prep legend .ico{width:15px;height:15px}
   .gp-map{height:58vh;min-height:320px}
   .gp-sum b{font-size:var(--t-xl)}
 }
+/* Accueil du téléphone : GPS de l'usine à côté de « Signaler un problème » */
+.mh-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.mh-acts .mh-signal{margin-top:0}
+.mh-gps .ico{color:var(--accent)}

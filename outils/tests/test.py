@@ -785,6 +785,7 @@ async def main():
         await pg.wait_for_timeout(700)
         ok(await pg.evaluate("!!(GPS.f && GPS.f.E1 && GPS.f.E1.W.length === 160 * 120 && document.querySelector('.gp-map svg.gp-svg .gp-fl'))"), 'GPS : plans chargés à l’ouverture de la page (collection carte), étages dessinés')
         ok(await pg.evaluate("!db.carte && !CLOUD.synced.has('carte|E1')"), 'GPS : les plans ne sont pas chargés avec le reste de la base')
+        ok(await pg.evaluate("VIEWS.accueil.shell().includes('data-view=\"gps\"')"), 'GPS : bouton sur l’accueil du téléphone')
         ok(await pg.evaluate("(() => { const f = GPS.f; GPS.f = {E2: 1, R0: 1, S3: 1, E1: 1, S1: 1}; const o = gpsFloors().join(); GPS.f = f; return o === 'S3,S1,R0,E1,E2'; })()"), 'GPS : étages dans l’ordre, du plus bas (S3) au plus haut (E5)')
         await pg.evaluate("S.gpsFrom = 'E1.01'; S.gpsTo = 'E1.04'; render()"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("(r => r && r.legs.length === 1 && r.m > 28 && r.m < 50 && r.legs[0].pts.every(([x, y]) => GPS.f.E1.W[Math.floor(y / 0.25) * 160 + Math.floor(x / 0.25)]))(gpsCur().r) && !!document.querySelector('.gp-route') && /Arrivée : E1.04/.test(document.querySelector('.gp-steps').textContent)"), 'GPS : chemin sur le même étage, par les portes, sans traverser de mur')
