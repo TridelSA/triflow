@@ -2976,7 +2976,7 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 .pe-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:0 16px 12px}
 .pe-bar .fbar{margin:0;padding:0;border:0}
 .pe-bar .pe-size{display:flex;flex-direction:row;align-items:center;gap:6px;font-size:var(--t-sm);color:var(--muted)}
-.pe-size input{width:64px}
+.pe-size input{width:80px}
 .pe-g{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;padding:0 16px 16px;align-items:start}
 .pe-ed{display:flex;flex-direction:column;gap:8px}
 .pe-svg{width:100%;height:auto;max-height:480px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);touch-action:none}
@@ -3235,3 +3235,7 @@ fieldset.prep legend .ico{width:15px;height:15px}
 .pv-scene .pl-side,.pv-scene .pl-top{transition:none}
 .pv-scene .pl-cam{will-change:transform}
 @media (prefers-reduced-motion:reduce){.pv-scene .plan-iso.go .pl-drop{animation:none}}
+
+/* Options › Plan des locaux : l'avant de chaque rangée (trait vert + « avant ») */
+.pe-row line.pe-front{stroke:var(--accent);stroke-width:.07;stroke-linecap:round}
+.pe-av{fill:var(--accent);text-anchor:middle;dominant-baseline:middle;pointer-events:none;font-family:Inter,system-ui,sans-serif}

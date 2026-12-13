@@ -341,13 +341,15 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
       const X = u * (W1 + SG),
         // rayonnage : chaque étagère s'arrête à son dernier étage occupé (pas d'étage vide ni de toit au-dessus)
         tu = ROWS - 1, // même hauteur pour toutes les étagères du rayonnage (le dernier étage peut être vide)
-        Hu = ARM ? H : zl(tu); // montants coupés au dernier étage : le matériel est posé dessus, rien au-dessus
+        Hu = ARM ? H : zl(tu), // montants coupés au dernier étage : le matériel est posé dessus, rien au-dessus
+        // seulement des palettes posées par terre : pas de rayonnage, donc pas de montants
+        onFloor = !ARM && tu === 0 && list.every(q => q[0] !== u || q[2] === 'p' || (q[2] === 'v' && OBJ[q[6]]));
       if (ARM) {
         // armoire : fond, côté gauche et socle pleins (le côté droit est dessiné après le contenu)
         block(g, X, -D, X + W1, -D + 1.2, 0, H, 0.6, 0.4);
         block(g, X, -D, X + POST, 0, 0, H, 0.6, 0.4);
         block(g, X, -D, X + W1, 0, 0, FOOT, 1, 0.8);
-      } else {
+      } else if (!onFloor) {
         // the back posts and the front left one stand behind everything that can slide out
         block(g, X, -D, X + POST, -D + POST, 0, Hu, 0.8, 0.5);
         block(g, X + W1 - POST, -D, X + W1, -D + POST, 0, Hu, 0.8, 0.5);
@@ -404,7 +406,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
             for (let b = 0; b < 4; b++) it.parts.push(solid(g)); // three blocks and the deck
             if (q.o) {
               objOn(z + PB, 1);
-              if (q.o === 'variateur' || (q.o === 'moteur' && q.kw)) {
+              if (q.o === 'variateur' || (q.o === 'moteur' && q.kw && !floor)) {
                 // petite palette : juste un peu plus grande que ce qui est posé dessus
                 const xs = it.shapes.flatMap(b => [b.x0, b.x1]),
                   ys = it.shapes.flatMap(b => [b.ya, b.yb]);
@@ -447,7 +449,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
       // pas de toit sur un rayonnage (le dernier étage occupé est le haut) ; l'armoire garde son dessus
       if (ARM) block(g, X, -D, X + W1, 0, H - PT, H, 1, 0.8);
       if (ARM) block(g, X + W1 - POST, -D, X + W1, 0, 0, H, 0.6, 0.4);
-      else block(g, X + W1 - POST, -POST, X + W1, 0, 0, Hu, 0.8, 0.5);
+      else if (!onFloor) block(g, X + W1 - POST, -POST, X + W1, 0, 0, Hu, 0.8, 0.5);
     }
     const all = items.filter(Boolean);
     for (const it of all)
