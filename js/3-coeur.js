@@ -1874,6 +1874,7 @@ const S = {
   q: {pieces: '', lieux: '', interventions: '', kks: '', aic: '', optkks: '', optpers: '', optfour: ''},
   psort: 'iddesc',
   plimit: 200,
+  pall: false,
   rlimit: 300,
   back: [],
   statut: 'toutes',

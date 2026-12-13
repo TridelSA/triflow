@@ -515,7 +515,14 @@ const ACT = {
     S.back = [];
     /* « Pièces » quand on y est déjà = retour à l'accueil du magasin */
     if (d.view === 'pieces' && S.view === 'pieces') S.sel.pieces = null;
+    if (d.view === 'pieces') S.pall = false;
     go(d.view);
+  },
+  /* Téléphone : de l'accueil « Le magasin » à la liste complète des pièces */
+  pall() {
+    S.pall = true;
+    fillList();
+    winTo(0);
   },
   desel() {
     S.sel[S.view] = null;

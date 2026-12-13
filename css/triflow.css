@@ -3314,6 +3314,7 @@ fieldset.prep legend .ico{width:15px;height:15px}
 
 /* ===== ACCUEIL DES PIÈCES « Le magasin » (piecesHome, décembre 2026) ===== */
 .ph{display:flex;flex-direction:column;gap:22px;padding:4px 2px 24px}
+.ph > *{width:100%;box-sizing:border-box;align-self:stretch}
 .ph-h h2{margin:0;font:600 1.6rem/1.15 var(--f-display)}
 .ph-h p{margin:4px 0 0;font-variant-numeric:tabular-nums}
 .ph-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:14px;background:var(--surface)}
@@ -3362,11 +3363,18 @@ fieldset.prep legend .ico{width:15px;height:15px}
 .pv-home .ico{transform:rotate(180deg);width:14px;height:14px}
 @media (max-width:760px){
   .pv-home{display:none}
-  .ph-court{gap:14px;padding:12px 12px 14px;border-bottom:1px solid var(--line)}
-  .ph-court .ph-n span{font-size:var(--t-xs)}
-  .ph-court .ph-n{padding:10px 12px}
-  .ph-court .ph-n b{font-size:1.3rem}
   .ph-cols{grid-template-columns:1fr}
+  .ph-mob{padding:14px 14px 8px;gap:20px}
+  .ph-mob .ph-h h2{font-size:1.35rem}
+  .ph-mob .ph-n{padding:12px}
+  .ph-mob .ph-n b{font-size:1.4rem}
+  .ph-mob .ph-n span{font-size:var(--t-xs)}
+  .ph-mob .ph-locs{grid-template-columns:1fr 1fr;gap:8px}
+  .ph-mob .ph-pl{height:84px}
+  .ph-mob .ph-pl .plan-iso,.ph-mob .ph-pl svg{height:84px!important;max-height:84px!important}
+  .ph-mob .ph-top button,.ph-mob .ph-mv button{min-height:44px}
+  .ph-all{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 14px 0;min-height:48px;width:calc(100% - 28px)}
+  .ph-mob{padding-top:10px}
 }
 /* Menu « Rangée » au téléphone : au-dessus du dessin du rayon, jamais coupé */
 @media (max-width:760px){
