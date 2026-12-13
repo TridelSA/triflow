@@ -3400,7 +3400,9 @@ fieldset.prep legend .ico{width:15px;height:15px}
 .gp-fl.on .gp-void{fill:color-mix(in srgb,var(--ink) 5%,var(--surface));stroke-opacity:.45}
 .gp-wside{fill:var(--ink);fill-opacity:.55}
 .gp-wtop{fill:color-mix(in srgb,var(--ink) 82%,var(--surface));stroke:var(--ink);stroke-opacity:.9;stroke-width:.5px}
-/* traits du plan d'architecte : murs droits foncés, détails (portes, escaliers, machines) en gris fin */
-.gp-ln{fill:none;stroke:var(--ink);stroke-width:1.6px;stroke-linecap:square;stroke-linejoin:miter;vector-effect:non-scaling-stroke}
-.gp-dt{fill:none;stroke:var(--ink);stroke-opacity:.32;stroke-width:.6px;vector-effect:non-scaling-stroke}
-.gp-fl.vec .gp-slab{fill:color-mix(in srgb,var(--ink) 3%,var(--surface));stroke:none}
+/* plan redessiné d'équerre (décembre 2026, Thomas : « des plans très propres, on voit les murs, les couloirs et les pièces ») */
+.gp-fl.cln .gp-slab{fill:color-mix(in srgb,var(--ink) 7%,var(--surface));stroke:none}
+.gp-co{fill:var(--surface);stroke:none}
+.gp-rm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-opacity:.18;stroke-width:.5px;vector-effect:non-scaling-stroke}
+.gp-fl.cln .gp-wtop{fill:color-mix(in srgb,var(--ink) 85%,var(--surface));stroke:none}
+.gp-fl.cln .gp-void{fill:color-mix(in srgb,var(--ink) 14%,var(--surface));stroke:none}

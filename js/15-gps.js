@@ -368,28 +368,6 @@ function gpsCur() {
 }
 
 /* ---- Dessin en 3D (isométrique, au style des rayons : surfaces blanches, filets fins) ---- */
-/* Traits d'un étage (ln = murs, dt = détails) : polylignes en pas de 2 cm, base 36, écarts depuis le point d'avant ;
-   chemin SVG gardé par étage, vue et hauteur */
-function gpsLnPath(id, key, z) {
-  const F = GPS.f[id],
-    k = `${key}|${GPS.flat ? 1 : 0}|${z}`;
-  if (!F || !F[key]) return '';
-  F._lp = F._lp || {};
-  if (F._lp[k] != null) return F._lp[k];
-  let d = '';
-  for (const pl of F[key].split(';')) {
-    if (!pl) continue;
-    const v = pl.split(',').map(t => parseInt(t, 36));
-    let x = v[0],
-      y = v[1];
-    for (let i = 0; i < v.length; i += 2) {
-      if (i) ((x += v[i]), (y += v[i + 1]));
-      const [X, Y] = gpsP(x * 0.02, y * 0.02, z);
-      d += (i ? 'L' : 'M') + X.toFixed(2) + ' ' + Y.toFixed(2);
-    }
-  }
-  return (F._lp[k] = d);
-}
 /* surface d'un mur (décimètres carrés) */
 const gpsArea = a => {
   let t = 0;
@@ -528,28 +506,28 @@ function gpsSVG() {
       h += `<clipPath id="gpc-${id}"><path d="${gpsPoly(c, z - 1)}${gpsPoly(c, z + 2)}"/></clipPath>`;
       h += `<path class="gp-isl" d="${gpsPoly(c, z)}"/>`;
     }
-    h += `<g class="gp-fl on${F.ln ? ' vec' : ''}" data-f="${id}"${cl ? ` clip-path="url(#gpc-${id})"` : ''}>`;
+    h += `<g class="gp-fl on${F.clean ? ' cln' : ''}" data-f="${id}"${cl ? ` clip-path="url(#gpc-${id})"` : ''}>`;
     for (const p of F.slab || []) h += `<path class="gp-slab" d="${gpsPoly(p, z)}"/>`;
-    /* traits du plan d'architecte (murs droits, portes, escaliers, machines) quand l'étage les a */
-    if (F.ln) {
-      for (const p of F.voids || []) h += `<path class="gp-void" d="${gpsPoly(p, z)}"/>`;
-      h += `<path class="gp-dt" d="${gpsLnPath(id, 'dt', z)}"/><path class="gp-ln" d="${gpsLnPath(id, 'ln', z)}"/></g>`;
+    if (F.clean) {
+      /* plan redessiné d'équerre : couloirs en blanc, pièces teintées, vides grisés, murs pleins */
+      for (const p of F.co || []) h += `<path class="gp-co" d="${gpsPoly(p, z)}"/>`;
+      for (const p of F.rm || []) h += `<path class="gp-rm" d="${gpsPoly(p, z)}"/>`;
     } else {
-      /* sol où l'on marche, en clair (le reste de la dalle = machines, locaux fermés : gris) */
+      /* ancien dessin : sol où l'on marche, en clair (image de la grille) */
       const im = gpsFloorImg(id);
       if (im)
         h += `<image class="gp-walk" href="${im}" width="${F.gw}" height="${F.gh}" preserveAspectRatio="none" transform="matrix(${(GPS.flat ? [F.g, 0, 0, F.g, 0, 0] : [GPS_ISO[0] * F.g, GPS_ISO[1] * F.g, -GPS_ISO[0] * F.g, GPS_ISO[1] * F.g, 0, -z]).map(v => +v.toFixed(4)).join(' ')})"/>`;
-      for (const p of F.voids || []) h += `<path class="gp-void" d="${gpsPoly(p, z)}"/>`;
-      /* murs pleins et foncés, comme sur un plan d'architecte (les miettes de moins de 0,15 m² sont laissées de côté) */
-      let side = '',
-        top = '';
-      for (const p of F.walls || []) {
-        if (gpsArea(p) < 15) continue;
-        side += gpsPoly(p, z);
-        top += gpsPoly(p, z + 1.6);
-      }
-      h += `<path class="gp-wside" d="${side}"/><path class="gp-wtop" d="${top}"/></g>`;
     }
+    for (const p of F.voids || []) h += `<path class="gp-void" d="${gpsPoly(p, z)}"/>`;
+    /* murs pleins et foncés, comme sur un plan d'architecte (ancien dessin : sans les miettes de moins de 0,15 m²) */
+    let side = '',
+      top = '';
+    for (const p of F.walls || []) {
+      if (!F.clean && gpsArea(p) < 15) continue;
+      side += gpsPoly(p, z);
+      top += gpsPoly(p, z + (GPS.flat ? 0 : 1.6));
+    }
+    h += `${GPS.flat ? '' : `<path class="gp-wside" d="${side}"/>`}<path class="gp-wtop" d="${top}"/></g>`;
     const [lx, ly] = cl ? gpsP(cl[0], cl[3], z) : gpsLbl(F, z);
     h += `<text class="gp-flt" x="${F1(lx - 2 * k)}" y="${F1(ly)}">${esc(id)}</text>`;
   }
