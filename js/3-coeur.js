@@ -2436,6 +2436,7 @@ function render() {
   if (S.view === 'planning') planSuggest(S.ppick);
   if (!$('#detail') && $('[data-jrn]')) jrnRefresh();
   homeAfter();
+  if (S.view === 'gps') gpsMount();
   if (gs) {
     const g2 = $('.wkgrid-wrap');
     if (g2) {

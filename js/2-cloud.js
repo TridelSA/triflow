@@ -171,6 +171,7 @@ const CLOUD = {
         .from('docs')
         .select(cols)
         .neq('collection', 'journal')
+        .neq('collection', 'carte')
         .order('collection')
         .order('id')
         .range(from, from + 999);
@@ -186,7 +187,11 @@ const CLOUD = {
     let total = null;
     try {
       /* Total estimé (instantané) : sert à la barre d'avancement et au nombre de pages ; la suite est rattrapée plus bas */
-      const {count, error} = await this.sb.from('docs').select('id', {count: 'estimated', head: true}).neq('collection', 'journal');
+      const {count, error} = await this.sb
+        .from('docs')
+        .select('id', {count: 'estimated', head: true})
+        .neq('collection', 'journal')
+        .neq('collection', 'carte');
       if (!error && typeof count === 'number') total = count;
     } catch (e) {}
     const rows = [];
@@ -381,6 +386,12 @@ const CLOUD = {
   applyRemote(ev) {
     const row = ev.new && ev.new.collection ? ev.new : ev.old;
     if (!row || !row.collection) return;
+    if (row.collection === 'carte') {
+      GPS.t++;
+      GPS.f = null;
+      if (S.view === 'gps') gpsLoad();
+      return;
+    }
     if (row.collection === 'journal') {
       clearTimeout(this.jt);
       this.jt = setTimeout(() => {

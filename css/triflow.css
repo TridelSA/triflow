@@ -1351,6 +1351,7 @@ details.more > summary{flex-wrap:wrap;row-gap:0}
   /* barre du bas */
   body > #nav{height:auto;align-items:flex-end;padding:6px 6px calc(8px + env(safe-area-inset-bottom,0px)*.7)}
   #nav button[data-view="options"]{display:none}
+  #nav .nav-gps{display:none}
   #nav .nav-plus{display:none}
   #nav .nav-scan{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;background:none;min-height:44px;color:var(--ink);font-size:var(--t-xs);font-weight:600}
   #nav .nav-scan .ns-c{width:60px;height:60px;margin-top:-30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 8px 20px -6px rgba(0,0,0,.35);border:4px solid var(--bg);transition:transform .12s var(--ease-out,ease-out)}
@@ -3278,3 +3279,78 @@ fieldset.prep legend .ico{width:15px;height:15px}
 .sfig .sf-cont.sf-l,.sfig .sf-cont.sf-r,.sfig .sf-cont.sf-t{fill:color-mix(in srgb,#0C6E3E 10%,var(--surface))}
 .sfig .sf-rib{fill:none;stroke-width:.6;opacity:.6}
 .sfig .sf-frame{fill:none;stroke-width:1.6}
+
+/* ===== GPS DE L'USINE (15-gps.js, décembre 2026) : étages empilés en 3D au style des rayons, chemin vert par-dessus ===== */
+.gp{display:grid;grid-template-columns:300px 1fr;grid-template-rows:auto 1fr;grid-template-areas:"top map" "info map";gap:12px 16px;align-items:start}
+.gp-top,.gp-info{display:flex;flex-direction:column;gap:12px}
+.gp-top{grid-area:top}.gp-info{grid-area:info}.gp-map{grid-area:map}
+.gp-ab{display:grid;grid-template-columns:1fr;gap:6px;position:relative}
+.gp-pick{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);min-height:44px}
+.gp-pick span{font-size:var(--t-xs);color:var(--muted)}
+.gp-pick b{font-weight:600;font-variant-numeric:tabular-nums}
+.gp-pick:not(.set) b{color:var(--muted);font-weight:500}
+.gp-pick:hover{border-color:var(--accent-line)}
+.gp-pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.gp-swap{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:var(--surface)}
+.gp-hint{margin:0;font-size:var(--t-sm);color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.gp-hint.bad{color:var(--bad)}
+.gp-sum{display:flex;align-items:baseline;gap:10px}
+.gp-sum b{font-family:var(--f-display);font-size:var(--t-2xl);font-weight:600;font-variant-numeric:tabular-nums}
+.gp-sum span{color:var(--muted);font-variant-numeric:tabular-nums}
+.gp-steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.gp-steps li{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:var(--t-sm)}
+.gp-steps .ico{width:16px;height:16px;color:var(--accent);flex:none}
+.gp-fls{display:flex;flex-wrap:wrap;gap:4px}
+.gp-fls button{all:unset;cursor:pointer;padding:6px 11px;border-radius:var(--r-pill);border:1px solid var(--line);font-size:var(--t-sm);font-variant-numeric:tabular-nums;min-height:20px}
+.gp-fls button[aria-selected="true"]{border-color:var(--accent);color:var(--accent-ink);background:var(--accent)}
+.gp-fls button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.gp-map{position:relative;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);overflow:hidden;touch-action:none;height:calc(100vh - 150px);min-height:420px;cursor:grab;user-select:none;-webkit-user-select:none}
+.gp-map:active{cursor:grabbing}
+.gp-svg{width:100%;height:100%;display:block}
+.gp-wait{padding:40px 0}
+/* étages : sol blanc, filet fin ; étages non montrés à peine dessinés */
+.gp-slab{fill:none;stroke:var(--ink);stroke-opacity:.12;stroke-width:.6px;vector-effect:non-scaling-stroke}
+.gp-fl.on .gp-slab{fill:var(--surface);fill-opacity:.92;stroke-opacity:.45}
+.gp-void{fill:none;stroke:var(--ink);stroke-opacity:.08;stroke-dasharray:2 3;vector-effect:non-scaling-stroke}
+.gp-fl.on .gp-void{fill:var(--sunk);stroke-opacity:.35}
+.gp-wside{fill:var(--ink);fill-opacity:.1;fill-rule:evenodd;stroke:none}
+.gp-wtop{fill:var(--surface);fill-rule:evenodd;stroke:var(--ink);stroke-opacity:.75;stroke-width:.7px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.gp-flt{font:600 calc(var(--k,.3) * 13px) var(--f-display);fill:var(--ink);text-anchor:end}
+.gp-isl{fill:var(--accent);fill-opacity:.04;stroke:var(--accent);stroke-opacity:.35;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+.gp-room{cursor:pointer}
+.gp-room circle{fill:var(--surface);stroke:var(--ink);stroke-opacity:.5;stroke-width:.6px;vector-effect:non-scaling-stroke}
+.gp-room.st circle{fill:var(--accent-soft);stroke:var(--accent)}
+.gp-room text{font:500 calc(var(--k,.3) * 11px) var(--f-body);fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--surface);stroke-width:3px;font-variant-numeric:tabular-nums;vector-effect:non-scaling-stroke}
+.gp-room:hover circle{stroke:var(--accent);stroke-opacity:1}
+.gp-st path{stroke:var(--ink);stroke-opacity:.18;stroke-dasharray:1.5 1.5;stroke-width:.8px;vector-effect:non-scaling-stroke}
+.gp-st text{font:600 calc(var(--k,.3) * 11px) var(--f-body);fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+.gp-st.on path{stroke:var(--accent);stroke-opacity:1;stroke-dasharray:none;stroke-width:3px}
+.gp-st.on text{fill:var(--accent-ink)}
+/* le chemin : un trait vert qui se dessine, un halo pâle, un point qui avance */
+.gp-halo{fill:none;stroke:var(--accent);stroke-opacity:.16;stroke-width:9px;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.gp-route{fill:none;stroke:var(--accent);stroke-width:calc(var(--k,.3) * 3.2px);stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:100;animation:gp-draw 1.4s cubic-bezier(.3,.7,.2,1) both}
+@keyframes gp-draw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+.gp-dot{fill:var(--surface);stroke:var(--accent);stroke-width:2px;vector-effect:non-scaling-stroke}
+.gp-pin path{fill:var(--accent);stroke:var(--surface);stroke-width:1px;vector-effect:non-scaling-stroke;animation:gp-drop .6s cubic-bezier(.3,1.4,.5,1) both}
+.gp-pin circle{fill:var(--surface)}
+.gp-pin text,.gp-me text{font:600 13px var(--f-body);fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:4px}
+@keyframes gp-drop{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+.gp-me circle{fill:var(--accent);stroke:var(--surface);stroke-width:1.5px;vector-effect:non-scaling-stroke}
+.gp-me .gp-ring{fill:var(--accent);fill-opacity:.18;stroke:none;transform-box:fill-box;transform-origin:center;animation:gp-ring 2s ease-out infinite}
+@keyframes gp-ring{from{transform:scale(.6);opacity:1}to{transform:scale(1.8);opacity:0}}
+@media (prefers-reduced-motion:reduce){.gp-route,.gp-pin path,.gp-me .gp-ring{animation:none}}
+/* liste des locaux */
+.gp-q{width:100%;box-sizing:border-box}
+.gp-list{display:flex;flex-direction:column;max-height:55vh;overflow:auto;margin-top:8px}
+.gp-li{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);min-height:24px;font-variant-numeric:tabular-nums}
+.gp-li:hover{background:var(--sunk)}
+.gp-li .muted{display:flex;gap:4px;align-items:center;font-size:var(--t-xs)}
+.gp-li .ico{width:14px;height:14px}
+@media (max-width:760px){
+  .gp{grid-template-columns:1fr;grid-template-areas:"top" "map" "info";gap:10px}
+  .gp-ab{grid-template-columns:1fr 1fr;gap:6px}
+  .gp-swap{left:50%;right:auto;transform:translate(-50%,-50%)}
+  body[data-view="gps"] .page-head .tools{display:none}
+  .gp-map{height:58vh;min-height:320px}
+  .gp-sum b{font-size:var(--t-xl)}
+}
