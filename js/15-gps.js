@@ -478,11 +478,13 @@ function gpsSVG() {
   /* locaux des étages montrés (dans l'îlot s'il y en a un) */
   const stock = gpsStock(),
     inIsl = (f, x, y) => !isl[f] || (x > isl[f][0] && x < isl[f][2] && y > isl[f][1] && y < isl[f][3]);
+  /* tous les étages empilés : seulement les points des locaux, sans les numéros (trop de texte ; nom en bulle) */
+  const pile = !S.gpsF && !r && fl.length > 1;
   for (const ro of gpsRooms()) {
     if (!act.has(ro.f) || !inIsl(ro.f, ro.x, ro.y)) continue;
     if ((a && a.n === ro.n) || (b && b.n === ro.n)) continue;
     const [X, Y] = gpsP(ro.x, ro.y, gpsZ(ro.f) + 1.2);
-    h += `<g class="gp-room${stock.has(ro.n.toUpperCase()) ? ' st' : ''}" data-room="${esc(ro.n)}"><circle cx="${F1(X)}" cy="${F1(Y)}" r="${F1(3 * k)}"/><text x="${F1(X)}" y="${F1(Y - 6 * k)}">${esc(ro.n)}</text></g>`;
+    h += `<g class="gp-room${stock.has(ro.n.toUpperCase()) ? ' st' : ''}" data-room="${esc(ro.n)}"><circle cx="${F1(X)}" cy="${F1(Y)}" r="${F1(3 * k)}"/>${pile ? `<title>${esc(ro.n)}</title>` : `<text x="${F1(X)}" y="${F1(Y - 6 * k)}">${esc(ro.n)}</text>`}</g>`;
   }
   /* escaliers : trait vertical qui relie les étages montrés */
   for (const s of GPS.meta?.stairs || []) {
