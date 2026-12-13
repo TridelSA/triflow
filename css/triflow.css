@@ -3382,3 +3382,17 @@ fieldset.prep legend .ico{width:15px;height:15px}
   .etg-mob .fbar{position:relative;z-index:30}
   .etg-mob:has(.fm[open]) .pv-scene{visibility:hidden}
 }
+
+/* Menu « Rangée » au téléphone : rangé par salle, un toucher ouvre ses rangées */
+.fm-salles .fm-pop{padding:4px}
+.fm-g{border-radius:10px}
+.fm-g + .fm-g{border-top:1px solid var(--line)}
+.fm-g > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 12px;font-size:.95rem}
+.fm-g > summary::-webkit-details-marker{display:none}
+.fm-g > summary > span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-g > summary b{font-weight:600}
+.fm-g > summary small{color:var(--muted);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.fm-g > summary .ico{width:14px;height:14px;color:var(--muted);transition:transform .15s}
+.fm-g[open] > summary .ico{transform:rotate(90deg)}
+.fm-g[open] > summary{color:var(--accent)}
+.fm-g > button{padding-left:26px!important}

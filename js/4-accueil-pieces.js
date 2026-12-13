@@ -354,13 +354,23 @@ function etgMobHTML() {
   const all = etgAllRows();
   if (!all.length) return '';
   const cur = all.find(R => R.key === S.etg);
-  const items = all.map(R => ({
-    act: 'etg',
-    data: {k: R.key},
-    l: `${esc(etgName(R))} <span class="muted">${esc(R.salle)}</span>`,
-    on: cur === R
-  }));
-  return `<div class="etg-mob"><div class="fbar">${fmenu('Rangée', cur ? esc(etgName(cur)) : 'la plus remplie', items)}</div>${etagereHTML('Appui long sur une caisse pour l’ouvrir')}</div>`;
+  /* Menu par salle (demande de Thomas, décembre 2026) : d'abord les salles, un toucher ouvre ses rangées */
+  const by = new Map();
+  for (const R of all) (by.get(R.salleId) || by.set(R.salleId, []).get(R.salleId)).push(R);
+  const groups = [...by]
+    .map(([sid, rs]) => {
+      const sa = getSalle(sid),
+        nom = sa && sa.nom && sa.nom !== rs[0].salle ? sa.nom : '';
+      const open = rs.includes(cur) || by.size === 1;
+      return `<details class="fm-g"${open ? ' open' : ''}><summary><span><b>${esc(rs[0].salle)}</b>${nom ? ` ${esc(nom)}` : ''}</span><small>${nbs(rs.length, 'rangée', 'rangées')}</small>${icon('chev')}</summary>${rs
+        .map(
+          R =>
+            `<button type="button" role="menuitemradio" aria-checked="${cur === R}" data-act="etg" data-k="${esc(R.key)}"><span>${esc(etgName(R))}</span><small>${etgCount(R)}</small></button>`
+        )
+        .join('')}</details>`;
+    })
+    .join('');
+  return `<div class="etg-mob"><div class="fbar">${fmenu('Rangée', cur ? `${esc(etgName(cur))} · ${esc(cur.salle)}` : 'la plus remplie', [], groups, 'fm-salles')}</div>${etagereHTML('Appui long sur une caisse pour l’ouvrir')}</div>`;
 }
 const instTabs = () =>
   `<div class="ttabs inst-tabs" role="tablist"><button role="tab" data-act="nav" data-view="kks" aria-selected="${S.view === 'kks'}">Équipements (KKS)</button><button role="tab" data-act="nav" data-view="aic" aria-selected="${S.view === 'aic'}">Codes AIC</button></div>`;

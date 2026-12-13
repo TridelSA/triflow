@@ -1003,6 +1003,7 @@ async def main():
         ok(await pg.evaluate("S.view === 'lieux' && !!document.querySelector('#list .etg-mob [data-hairline] svg') && document.querySelector('#list .etg-mob').getBoundingClientRect().width > 300 && !!document.querySelector('.etg-mob .fm')"), 'téléphone : Pièces › Emplacements montre les étagères dessinées, avec le menu des rangées')
         await pg.evaluate("document.querySelector('.etg-mob details.fm').open = true"); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("getComputedStyle(document.querySelector('.etg-mob .pv-scene') || document.body).visibility === 'hidden' || !document.querySelector('.etg-mob .pv-scene')"), 'téléphone : menu des rangées ouvert = le dessin ne passe plus par-dessus')
+        ok(await pg.evaluate("document.querySelectorAll('.etg-mob .fm-g > summary').length >= 1 && !!document.querySelector('.etg-mob .fm-g[open] button[data-act=etg]')"), 'téléphone : menu des rangées rangé par salle, la salle ouverte montre ses rangées')
         await pg.evaluate("document.querySelector('.etg-mob details.fm').open = false")
         await pg.evaluate("S.q.pieces = ''; S.sel.pieces = null; document.querySelector('#nav [data-view=pieces]').click()"); await pg.wait_for_timeout(600)
         ok(await pg.evaluate("!!document.querySelector('#list .ph-mob .ph-nums') && !!document.querySelector('.ph-all') && !document.querySelector('#list .prow')"), 'téléphone : l’onglet Pièces ouvre l’accueil « Le magasin »')
