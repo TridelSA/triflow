@@ -1744,6 +1744,7 @@ const PREFS = {
   planVue: ['Personnes visibles au planning', v => (v === 'all' ? 'Tout le monde' : v === 'team' ? 'Mon équipe' : String(v).slice(2))],
   pside: ['Liste « À planifier » du planning', v => (v ? 'Ouverte' : 'Fermée')],
   pvBig: ['Rayon de la fiche pièce (téléphone)', v => (v ? 'En grand' : 'En petit à droite')],
+  grand: ['Taille du texte', v => (v ? 'Grand' : 'Normal')],
   theme: ['Apparence', v => ({light: 'Clair', dark: 'Sombre'})[v] || 'Comme l’ordinateur'],
   bienvenue: ['Message de bienvenue', () => 'Déjà vu']
 };
@@ -1781,7 +1782,16 @@ OPT.apparence = () => {
       ([k, l]) =>
         `<button class="btn${v === k ? ' on' : ''}" role="radio" aria-checked="${v === k}" data-act="theme" data-v="${k}">${l}</button>`
     )
-    .join('')}</div></div></section>`;
+    .join('')}</div>
+    <div class="seg big-seg" role="radiogroup" aria-label="Taille du texte"><span class="seg-l">Taille du texte</span>${[
+      [false, 'Normal'],
+      [true, 'Grand']
+    ]
+      .map(
+        ([k, l]) =>
+          `<button class="btn${!!pref('grand', false) === k ? ' on' : ''}" role="radio" aria-checked="${!!pref('grand', false) === k}" data-act="grand" data-v="${k ? 1 : ''}">${l}</button>`
+      )
+      .join('')}</div></div></section>`;
 };
 OPT.lieux = () => {
   const salles = db.salles.filter(live).sort((a, b) => !!a.statut - !!b.statut || coll.compare(salleCode(a), salleCode(b))),

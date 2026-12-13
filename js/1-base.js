@@ -13,6 +13,19 @@ function applyTheme(v) {
 try {
   applyTheme(localStorage.getItem('tf-theme'));
 } catch (e) {}
+/* Grand texte (réglage du compte « grand ») : toute l'interface un peu plus grande, pour bien lire sans lunettes */
+function applyBig(on) {
+  on = !!on;
+  if (applyBig.v === on) return;
+  applyBig.v = on;
+  document.documentElement.toggleAttribute('data-big', on);
+  try {
+    localStorage.setItem('tf-big', on ? '1' : '');
+  } catch (e) {}
+}
+try {
+  applyBig(localStorage.getItem('tf-big') === '1');
+} catch (e) {}
 const isDark = () => {
   const t = document.documentElement.dataset.theme;
   return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;

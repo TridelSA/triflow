@@ -583,6 +583,11 @@ const ACT = {
     if (sc && sc._v) sc._travel = true; // la caméra voyage d'un endroit à l'autre
     fillDetail();
   },
+  grand(d) {
+    setPref('grand', !!d.v);
+    applyBig(!!d.v);
+    render();
+  },
   theme(d) {
     setPref('theme', d.v);
     applyTheme(d.v);

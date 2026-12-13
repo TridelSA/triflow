@@ -92,6 +92,18 @@ function interventionDialog(it, kksId, tache, opts = {}) {
     const add = [...(opts.who || []), ...(me ? [me] : [])].filter(id => getPers(id));
     if (add.length) v.intervenants = [...new Set([...v.intervenants, ...add])];
     if (opts.date) v.date = opts.date;
+    /* Ceux qui avaient ce travail au planning ce jour-là (sinon dans les 7 derniers jours) sont mis d'office */
+    if (T) {
+      const pl = db.plan.filter(x => x.tacheId === T.id && x.date <= v.date && x.date >= isoAdd(v.date, -7) && getPers(x.who));
+      const day = pl.some(x => x.date === v.date)
+        ? v.date
+        : pl
+            .map(x => x.date)
+            .sort()
+            .pop();
+      const ws = pl.filter(x => x.date === day).map(x => x.who);
+      if (ws.length) v.intervenants = [...new Set([...v.intervenants, ...ws])];
+    }
     if (opts.text && !v.travaux) v.constat = [v.constat, opts.text].filter(Boolean).join('\n');
   }
   const k = getKks(v.kksId);
@@ -131,27 +143,18 @@ function interventionDialog(it, kksId, tache, opts = {}) {
   (it?.pieces || []).forEach(x => old.set(x.pieceId + '|' + x.lieuId, (old.get(x.pieceId + '|' + x.lieuId) || 0) + x.qte));
   // déjà sorties du stock (rapport terminé, ou ancien rapport) ; un rapport « Pas fini » ne fait que les réserver (res)
   const taken = it && !it.res ? old : new Map();
+  const kksField = `<label>Sur quel équipement ?<input name="kks" data-id="${k ? k.id : ''}" data-label="${k ? esc(kksLabel(k)) : ''}" value="${k ? esc(kksLabel(k)) : ''}" placeholder="Code ou désignation" autocomplete="off"></label>`;
+  const done = !isNew && it.statut === 'terminee';
   dialog({
     title: isNew ? 'Nouveau rapport' : `Rapport ${esc(v.num)}`,
     wide: true,
-    body: `${T ? `<p class="task-note">${icon('repeat')}<span>Tâche « ${esc(T.titre)} » · ${esc(freqLabel(T.freq))}${T.actif !== false ? ` · prévue le ${fmtD(T.prochaine)}` : ''}. ${it?.tacheFait ? '' : 'Elle passera à l’échéance suivante quand ce rapport sera « Terminé ».'}</span></p>` : ''}
+    body: `${T && !isPetit(T) ? `<p class="task-note">${icon('repeat')}<span>Ce travail revient ${esc(freqLabel(T.freq).toLowerCase())} : la prochaine date se met toute seule quand c’est terminé</span></p>` : ''}
       <input class="t-title" name="titre" value="${esc(v.titre)}" required placeholder="Quoi ? ex. Fuite garniture pompe alimentaire" aria-label="Quoi ?" autocomplete="off">
-      <label>Sur quel équipement ?<input name="kks" data-id="${k ? k.id : ''}" data-label="${k ? esc(kksLabel(k)) : ''}" value="${k ? esc(kksLabel(k)) : ''}" placeholder="Code ou désignation" autocomplete="off"></label>
-      <label>Ce qui a été fait<span class="dict-wrap"><textarea name="travaux" rows="4" placeholder="Décrivez l’intervention…">${esc(v.travaux)}</textarea>${HAS_DICT ? `<button type="button" class="dict" data-dict="travaux" title="Dicter" aria-label="Dicter le texte">${icon('mic')}</button>` : ''}</span></label>
-      <div class="grid2 rq">      <div class="fgrp"><span class="fl">${icon('calendar')}Quand ?</span><div class="qrow"><div class="qd">${[
-        ['0', 'Aujourd’hui'],
-        ['-1', 'Hier'],
-        ['-2', 'Avant-hier']
-      ]
-        .map(([k2, l]) => `<button type="button" class="qd-b" data-rd="${k2}">${l}</button>`)
-        .join('')}</div><input name="date" type="date" value="${esc(v.date)}" required aria-label="Date"></div></div>
-      <div class="fgrp"><span class="fl">${icon('check')}Où en est-on ?</span><div class="pills" role="radiogroup" aria-label="État">${sp('statut', 'terminee', `${icon('check')}C’est terminé`, v.statut)}${sp('statut', 'encours', 'Pas fini', v.statut)}${v.statut === 'ouverte' ? sp('statut', 'ouverte', 'Pas commencé', v.statut) : ''}</div></div></div>
-      <fieldset><legend>Intervenants</legend>${
-        people.length
-          ? `<div class="chips" data-psel></div>
-        <input data-padd placeholder="Tapez un nom : personne ou entreprise externe…" aria-label="Ajouter un intervenant" autocomplete="off">`
-          : '<p class="hint">Aucune personne enregistrée</p>'
-      }</fieldset>
+      ${k ? '' : kksField}
+      <section class="r-fait"><label class="r-l" for="r-trav">Qu’avez-vous fait ?</label>
+        <textarea id="r-trav" name="travaux" rows="4" placeholder="Écrivez, ou touchez « Dicter » et parlez">${esc(v.travaux)}</textarea>
+        <div class="r-acts">${HAS_DICT ? `<button type="button" class="btn r-dict" data-dict="travaux" aria-label="Dicter le texte">${icon('mic')}<span>Dicter</span></button>` : ''}<label class="btn r-photo">${icon('camera')}<span>Photo</span><input type="file" accept="image/*" capture="environment" data-photo-pick hidden></label></div>
+        <div data-phwrap>${photoStrip(v.photos || [], {}, false)}</div></section>
       ${(() => {
         const pts = v.points?.length ? v.points : (T?.points || []).map(t => ({t, ok: false}));
         return pts.length
@@ -161,13 +164,56 @@ function interventionDialog(it, kksId, tache, opts = {}) {
       <fieldset class="pl-box"><legend>${icon('box')}Pièces prises au magasin</legend><div class="pl-sugg" hidden></div><div class="plines"></div>
         <div class="pl-search"><span class="pl-lupe">${icon('search')}</span><input class="pl-find" type="search" placeholder="Ajouter une pièce : nom, code article ou KKS" aria-label="Ajouter une pièce" autocomplete="off"><div class="pl-res" hidden></div></div>
         <p class="hint">Pas fini : les pièces sont réservées. C’est terminé : elles sont retirées du stock</p></fieldset>
-      <details class="more" ${!isNew && (v.constat || (v.photos || []).length) ? 'open' : ''}><summary>${icon('chev')}Plus de détails <span class="muted">constat, photos</span></summary>
+      <details class="more r-more"><summary>${icon('chev')}<span class="r-st">Quand, qui${k ? ', équipement' : ''}</span><span class="r-sum muted"></span></summary>
+      ${k ? kksField : ''}
+            <div class="fgrp"><span class="fl">${icon('calendar')}Quand ?</span><div class="qrow"><div class="qd">${[
+              ['0', 'Aujourd’hui'],
+              ['-1', 'Hier'],
+              ['-2', 'Avant-hier']
+            ]
+              .map(([k2, l]) => `<button type="button" class="qd-b" data-rd="${k2}">${l}</button>`)
+              .join('')}</div><input name="date" type="date" value="${esc(v.date)}" required aria-label="Date"></div></div>
+      <fieldset><legend>Intervenants</legend>${
+        people.length
+          ? `<div class="chips" data-psel></div>
+        <input data-padd placeholder="Tapez un nom : personne ou entreprise externe…" aria-label="Ajouter un intervenant" autocomplete="off">`
+          : '<p class="hint">Aucune personne enregistrée</p>'
+      }</fieldset>
       <label>Constat / demande<span class="dict-wrap"><textarea name="constat" rows="3">${esc(v.constat)}</textarea>${HAS_DICT ? `<button type="button" class="dict" data-dict="constat" title="Dicter" aria-label="Dicter le texte">${icon('mic')}</button>` : ''}</span></label>
-      <fieldset><legend>Photos</legend><div data-phwrap>${photoStrip(v.photos || [], {}, true)}</div></fieldset>
-      </details>`,
+      </details>
+      <input type="hidden" name="statut" value="${v.statut === 'terminee' ? 'terminee' : 'encours'}">`,
+    saveLabel: done ? 'Enregistrer' : `${icon('check')}C’est terminé`,
+    cls: 'rdlg',
     del: isNew ? null : archDel('interventions', it, () => HARD.interventions(it)),
     onOpen(f, d) {
       combo(f.elements.kks, {items: kksItems});
+      /* Deux gros boutons en bas : « Pas fini » (pièces réservées) et « C’est terminé » */
+      const sub = $('footer button[type=submit]', d);
+      if (!done) {
+        sub.insertAdjacentHTML('beforebegin', '<button type="button" class="btn r-pasfini" data-pasfini>Pas fini</button>');
+        $('[data-pasfini]', d).onclick = () => {
+          f.elements.statut.value = 'encours';
+          f.requestSubmit();
+        };
+        sub.addEventListener('click', () => (f.elements.statut.value = 'terminee'));
+      }
+      /* Résumé de ce qui est déjà rempli, sur la ligne repliée */
+      const rSum = () => {
+        const dt = f.elements.date.value,
+          dd = dt ? daysTo(dt) : null,
+          ws = [...(d._pers || [])].map(id => persName(snapFor(id))),
+          kv = val(f, 'kks');
+        $('.r-sum', d).textContent = [
+          dd === 0 ? 'Aujourd’hui' : dd === -1 ? 'Hier' : dt ? fmtD(dt) : '',
+          ws.length ? ws.slice(0, 3).join(', ') + (ws.length > 3 ? ` +${ws.length - 3}` : '') : 'personne',
+          k ? kv.split(' — ')[1] || kv : ''
+        ]
+          .filter(Boolean)
+          .join(' · ');
+      };
+      d.addEventListener('input', rSum);
+      d.addEventListener('click', () => setTimeout(rSum, 0));
+      setTimeout(rSum, 0);
       const rdMark = () =>
         $$('[data-rd]', d).forEach(b => b.classList.toggle('on', f.elements.date.value === isoAdd(todayISO(), +b.dataset.rd)));
       d.addEventListener('click', e => {
@@ -180,7 +226,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
       rdMark();
       d._photos = [...(v.photos || [])];
       const phDraw = () => {
-        $('[data-phwrap]', d).innerHTML = photoStrip(d._photos, {}, true);
+        $('[data-phwrap]', d).innerHTML = photoStrip(d._photos, {}, false);
       };
       d.addEventListener('change', async e => {
         const inp = e.target.closest('[data-photo-pick]');

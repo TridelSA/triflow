@@ -2357,6 +2357,7 @@ function render() {
   if (db) {
     const t = pref('theme', 'auto');
     if (t !== applyTheme.v) applyTheme(t);
+    applyBig(pref('grand', false));
   }
   contIdx = null;
   initPour();

@@ -3421,3 +3421,38 @@ fieldset.prep legend .ico{width:15px;height:15px}
 .plpane .trow:not(.tpk):not(.tk-fait):not(.tk-run) .trow-r > .chip{display:none}
 /* Tablette : icônes un peu plus écartées, pastille des retards dans le coin de l'icône (elle chevauchait la suivante) */
 @media (min-width:761px) and (max-width:980px){ .nav{gap:6px} .nav button{padding:8px 12px} .nav .nb{left:auto;right:-4px;top:-2px;margin-left:0} }
+
+/* ---------- GRAND TEXTE (réglage du compte, décembre 2026) ---------- */
+html[data-big]{font-size:115%}
+.big-seg{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
+.big-seg .seg-l{width:100%;font-size:var(--t-sm);color:var(--muted)}
+.big-seg .btn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+
+/* ---------- RAPPORT EN 3 GESTES (décembre 2026) : écrire ou dicter, une photo, « C'est terminé » ---------- */
+.rdlg .r-fait{display:flex;flex-direction:column;gap:8px}
+.rdlg .r-l{font-weight:600;font-size:var(--t-lg);margin:0}
+.rdlg .r-fait textarea{font-size:var(--t-lg);line-height:1.45;min-height:120px}
+.rdlg .r-acts{display:flex;gap:10px}
+.rdlg .r-acts .btn{flex:1;min-height:52px;justify-content:center;font-size:var(--t-lg);gap:10px}
+.rdlg .r-acts .btn .ico{width:22px;height:22px}
+.rdlg .r-dict.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.rdlg .r-dict.on span{display:none}
+.rdlg .r-dict.on::after{content:'J’écoute… toucher pour finir'}
+.rdlg .r-photo{cursor:pointer}
+.rdlg [data-phwrap] .ph-strip:empty{display:none}
+.rdlg .r-more > summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:44px}
+.rdlg .r-more > summary .r-st{font-weight:600}
+.rdlg .r-more > summary .r-sum{font-size:var(--t-sm)}
+.rdlg footer .r-pasfini{min-height:48px;font-size:var(--t-base)}
+.rdlg footer button[type=submit]{min-height:48px;font-size:var(--t-lg);padding-inline:22px}
+@media (max-width:760px){
+  .rdlg footer{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
+  .rdlg footer > [data-close], .rdlg footer > .left{grid-column:1 / -1;order:3}
+  .rdlg footer button[type=submit]{order:2}
+  .rdlg footer .r-pasfini{order:1}
+}
+.rdlg .r-acts .btn{display:inline-flex;flex-direction:row;align-items:center}
+.rdlg .pts{display:flex;flex-direction:column;gap:8px}
+.rdlg .pt{display:flex;flex-direction:row;align-items:center;gap:12px;min-height:52px;padding:8px 14px;text-align:left;font-size:var(--t-lg);cursor:pointer}
+.rdlg .pt input{width:26px;height:26px;flex:none;margin:0;accent-color:var(--accent)}
+.rdlg .pt span{text-align:left}
