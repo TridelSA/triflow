@@ -3311,3 +3311,66 @@ fieldset.prep legend .ico{width:15px;height:15px}
 .pmlist2 .pm-it{justify-content:flex-start;text-align:left;white-space:normal;min-height:44px}
 .pmlist2 .pm-it span{display:flex;flex-direction:column}
 .pmlist2 .pm-it small{color:var(--muted);font-weight:400}
+
+/* ===== ACCUEIL DES PIÈCES « Le magasin » (piecesHome, décembre 2026) ===== */
+.ph{display:flex;flex-direction:column;gap:22px;padding:4px 2px 24px}
+.ph-h h2{margin:0;font:600 1.6rem/1.15 var(--f-display)}
+.ph-h p{margin:4px 0 0;font-variant-numeric:tabular-nums}
+.ph-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.ph-n{display:flex;flex-direction:column;gap:2px;padding:14px 16px}
+.ph-n+.ph-n{border-left:1px solid var(--line)}
+.ph-n b{font:600 1.7rem/1 var(--f-display);font-variant-numeric:tabular-nums}
+.ph-n span{font-size:var(--t-sm);color:var(--muted)}
+.ph-n small{font-size:var(--t-xs);color:var(--accent)}
+.ph-sec h3{margin:0 0 8px;font-size:var(--t-sm);font-weight:600;color:var(--ink)}
+.ph-sec h3 small{font-weight:400;color:var(--muted);margin-left:6px}
+.ph-empty{margin:0;font-size:var(--t-sm)}
+.ph-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.ph-prep{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ph-prep li{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.ph-rep{all:unset;cursor:pointer;font-weight:600;font-size:var(--t-sm)}
+.ph-rep:hover{color:var(--accent)}
+.ph-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ph-chip{all:unset;cursor:pointer;font-size:var(--t-xs);padding:5px 9px;border-radius:999px;background:var(--sunk);display:inline-flex;gap:5px;align-items:baseline;max-width:100%}
+.ph-chip:hover{background:var(--accent-soft)}
+.ph-top,.ph-mv{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ph-top button,.ph-mv button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;gap:4px 10px;padding:8px 6px;border-radius:10px}
+.ph-top button:hover,.ph-mv button:hover{background:var(--sunk)}
+.ph-top li+li,.ph-mv li+li{border-top:1px solid var(--line)}
+.ph-top button{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t q" "b b"}
+.ph-top .ph-t{grid-area:t}.ph-top .ph-q{grid-area:q;font-size:var(--t-xs);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ph-top .ph-q b{color:var(--ink);font-weight:600}
+.ph-bar{grid-area:b;height:4px;border-radius:2px;background:var(--sunk);overflow:hidden}
+.ph-bar i{display:block;height:100%;background:var(--accent);border-radius:2px}
+.ph-top li:not(:first-child) .ph-bar i{background:color-mix(in srgb,var(--accent) 45%,var(--sunk))}
+.ph-t{font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;flex-direction:column;min-width:0}
+.ph-t small{font-size:var(--t-xs);color:var(--muted)}
+.ph-mv button{grid-template-columns:52px minmax(0,1fr) auto;align-items:center}
+.ph-sg{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.ph-sg.out{color:var(--bad)}.ph-sg.in{color:var(--accent)}
+.ph-w{font-size:var(--t-xs);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ph-locs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.ph-loc{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px 12px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);transition:border-color .15s,transform .15s}
+.ph-loc:hover{border-color:var(--accent-line);transform:translateY(-1px)}
+.ph-loc:active{transform:scale(.98)}
+.ph-pl{display:block;height:110px;margin-bottom:6px;overflow:hidden}
+.ph-pl .plan-iso,.ph-pl svg{width:100%!important;height:110px!important;max-height:110px!important;margin:0!important}
+.ph-ln{font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ph-ln b{font-weight:600}
+.ph-loc small{font-size:var(--t-xs);color:var(--muted);font-variant-numeric:tabular-nums}
+.pv-home{display:inline-flex;align-items:center;gap:4px;margin:0 0 8px;font-size:var(--t-sm);color:var(--muted)}
+.pv-home .ico{transform:rotate(180deg);width:14px;height:14px}
+@media (max-width:760px){
+  .pv-home{display:none}
+  .ph-court{gap:14px;padding:12px 12px 14px;border-bottom:1px solid var(--line)}
+  .ph-court .ph-n span{font-size:var(--t-xs)}
+  .ph-court .ph-n{padding:10px 12px}
+  .ph-court .ph-n b{font-size:1.3rem}
+  .ph-cols{grid-template-columns:1fr}
+}
+/* Menu « Rangée » au téléphone : au-dessus du dessin du rayon, jamais coupé */
+@media (max-width:760px){
+  .etg-mob{overflow:visible}
+  .etg-mob .fbar{position:relative;z-index:30}
+  .etg-mob:has(.fm[open]) .pv-scene{visibility:hidden}
+}

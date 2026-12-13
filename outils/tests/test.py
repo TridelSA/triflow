@@ -696,6 +696,14 @@ async def main():
         # Plan des locaux : le local en 3D (rangée allumée), réglé dans Options (glisser, tourner)
         await pg.evaluate("window._noFilm = false; S.sel.lieux = null; S.etg = etgAllRows().find(R => R.row === 'A').key; render()"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("document.querySelectorAll('.placeholder .plan-iso .pl-row').length >= 2 && document.querySelectorAll('.placeholder .plan-iso .pl-hi').length === 1 && !!document.querySelector('.placeholder .plan-iso .pl-pin')"), 'plan du local : toutes les rangées, celle affichée allumée avec l’épingle')
+        # Accueil des pièces « Le magasin » : aucune pièce ouverte d'office, chiffres, plus demandées, mouvements, locaux
+        await pg.evaluate("window._noFilm = true; S.sel.pieces = null; go('pieces')"); await pg.wait_for_timeout(800)
+        ok(await pg.evaluate("S.sel.pieces === null && !!document.querySelector('#detail .ph .ph-nums') && !!document.querySelector('#detail .ph-mv li') && !!document.querySelector('#detail .ph-loc svg')"), 'Pièces : page d’accueil « Le magasin » au lieu de la première pièce')
+        await pg.click('#detail .ph-mv button'); await pg.wait_for_timeout(500)
+        ok(await pg.evaluate("!!S.sel.pieces && !!document.querySelector('#detail .pv-home')"), 'Le magasin : un mouvement ouvre sa pièce, « Le magasin » pour revenir')
+        await pg.click('#detail .pv-home'); await pg.wait_for_timeout(400)
+        ok(await pg.evaluate("S.sel.pieces === null && !!document.querySelector('#detail .ph')"), 'Le magasin : retour à l’accueil des pièces')
+        await pg.evaluate("window._noFilm = false")
         # rangées tournées vers le fond : la caméra tourne autour du local en s'approchant
         sav = await pg.evaluate("""(() => { const R = etgAllRows().find(R => R.row === 'A'), sid = R.salleId, L = planLayout(sid), old = JSON.stringify(db.reglages.plans || {});
           const p = {}; for (const o of L.rows) p[o.R.key] = {x: o.x, y: o.y, a: 180};
@@ -993,6 +1001,9 @@ async def main():
         await pg.click('.inst-tabs [data-view=lieux]'); await pg.wait_for_timeout(500)
         await capture('tel-etageres')
         ok(await pg.evaluate("S.view === 'lieux' && !!document.querySelector('#list .etg-mob [data-hairline] svg') && document.querySelector('#list .etg-mob').getBoundingClientRect().width > 300 && !!document.querySelector('.etg-mob .fm')"), 'téléphone : Pièces › Emplacements montre les étagères dessinées, avec le menu des rangées')
+        await pg.evaluate("document.querySelector('.etg-mob details.fm').open = true"); await pg.wait_for_timeout(200)
+        ok(await pg.evaluate("getComputedStyle(document.querySelector('.etg-mob .pv-scene') || document.body).visibility === 'hidden' || !document.querySelector('.etg-mob .pv-scene')"), 'téléphone : menu des rangées ouvert = le dessin ne passe plus par-dessus')
+        await pg.evaluate("document.querySelector('.etg-mob details.fm').open = false")
         await pg.evaluate("go('accueil')"); await pg.wait_for_timeout(200)
         await pg.click('.mh-av'); await pg.wait_for_timeout(300)
         await capture('tel-compte')

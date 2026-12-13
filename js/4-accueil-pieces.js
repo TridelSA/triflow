@@ -479,7 +479,8 @@ VIEWS.pieces = {
     ]
       .map(([v, t]) => `<option value="${v}" ${S.psort === v ? 'selected' : ''}>${t}</option>`)
       .join('')}</select></label></span></div>`;
-    return `${more}<div class="plist">${rows
+    const home = !S.arch.pieces && !S.q.pieces && !S.paic && !S.ploc && matchMedia('(max-width: 760px)').matches ? piecesHome(true) : '';
+    return `${home}${more}<div class="plist">${rows
       .slice(0, S.plimit)
       .map(p => {
         const mp = mainPlace(p),
@@ -496,7 +497,7 @@ VIEWS.pieces = {
   },
   detail() {
     const p = getPiece(S.sel.pieces);
-    if (!p) return placeholder('box', 'Choisissez une pièce');
+    if (!p) return matchMedia('(max-width: 760px)').matches ? placeholder('box', 'Choisissez une pièce') : piecesHome();
     const lines = sortedStock(p),
       phys = lines.filter(x => !isStatut(getLieu(x.lieuId))),
       out = horsMag(p);
@@ -535,7 +536,7 @@ VIEWS.pieces = {
       ),
       toolBtn(hardItem('pieces', p.id), 'danger-ghost')
     ].join('');
-    return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Liste des pièces</button>${archBanner('pieces', p)}
+    return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Liste des pièces</button><button class="link pv-home" data-act="desel">${icon('chev')}Le magasin</button>${archBanner('pieces', p)}
       <div class="pv-top"><div class="pv-id">${p.photos?.length ? `<span class="pv-ph">${photoImg(p.photos[0].path)}</span>` : ''}<div><h2 class="pd-title">${esc(p.designation)}</h2>
         <p class="pv-meta"><span class="pv-ref" title="Code article">${icon('tag')}<span class="mono">${esc(p.ref)}</span></span>${p.fabricant ? ` · ${esc(p.fabricant)}` : ''}${p.refFab ? ` <span class="mono">${esc(p.refFab)}</span>` : ''}</p></div></div>
         <div class="pv-act"><button class="btn" data-act="edit-piece" data-id="${p.id}">${icon('edit')}Modifier</button><span class="head-tools">${tools}</span></div></div>
@@ -960,3 +961,110 @@ VIEWS.lieux = {
       ${l.note ? `<section class="block"><h3>Note</h3><p class="pre">${esc(l.note)}</p></section>` : ''}`;
   }
 };
+
+/* =====================================================================
+   ACCUEIL DES PIÈCES « Le magasin » (décembre 2026, demande de Thomas : « une page d'accueil pour les pièces, pas la
+   première pièce par défaut ; original et fonctionnel ») : chiffres du mois, pièces à préparer pour les rapports en cours,
+   les plus demandées (3 mois), derniers mouvements, et les locaux dessinés en petit (clic = pièces de ce local).
+   Ordinateur : à la place de la fiche tant qu'aucune pièce n'est choisie ; téléphone : en tête de la liste (version courte).
+   ===================================================================== */
+function piecesHome(court) {
+  const P = db.pieces.filter(live),
+    now = todayISO(),
+    mois = now.slice(0, 7),
+    d90 = isoAdd(now, -90);
+  const mvs = db.mouvements.filter(m => !/^Fusion/.test(m.motif || '') && getPiece(m.pieceId));
+  let sorti = 0,
+    entre = 0;
+  const dem = new Map();
+  for (const m of mvs) {
+    const d = (m.date || '').slice(0, 10);
+    if (d.slice(0, 7) === mois) m.qte < 0 ? (sorti += -m.qte) : (entre += +m.qte);
+    if (m.qte < 0 && d >= d90) dem.set(m.pieceId, (dem.get(m.pieceId) || 0) - m.qte);
+  }
+  /* À préparer : pièces réservées par les rapports pas finis, rangées par rapport */
+  const byI = new Map();
+  for (const [pid, rs] of resMap())
+    for (const r of rs) if (getPiece(pid)) (byI.get(r.i) || byI.set(r.i, []).get(r.i)).push({p: getPiece(pid), r});
+  const nRes = [...byI.values()].reduce((a, xs) => a + xs.reduce((b, x) => b + x.r.qte, 0), 0);
+  const fig = (n, l, s) => `<div class="ph-n"><b>${num(round(n))}</b><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>`;
+  const nums = `<div class="ph-nums">${fig(sorti, 'sorties ce mois')}${fig(entre, 'entrées ce mois')}${fig(nRes, 'réservées', byI.size ? nbs(byI.size, 'rapport', 'rapports') : '')}</div>`;
+  const prep = byI.size
+    ? `<section class="ph-sec"><h3>À préparer</h3><ul class="ph-prep">${[...byI]
+        .slice(0, court ? 3 : 6)
+        .map(
+          ([i, xs]) =>
+            `<li><button class="ph-rep" data-act="goto" data-view="interventions" data-id="${i.id}"><span class="mono">${esc(i.num || '')}</span> ${esc(i.titre || i.desc || 'Rapport')}</button><div class="ph-chips">${xs
+              .map(({p, r}) => {
+                const l = getLieu(r.lieuId);
+                return `<button class="ph-chip" data-act="goto" data-view="pieces" data-id="${p.id}"><b>${num(r.qte)} ×</b> ${esc(p.designation)}${l ? ` <span class="muted mono">${esc(lieuCode(l))}</span>` : ''}</button>`;
+              })
+              .join('')}</div></li>`
+        )
+        .join('')}</ul></section>`
+    : '';
+  const top = [...dem].sort((a, b) => b[1] - a[1]).slice(0, court ? 5 : 8),
+    max = top.length ? top[0][1] : 1;
+  const tops = `<section class="ph-sec"><h3>Les plus demandées <small>3 derniers mois</small></h3>${
+    top.length
+      ? `<ol class="ph-top">${top
+          .map(([pid, n]) => {
+            const p = getPiece(pid);
+            return `<li><button data-act="goto" data-view="pieces" data-id="${pid}"><span class="ph-t">${esc(p.designation)}</span><span class="ph-bar"><i style="width:${Math.max(4, Math.round((n / max) * 100))}%"></i></span><span class="ph-q"><b>${num(round(n))}</b> sorties · ${num(dispo(p))} en stock</span></button></li>`;
+          })
+          .join('')}</ol>`
+      : '<p class="muted ph-empty">Pas encore de sortie enregistrée</p>'
+  }</section>`;
+  if (court) return `<div class="ph ph-court">${nums}${prep}${tops}</div>`;
+  const when = d => (d.slice(0, 10) === now ? 'auj. ' + d.slice(11, 16) : fmtD(d.slice(0, 10)));
+  const last = mvs
+    .slice()
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+    .slice(0, 8);
+  const mv = `<section class="ph-sec"><h3>Derniers mouvements</h3>${
+    last.length
+      ? `<ul class="ph-mv">${last
+          .map(m => {
+            const p = getPiece(m.pieceId),
+              l = getLieu(m.lieuId);
+            return `<li><button data-act="goto" data-view="pieces" data-id="${p.id}"><span class="ph-sg ${m.qte < 0 ? 'out' : 'in'}">${m.qte < 0 ? '−' : '+'}${num(Math.abs(m.qte))}</span><span class="ph-t">${esc(p.designation)}${l ? `<small class="mono">${esc(lieuCode(l))}</small>` : ''}</span><span class="muted ph-w">${when(m.date || '')}</span></button></li>`;
+          })
+          .join('')}</ul>`
+      : '<p class="muted ph-empty">Aucun mouvement pour l’instant</p>'
+  }</section>`;
+  /* Les locaux : petit plan 3D de chacun (le même que dans les fiches), nombre de pièces ; clic = les pièces de ce local */
+  const cnt = new Map(),
+    nl = new Map();
+  for (const l of db.lieux) if (live(l)) nl.set(l.salleId, (nl.get(l.salleId) || 0) + 1);
+  for (const p of P) {
+    const seen = new Set();
+    for (const x of p.stock) {
+      const l = getLieu(x.lieuId);
+      if (l && x.qte > 0 && !seen.has(l.salleId)) {
+        seen.add(l.salleId);
+        cnt.set(l.salleId, (cnt.get(l.salleId) || 0) + 1);
+      }
+    }
+  }
+  const rooms = db.salles
+    .filter(s => live(s) && !s.statut && cnt.get(s.id))
+    .sort((a, b) => cnt.get(b.id) - cnt.get(a.id))
+    .slice(0, 6);
+  let plan = s => {
+    try {
+      return planIsoSVG(s.id, null, 'ph-iso');
+    } catch (e) {
+      return '';
+    }
+  };
+  const locs = rooms.length
+    ? `<section class="ph-sec"><h3>Les locaux</h3><div class="ph-locs">${rooms
+        .map(
+          s =>
+            `<button class="ph-loc" data-act="ploc-set" data-v="${esc(salleCode(s))}"><span class="ph-pl">${plan(s)}</span><span class="ph-ln"><b>${esc(salleCode(s))}</b>${s.nom && s.nom !== salleCode(s) ? ` ${esc(s.nom)}` : ''}</span><small>${nbs(cnt.get(s.id), 'pièce', 'pièces')} · ${nbs(nl.get(s.id) || 0, 'emplacement', 'emplacements')}</small></button>`
+        )
+        .join('')}</div></section>`
+    : '';
+  return `<div class="ph"><header class="ph-h"><h2>Le magasin</h2><p class="muted">${nbs(P.length, 'pièce', 'pièces')} · ${nbs(db.lieux.filter(live).length, 'emplacement', 'emplacements')}</p></header>
+    ${nums}${prep}<div class="ph-cols">${tops}${mv}</div>${locs}</div>`;
+}

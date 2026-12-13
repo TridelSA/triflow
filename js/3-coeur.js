@@ -2473,7 +2473,7 @@ function fillList() {
 }
 /* Sur grand écran, ouvrir le premier élément de la liste plutôt qu'un panneau vide */
 function autoSel() {
-  if (!['pieces', 'taches', 'interventions'].includes(S.view) || !matchMedia('(min-width: 981px)').matches) return;
+  if (!['taches', 'interventions'].includes(S.view) || !matchMedia('(min-width: 981px)').matches) return;
   const cur = S.sel[S.view];
   if (
     cur &&

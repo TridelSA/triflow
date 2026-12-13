@@ -513,6 +513,8 @@ const ACT = {
   },
   nav: d => {
     S.back = [];
+    /* « Pièces » quand on y est déjà = retour à l'accueil du magasin */
+    if (d.view === 'pieces' && S.view === 'pieces') S.sel.pieces = null;
     go(d.view);
   },
   desel() {
