@@ -670,6 +670,15 @@ document.addEventListener('click', e => {
   render();
 });
 Object.assign(ACT, {
+  // fiche pièce au téléphone : rayon en petit à droite ⇄ en grand (réglage du compte)
+  'pv-big': (d, el) => {
+    const sec = el.closest('.pv-etg'),
+      big = !pref('pvBig', false);
+    setPref('pvBig', big);
+    if (sec) sec.classList.toggle('pv-small', !big);
+    fillDetail();
+    if (big && sec) setTimeout(() => sec.scrollIntoView({block: 'nearest', behavior: 'smooth'}), 60);
+  },
   // « Le local » (depuis le rayon) / « Le rayon » (depuis le local)
   'plan-replay': (d, el) => {
     const sc = el.closest('.pv-scene');

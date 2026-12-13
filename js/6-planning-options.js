@@ -1732,6 +1732,7 @@ const PREFS = {
   accTeam: ['Mon équipe', v => (Array.isArray(v) ? v.map(id => persName(getPers(id) || {nom: '?'})).join(', ') : '')],
   planVue: ['Personnes visibles au planning', v => (v === 'all' ? 'Tout le monde' : v === 'team' ? 'Mon équipe' : String(v).slice(2))],
   pside: ['Liste « À planifier » du planning', v => (v ? 'Ouverte' : 'Fermée')],
+  pvBig: ['Rayon de la fiche pièce (téléphone)', v => (v ? 'En grand' : 'En petit à droite')],
   theme: ['Apparence', v => ({light: 'Clair', dark: 'Sombre'})[v] || 'Comme l’ordinateur'],
   bienvenue: ['Message de bienvenue', () => 'Déjà vu']
 };

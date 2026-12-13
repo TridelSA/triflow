@@ -1199,7 +1199,10 @@ function etgPieceHTML(p) {
           })
           .join('')}</ol>`
       : '';
-  return `<section class="pv-etg${rows.length > 1 ? ' multi' : ''}"><div class="pv-etg-t"><div><span class="pv-kl">${rows.length > 1 ? `Rangée à ${rows.length} endroits` : R.rat ? 'Au râtelier' : R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span>${rows.length > 1 ? '' : `<b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span>`}</div>${tabs}</div>
+  // téléphone : le rayon en petit à droite, collé au cadre « Où la trouver » ; un toucher l'agrandit (pref pvBig, Thomas, décembre 2026)
+  const big = !!pref('pvBig', false),
+    size = `<button type="button" class="pv-size" data-act="pv-big" aria-label="${big ? 'Réduire le rayon' : 'Agrandir le rayon'}" title="${big ? 'Réduire' : 'Agrandir'}">${icon(big ? 'shrink' : 'expand')}</button>`;
+  return `<section class="pv-etg${rows.length > 1 ? ' multi' : ''}${big ? '' : ' pv-small'}"><div class="pv-etg-t"><div><span class="pv-kl">${rows.length > 1 ? `Rangée à ${rows.length} endroits` : R.rat ? 'Au râtelier' : R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span>${rows.length > 1 ? '' : `<b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span>`}</div>${tabs}</div>
     <ul class="pv-etg-w">${here.map(x => `<li>${icon('box')}<span>${esc(etgWords(x))}</span></li>`).join('')}</ul>
     ${etgStage(
       R,
@@ -1207,7 +1210,7 @@ function etgPieceHTML(p) {
       `${etgName(R)} · ${here.map(etgCode).join(', ')}`,
       'small',
       4900,
-      etgSceneHTML(R, marks)
+      etgSceneHTML(R, marks) + size
     )}</section>`;
 }
 /** Rapport « Pas fini » : où prendre les pièces réservées. Un arrêt par rangée (1, 2, 3…, les mêmes numéros sur le plan),

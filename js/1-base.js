@@ -188,7 +188,9 @@ const ICONS = {
   pin: 'M12 21s-6-5.6-6-11a6 6 0 0112 0c0 5.4-6 11-6 11zM12 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
   upload: 'M12 15V4M7 9l5-5 5 5M5 15v4a1 1 0 001 1h12a1 1 0 001-1v-4',
   save: 'M5 3h11l3 3v15H5zM8 3v5h7V3M8 14h8v7H8z',
-  tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.5'
+  tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.5',
+  expand: 'M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5',
+  shrink: 'M20 10h-6V4M4 14h6v6M14 10l6.5-6.5M10 14l-6.5 6.5'
 };
 let menuSeq = 0;
 /* Défilement de la page : sur téléphone, c'est le cadre .app qui défile (la page entière reste fixe,

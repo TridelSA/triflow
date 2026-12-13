@@ -3182,3 +3182,47 @@ textarea.t-title{resize:none;overflow:hidden;line-height:1.35;font-family:inheri
 /* Répéter chaque semaine (fenêtre d'une case du planning) */
 fieldset.prep legend{display:flex;align-items:center;gap:6px}
 fieldset.prep legend .ico{width:15px;height:15px}
+/* =====================================================================
+   FICHE PIÈCE AU TÉLÉPHONE (décembre 2026, demande de Thomas) : une page d'appli compacte.
+   Le rayon en petit à droite, collé au cadre « Où la trouver » (une seule carte) ; un toucher l'agrandit (.pv-size, pref pvBig).
+   ===================================================================== */
+.pv-size{display:none}
+@media (max-width:760px){
+  .pv-top .pd-title{font-size:1.3rem;line-height:1.2}
+  .pv-top .pv-meta{font-size:.82rem}
+  .pv-top{gap:8px}
+  .pv-key > div{padding:12px 14px}
+  .pv-q b{font-size:2rem}
+  .pv-kl{font-size:.78rem;margin-bottom:6px}
+  .pv-kw .pd-where{gap:6px}
+  .pv-kw .pd-loc{font-size:.85rem}
+  .pv-stop{min-height:44px;padding:4px 8px 4px 4px;gap:8px}
+  .pv-stop b{font-size:.88rem}
+  .pv-stop small{font-size:.74rem}
+  .pv-etg-w li{font-size:.85rem}
+  .pv-etg-t b{font-size:1rem}
+  .pv-sec h3{font-size:.8rem}
+  .pv-sec .pd-info{font-size:.88rem}
+  /* le rayon suit le cadre de la quantité : une seule carte */
+  .pv-key:has(+ .pv-etg){border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0}
+  .pv-key + .pv-etg{border-top:0;border-top-left-radius:0;border-top-right-radius:0;padding-top:12px}
+  .pv-key + .pv-etg::before{content:"";grid-column:1 / -1;border-top:1px solid var(--line);margin:-12px -16px 8px}
+  .pv-size{display:grid;place-items:center;position:absolute;z-index:4;top:6px;right:6px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;padding:0}
+  .pv-size .ico{width:16px;height:16px}
+  /* en petit : texte à gauche, rayon à droite ; tout le dessin est un bouton « agrandir » */
+  .pv-etg.pv-small{grid-template-columns:minmax(0,1fr) 140px;gap:4px 12px;padding:12px 14px}
+  .pv-etg.pv-small > *{grid-column:1}
+  .pv-etg.pv-small .pv-scene{grid-column:2;grid-row:2 / span 3;min-height:150px;margin:0;width:100%;align-self:start;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+  .pv-etg.pv-small .pv-scene .hl-etagere{width:140%;margin:-12% 0;justify-self:center}
+  /* le titre et la position en mots à gauche du rayon ; le parcours (1, 2, 3…) dessous, sur toute la largeur */
+  .pv-etg.pv-small .pv-etg-t{display:contents}
+  .pv-etg.pv-small .pv-etg-t > div{grid-column:1;grid-row:2;align-self:start}
+  .pv-etg.pv-small .pv-etg-w{grid-column:1;grid-row:3;align-self:start}
+  .pv-etg.pv-small{grid-template-rows:auto auto auto 1fr auto}
+  .pv-etg.pv-small .pv-stops{grid-column:1 / -1;grid-row:5;margin-top:6px}
+  .pv-etg.pv-small .pv-scene{grid-row:2 / span 3}
+  .pv-etg.pv-small .hl-read,.pv-etg.pv-small .pv-loc{display:none}
+  .pv-etg.pv-small .pv-size{inset:0;width:auto;height:auto;border:0;border-radius:0;background:transparent;place-items:end;padding:6px}
+  .pv-etg.pv-small .pv-size .ico{width:22px;height:22px;padding:4px;border-radius:50%;background:var(--surface);border:1px solid var(--line);box-sizing:content-box}
+  .pv-key + .pv-etg.pv-small::before{margin:-12px -14px 8px}
+}
