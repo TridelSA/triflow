@@ -1214,7 +1214,7 @@ function etgPieceHTML(p) {
           .map((r, i) => {
             const xs = at(r),
               q = p.stock.filter(s => xs.some(x => x.l.id === s.lieuId)).reduce((a, s) => a + (+s.qte || 0), 0);
-            return `<li><button class="pv-stop${r === R ? ' on' : ''}" data-act="petg" data-k="${esc(r.key)}" aria-pressed="${r === R}"><span class="pv-n">${i + 1}</span><span class="pv-sw"><b>${esc(etgName(r))}</b><small>${esc(r.salle)} · ${esc(xs.map(etgCode).join(', '))}</small></span>${q ? `<span class="pv-q">${num(q)}<small>${esc(p.unite || 'pce')}</small></span>` : ''}</button></li>`;
+            return `<li><button class="pv-stop${r === R ? ' on' : ''}" data-act="petg" data-k="${esc(r.key)}" aria-pressed="${r === R}"><span class="pv-n">${i + 1}</span><span class="pv-sw"><b>${esc(etgName(r))}</b><small>${esc(etgUniq([r.salle, xs.map(etgCode).join(', ')], etgName(r)))}</small></span>${q ? `<span class="pv-q">${num(q)}<small>${esc(p.unite || 'pce')}</small></span>` : ''}</button></li>`;
           })
           .join('')}</ol>`
       : '';
@@ -1234,6 +1234,11 @@ function etgPieceHTML(p) {
 }
 /** Rapport « Pas fini » : où prendre les pièces réservées. Un arrêt par rangée (1, 2, 3…, les mêmes numéros sur le plan),
  *  la rangée choisie dessinée avec ses caisses sorties (S.ipick ; même film que la fiche pièce). */
+/** Petite ligne « rangée · codes · local » sans répéter ce qui est déjà dit (un emplacement = tout le local : « E9.99 »). */
+const etgUniq = (parts, skip) => {
+  const seen = new Set(skip ? [skip] : []);
+  return parts.filter(x => x && !seen.has(x) && seen.add(x)).join(' · ');
+};
 function etgPickHTML(lines) {
   const ids = [...new Set(lines.map(x => x.lieuId))],
     xsOf = r => r.units.flatMap(u => Object.values(u.lvs).flat()).filter(x => ids.includes(x.l.id)),
@@ -1252,7 +1257,7 @@ function etgPickHTML(lines) {
   const stops = `<ol class="pv-stops" aria-label="Où prendre les pièces">${rows
     .map(
       (r, i) =>
-        `<li><button class="pv-stop${r === R ? ' on' : ''}" data-act="ipick" data-k="${esc(r.key)}" aria-pressed="${r === R}"><span class="pv-n">${i + 1}</span><span class="pv-sw"><b>${esc(what(r))}</b><small>${esc(etgName(r))} · ${esc(xsOf(r).map(etgCode).join(', '))} · ${esc(r.salle)}</small></span></button></li>`
+        `<li><button class="pv-stop${r === R ? ' on' : ''}" data-act="ipick" data-k="${esc(r.key)}" aria-pressed="${r === R}"><span class="pv-n">${i + 1}</span><span class="pv-sw"><b>${esc(what(r))}</b><small>${esc(etgUniq([etgName(r), xsOf(r).map(etgCode).join(', '), r.salle]))}</small></span></button></li>`
     )
     .join('')}</ol>`;
   return `<section class="pv-etg pick multi"><div class="pv-etg-t"><div><span class="pv-kl">Où les prendre</span></div>${stops}</div>

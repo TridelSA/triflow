@@ -570,7 +570,7 @@ VIEWS.pieces = {
             ? `<div class="pd-where">${phys
                 .map(x => {
                   const l = getLieu(x.lieuId);
-                  return `<div class="pd-loc">${plate(l)}<span class="t">${esc(salleOf(l))}</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span>${!x.qte ? `<button class="link danger" data-act="unlink-lieu" data-piece="${p.id}" data-id="${x.lieuId}">Retirer</button>` : ''}</div>`;
+                  return `<div class="pd-loc">${plate(l)}<span class="t">${x.qte ? esc(salleOf(l)) : ''}</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span>${!x.qte ? `<button class="link danger" data-act="unlink-lieu" data-piece="${p.id}" data-id="${x.lieuId}">Retirer</button>` : ''}</div>`;
                 })
                 .join('')}</div>`
             : (u =>
@@ -961,16 +961,24 @@ VIEWS.lieux = {
     ].join(' › ');
     const withStock = items.filter(x => x.qte > 0);
     if (s?.statut)
-      return `<div class="d-head"><div class="d-title"><span>${plate(l, false).replace('class="stat"', 'class="stat big"')}</span><h2>Hors magasin</h2><p class="muted">Les pièces ici ne sont pas en stock : elles sont ${esc(salleCode(s).toLowerCase())}${pathOf(l).length ? ' (' + esc(pathOf(l).join(' › ')) + ')' : ''}. Pour les remettre en magasin, faites un « Déplacer » vers un emplacement physique.</p></div>
-      <div class="d-actions">${menu([
+      return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour</button><div class="d-head"><div class="d-title"><span>${plate(l, false).replace('class="stat"', 'class="stat big"')}</span><h2>Hors magasin</h2><p class="muted">Les pièces ici ne sont pas en stock : elles sont ${esc(salleCode(s).toLowerCase())}${pathOf(l).length ? ' (' + esc(pathOf(l).join(' › ')) + ')' : ''}. Pour les remettre en magasin, faites un « Déplacer » vers un emplacement physique.</p></div>
+      <div class="d-actions">${[
         ['edit-lieu', 'Modifier l’emplacement', 'edit', {id: l.id}],
-        ['edit-salle', 'Modifier le statut', 'edit', {id: l.salleId}]
-      ])}</div></div>
+        ['edit-salle', 'Modifier le statut', 'tag', {id: l.salleId}]
+      ]
+        .map(x => toolBtn(x))
+        .join('')}</div></div>
       <section class="block"><h3>Pièces concernées</h3>${items.length ? `<div class="tbl-wrap"><table class="tbl compact"><tbody>${items.map(x => `<tr data-act="goto" data-view="pieces" data-id="${x.p.id}" tabindex="0"><td><span class="ref">${esc(x.p.ref)}</span> ${esc(x.p.designation)}</td><td class="num qty">${num(x.qte)} <span class="muted">${esc(x.p.unite)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-line">Aucune pièce</p>'}</section>
       ${statutHTML(l)}`;
-    return `<div class="d-head"><div class="d-title"><span><span class="plate big">${esc(lieuCode(l))}</span></span><h2>${esc(s?.nom || '')}</h2><p class="muted">${parts}</p>${(k => (k.meuble || k.rang ? `<p class="lieu-kind">${[MEUBLES.find(x => x[0] === k.meuble)?.[1], RANGS.find(x => x[0] === k.rang)?.[1]?.toLowerCase()].filter(Boolean).join(' · ')}</p>` : ''))(lieuKind(l))}</div>
+    return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour</button><div class="d-head"><div class="d-title"><span><span class="plate big">${esc(lieuCode(l))}</span></span><h2>${esc(s?.nom || '')}</h2><p class="muted">${parts}</p>${(k => (k.meuble || k.rang ? `<p class="lieu-kind">${[MEUBLES.find(x => x[0] === k.meuble)?.[1], RANGS.find(x => x[0] === k.rang)?.[1]?.toLowerCase()].filter(Boolean).join(' · ')}</p>` : ''))(lieuKind(l))}</div>
       <div class="d-actions"><button class="btn primary" data-act="labels-here" data-id="${l.id}" ${withStock.length ? '' : 'disabled'}>${icon('qr')}Étiquettes du matériel (${withStock.length})</button>
-        ${menu([['edit-lieu', 'Modifier l’emplacement', 'edit', {id: l.id}], ['edit-salle', 'Modifier le local', 'edit', {id: l.salleId}], ['labels-loc', 'Imprimer l’étiquette de l’emplacement', 'tag', {ids: l.id}], '-', ['arch', 'Archiver l’emplacement', 'archive', {col: 'lieux', id: l.id}]])}</div></div>
+        <button class="btn" data-act="edit-lieu" data-id="${l.id}">${icon('edit')}Modifier</button>${[
+          ['edit-salle', 'Modifier le local', 'home', {id: l.salleId}],
+          ['labels-loc', 'Imprimer l’étiquette de l’emplacement', 'tag', {ids: l.id}],
+          ['arch', 'Archiver l’emplacement', 'archive', {col: 'lieux', id: l.id}]
+        ]
+          .map(x => toolBtn(x))
+          .join('')}</div></div>
       <section class="block"><h3>Rangé ici</h3>${items.length ? `<div class="tbl-wrap"><table class="tbl compact"><tbody>${items.map(x => `<tr data-act="goto" data-view="pieces" data-id="${x.p.id}" tabindex="0"><td><span class="ref">${esc(x.p.ref)}</span> ${esc(x.p.designation)}</td><td class="num qty">${num(x.qte)} <span class="muted">${esc(x.p.unite)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-line">Emplacement vide</p>'}</section>
       ${etgLieuHTML(l)}
       ${l.note ? `<section class="block"><h3>Note</h3><p class="pre">${esc(l.note)}</p></section>` : ''}`;

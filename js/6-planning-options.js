@@ -499,7 +499,7 @@ function planCell(who, iso, p) {
     return !!t && doneOn(t, iso);
   };
   const clash = !!pc && items.length > 0;
-  return `<div class="pc ${pc ? 'k-' + pc[1] : p && pr && !pr.code ? 'k-none' : ''} ${clash ? 'pclash' : ''} ${S.pdrop === who + '|' + iso ? 'drop' : ''}" data-act="plan-add" data-who="${esc(who)}" data-date="${iso}">
+  return `<div class="pc ${pc ? 'k-' + pc[1] : p && pr && !pr.code ? 'k-none' : ''} ${clash ? 'pclash' : ''} ${S.pdrop === who + '|' + iso ? 'drop' : ''}" data-act="plan-add" data-who="${esc(who)}" data-date="${iso}" ${items.length ? '' : `aria-label="${esc((p ? persName(p) : who) + ' · ' + fmtD(iso))}"`}>
     ${clash ? `<span class="pabs" title="Prévu, mais absent ce jour-là : ${esc(pc[0])}">${icon('alert')}Absent</span>` : ''}
     ${pc ? `<span class="pcode" title="${esc(pc[0])}${pr.note ? ' · ' + esc(pr.note) : ''}">${esc(pr.code)}</span>` : ''}
     ${items

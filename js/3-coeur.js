@@ -2380,6 +2380,12 @@ function render() {
     const ns = $('#navsheet');
     if (ns) ns.hidden = true;
   }
+  /* « Retour à … » qui ramènerait à la page affichée : inutile, on l'enlève */
+  while (S.back.length) {
+    const b = S.back[S.back.length - 1];
+    if (b.view === S.view && (b.sel[S.view] || null) === (S.sel[S.view] || null) && !(b.q[S.view] || S.q[S.view])) S.back.pop();
+    else break;
+  }
   const bk = S.back[S.back.length - 1],
     VN = {
       planning: 'le planning',
@@ -2514,7 +2520,8 @@ function fillDetail() {
           getInt(S.sel.interventions) ||
           (String(S.sel.interventions || '').startsWith('t:') && get('taches', S.sel.interventions.slice(2)))
         )) ||
-      (S.view === 'taches' && !!get('taches', S.sel.taches))
+      (S.view === 'taches' && !!get('taches', S.sel.taches)) ||
+      (S.view === 'lieux' && !!getLieu(S.sel.lieux))
   );
   /* Téléphone : en ouvrant une fiche, on la montre depuis son début */
   const hasSel = !!$('#main .split.has-sel');

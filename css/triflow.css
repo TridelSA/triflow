@@ -726,7 +726,7 @@ dialog.dlg::backdrop{background:rgba(12,18,21,.55)}
 .preview-code{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:var(--t-md);color:var(--muted)}
 .picked{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:var(--r-md);background:var(--bg);border:1px solid var(--line)}
 
-#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:var(--r-md);font-size:var(--t-base);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;max-width:calc(100vw - 32px)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:var(--r-md);font-size:var(--t-base);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.bad{background:var(--bad);color:#fff}
 .fab{display:none}
@@ -2185,13 +2185,13 @@ main{padding-block:12px 40px}
   .sidefx .glow-usine{position:absolute;left:0;right:0;bottom:0;height:110px;opacity:0;transition:opacity 2s;
     background:radial-gradient(ellipse 60% 70% at 55% 100%,rgba(255,196,120,.42),transparent 70%)}
   .sidefx[data-dark="1"] .glow-usine{opacity:1}
-  /* soleil : un vrai disque avec son halo, à sa place dans le ciel selon l'heure */
-  .sidefx .sun-glow{left:calc(var(--sun-x,.8) * 100% - 150px) !important;right:auto !important;top:calc((1 - var(--sun-h,.6)) * (100% - 360px) - 100px) !important}
+  /* soleil : un vrai disque avec son halo, à sa place dans le ciel selon l'heure — toujours sous le menu (jamais derrière le texte) */
+  .sidefx .sun-glow{left:calc(var(--sun-x,.8) * 100% - 150px) !important;right:auto !important;top:calc(400px + (1 - var(--sun-h,.6)) * max(0px, 100% - 620px) - 150px) !important}
   .sidefx .sun-glow::after{content:'';position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
     background:radial-gradient(circle at 40% 38%,#FFF6D2,#FFE082 55%,#FFCF4D);box-shadow:0 0 22px 6px rgba(255,214,110,.55)}
-  .sidefx .sun-rays{left:calc(var(--sun-x,.8) * 100% - 320px) !important;right:auto !important;top:calc((1 - var(--sun-h,.6)) * (100% - 360px) - 270px) !important}
+  .sidefx .sun-rays{left:calc(var(--sun-x,.8) * 100% - 320px) !important;right:auto !important;top:calc(400px + (1 - var(--sun-h,.6)) * max(0px, 100% - 620px) - 320px) !important}
   /* lune */
-  .sidefx .moon{position:absolute;width:46px;height:46px;left:calc(var(--moon-x,.5) * 100% - 23px);top:calc((1 - var(--moon-h,.6)) * (100% - 360px) + 26px);
+  .sidefx .moon{position:absolute;width:46px;height:46px;left:calc(var(--moon-x,.5) * 100% - 23px);top:calc(400px + (1 - var(--moon-h,.6)) * max(0px, 100% - 620px) - 23px);
     filter:drop-shadow(0 0 12px rgba(255,248,225,.38));animation:sfx-in 2s ease forwards;opacity:0}
   .sidefx .moon svg{width:100%;height:100%;display:block}
   /* fumée de la cheminée : de petites bouffées qui montent, grossissent et s'effacent */
@@ -3396,3 +3396,28 @@ fieldset.prep legend .ico{width:15px;height:15px}
 .fm-g[open] > summary .ico{transform:rotate(90deg)}
 .fm-g[open] > summary{color:var(--accent)}
 .fm-g > button{padding-left:26px!important}
+
+/* ---------- PASSE DE CONTRÔLE (décembre 2026) ---------- */
+/* Code d'emplacement en grand : passe à la ligne au lieu de sortir de l'écran (téléphone) */
+.plate.big{white-space:normal;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box}
+@media (max-width:760px){ .plate.big{font-size:var(--t-xl)} }
+/* Numéro du rapport sur une seule ligne */
+.pd-id{white-space:nowrap;flex:none}
+/* Où la trouver : le nom du local se coupe proprement, la quantité et « Retirer » ne le chevauchent plus */
+.pd-loc .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pd-loc .q,.pd-loc .link{flex:none;white-space:nowrap}
+/* Bouton rond « + » du téléphone quand il ouvre un petit menu (Installation : Ajouter) : pas de flèche par-dessus le + */
+@media (max-width:760px){ .page-head .menu > .btn.primary .chev{display:none} }
+/* Dessin des rayons : une seule colonne sur tablette et téléphone (la règle des deux colonnes l'écrasait) */
+@media (max-width:900px){ .ray-g{grid-template-columns:minmax(0,1fr)} }
+/* Tablette : « Retour » suffit, pas aussi « ‹ Le magasin » */
+@media (max-width:980px){ .pv-home{display:none} }
+/* Téléphone, rayon en petit : agrandi seulement s'il est étroit (1 ou 2 étagères) ; plus large, il tient entier dans le cadre */
+@media (max-width:760px){
+  .pv-etg.pv-small .pv-scene .hl-etagere:not([data-units="1"]):not([data-units="2"]){width:100%;margin:0}
+}
+/* Liste des travaux (panneau de gauche, ordinateur) : l'échéance sous le titre, le titre garde toute la largeur et ✓ n'est plus coupé */
+.plpane .mdue{display:block;margin-top:4px}
+.plpane .trow:not(.tpk):not(.tk-fait):not(.tk-run) .trow-r > .chip{display:none}
+/* Tablette : icônes un peu plus écartées, pastille des retards dans le coin de l'icône (elle chevauchait la suivante) */
+@media (min-width:761px) and (max-width:980px){ .nav{gap:6px} .nav button{padding:8px 12px} .nav .nb{left:auto;right:-4px;top:-2px;margin-left:0} }
