@@ -812,6 +812,27 @@ async def main():
         ok(await pg.evaluate("document.documentElement.scrollWidth <= 392 && document.querySelector('.pe-svg').getBoundingClientRect().width > 250 && document.querySelector('.pe-btns .btn').getBoundingClientRect().height >= 44"), 'téléphone : Plan des locaux tient dans l’écran, boutons assez grands')
         await capture('tel-options-plans')
         await pg.set_viewport_size({'width': 1300, 'height': 820}); await pg.wait_for_timeout(300)
+        # Local qui n'est pas rectangulaire : un coin en moins (clic sur le petit carré), réglé au mètre près, rangées et portes hors du coin
+        await pg.click('.pe-corner[data-c="tl"]'); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("(() => { const sid = db.salles[0].id, c = db.reglages.plans[sid].cuts; return c.length === 1 && c[0].c === 'tl' && S.planSel === 'cut:tl' && !!document.querySelector('.pe-cut[data-cut=tl] .pe-knob') && document.querySelector('.pe-v .pl-floor').getAttribute('points').split(' ').length === 6 && document.querySelector('.pe-room').getAttribute('points').split(' ').length === 6; })()"), 'Options › Plan : un coin en moins (sol à 6 côtés, vue de dessus et 3D)')
+        await pg.fill('input[data-change=plan-cut][data-f=w]', '2.5'); await pg.press('input[data-change=plan-cut][data-f=w]', 'Enter'); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("(() => { const sid = db.salles[0].id, L = planLayout(sid), k = L.cuts.tl; tx(() => { db.reglages.plans[sid].doors = [{m: 't', t: 0.2, L: 1}]; }); const d = planDoors(sid, L.w, L.h)[0]; const z = planCutBoxes(L.w, L.h, L.cuts)[0]; ACT['plan-auto']({id: sid}); const L2 = planLayout(sid); return k.w === 2.5 && d.t >= 2.5 + 0.5 - 0.001 && L2.rows.every(o => { const b = planBox(o); return !(b[0] < z[2] - 0.01 && b[2] > z[0] + 0.01 && b[1] < z[3] - 0.01 && b[3] > z[1] + 0.01); }); })()"), 'coin en moins : largeur réglée, porte et rangées hors du coin')
+        await pg.evaluate("render()"); await pg.wait_for_timeout(200)
+        await pg.click('.pe-cut[data-cut=tl] .pe-knob'); await pg.wait_for_timeout(300)
+        await pg.click('[data-act=plan-cut-del]'); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("!db.reglages.plans[db.salles[0].id].cuts.length && document.querySelectorAll('.pe-corner').length === 4"), 'coin remis')
+        # Étagères de 3 caisses de large (E1.21) et numérotation « lettre = niveau » (E1.13)
+        bad5 = await pg.evaluate("""(() => { tx(() => { db.salles.push({id: 'sw1', code: 'E7.21', nom: 'Larges'}, {id: 'sl1', code: 'E7.13', nom: 'Palettier'}); for (const c of 'ABCDEF') db.lieux.push({id: 'ww' + c, salleId: 'sw1', chemin: ['W11' + c]}); db.lieux.push({id: 'ww1', salleId: 'sw1', chemin: ['W21A']}); for (const L of 'ABC') for (let n = 1; n <= 4; n++) db.lieux.push({id: 'll' + L + n, salleId: 'sl1', chemin: [L + n]}); db.reglages.rayons = {...(db.reglages.rayons || {}), 'sw1|W': {w: '3'}}; db.reglages.locaux = {...(db.reglages.locaux || {}), sl1: {lect: 'lettre'}}; }); _plein(/^(ww|ll)/);
+          const bad = [], W = etgAllRows().find(R => R.salleId === 'sw1' && R.row === 'W'), P = etgAllRows().filter(R => R.salleId === 'sl1');
+          if (!W || W.cw !== 3) bad.push('largeur 3 non lue');
+          else { const lay = etgLayout(W.units[0].lvs[1], 1, 3); if (Math.max(...lay.map(q => q.x)) !== 2 || Math.max(...lay.map(q => q.st)) !== 1 || lay.some(q => q.nc !== 3)) bad.push('6 caisses pas en 3 × 2 : ' + JSON.stringify(lay.map(q => [q.x, q.st, q.nc]))); if (!/data-cw="3"/.test(etgStage(W))) bad.push('dessin sans data-cw'); }
+          if (P.length !== 1 || P[0].row !== 'Palettier') bad.push('lettre = niveau : ' + P.map(R => R.row).join(','));
+          else { const lv = L => P[0].units.flatMap(u => Object.entries(u.lvs).flatMap(([k, a]) => a.filter(x => x.code.startsWith(L)).map(() => +k))); if (!(lv('A')[0] > lv('B')[0] && lv('B')[0] > lv('C')[0])) bad.push('A n’est pas en haut'); if (!/Palettier/.test(etgListHTML ? etgName(P[0]) : '')) bad.push('nom'); }
+          return bad.join(' | '); })()""")
+        ok(not bad5, 'étagères de 3 caisses de large, lettre = niveau (A en haut) ' + (bad5 or ''))
+        await pg.evaluate("S.opt = 'rayons'; go('options')"); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("!!document.querySelector('select[data-change=loclect][data-id=sl1]') && !!document.querySelector('select[data-f=w]')"), 'Options › Dessin des rayons : largeur et numérotation du local')
+        await pg.evaluate("(() => { tx(() => { db.lieux = db.lieux.filter(l => !/^(ww|ll)/.test(l.id)); db.salles = db.salles.filter(s => !['sw1', 'sl1'].includes(s.id)); for (const p of db.pieces) p.stock = p.stock.filter(x => !/^(ww|ll)/.test(x.lieuId)); delete db.reglages.locaux; delete db.reglages.rayons['sw1|W']; }); S.opt = 'plans'; go('options'); })()"); await pg.wait_for_timeout(200)
         await pg.evaluate("tx(() => { delete db.reglages.plans; }); S.view = 'lieux'; S.sel.lieux = null; S.etg = null; render()"); await pg.wait_for_timeout(200)
         # Recherche dans Emplacements : la caisse trouvée sort, avec un repère jusqu'au sol
         await pg.evaluate("S.sel.lieux = null; S.etg = null; render()"); await pg.wait_for_timeout(200)

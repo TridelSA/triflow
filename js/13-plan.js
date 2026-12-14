@@ -25,8 +25,9 @@ function planLayout(salleId) {
       pal = !R.arm && !R.rat && R.units.some(u => nPal(u)),
       // seulement des palettes posées par terre (« C / Palette 2 ») : 1,2 × 0,8 m, petit côté devant, environ 0,9 m de haut
       flr = pal && R.units.every(u => Object.values(u.lvs).every(a => a.every(x => x.flr))),
-      U = R.arm ? PL_UA : PL_U,
-      uw = (R.units.length ? R.units : [null]).map(u => (flr ? 0.85 : u && nPal(u) ? Math.max(PL_U, nPal(u) * PL_PW) : U)),
+      // rangée de 3 places de large (Options › Dessin des rayons) : étagères de 1,5 m
+      U = R.arm ? PL_UA : R.cw === 3 ? PL_U * 1.5 : PL_U,
+      uw = (R.units.length ? R.units : [null]).map(u => (flr ? 0.85 : u && nPal(u) ? Math.max(U, nPal(u) * PL_PW) : U)),
       L = uw.reduce((t, v) => t + v, 0),
       cuts = uw.slice(0, -1).map((v, i) => uw.slice(0, i + 1).reduce((t, w) => t + w, 0)),
       LV = pal ? PL_LVP : PL_LV,
@@ -66,7 +67,9 @@ function planLayout(salleId) {
     return r;
   });
   const ext = out.flatMap(o => planCorners(o)).reduce((m, [x, y]) => [Math.max(m[0], x), Math.max(m[1], y)], [4, 3]);
-  return {rows: out, w: conf.w || Math.ceil(ext[0] + 0.8), h: conf.h || Math.ceil(ext[1] + 0.8)};
+  const w = conf.w || Math.ceil(ext[0] + 0.8),
+    h = conf.h || Math.ceil(ext[1] + 0.8);
+  return {rows: out, w, h, cuts: planCuts(salleId, w, h)};
 }
 /** « Ranger tout seul » : toutes les rangées (même celles hors du local) rassemblées en un bloc propre dans un coin,
     portes libres ; allées de 1,2 m, resserrées si besoin ; sinon chacune à la première place libre. Taille et portes inchangées. */
@@ -80,6 +83,7 @@ function planAutoPlace(L, doors = []) {
       );
       return [Math.min(...q.map(z => z[0])), Math.min(...q.map(z => z[1])), Math.max(...q.map(z => z[0])), Math.max(...q.map(z => z[1]))];
     }),
+    _cz = zones.push(...planCutBoxes(L.w, L.h, L.cuts || {})), // un coin en moins : pas de rangée dedans
     hit = (b, z, g = 0) => b[0] < z[2] + g - 0.01 && b[2] > z[0] - g + 0.01 && b[1] < z[3] + g - 0.01 && b[3] > z[1] - g + 0.01,
     boxOf = (o, a, x, y) => {
       const b0 = planBox({...o, a}, 0, 0);
@@ -219,13 +223,80 @@ const planLbl = R => (R.arm ? R.row.replace(/^armoire\s*/i, 'Arm. ') : R.gen ? R
    t: milieu de la porte le long du mur (m), L: largeur (m)}]. Sans réglage : une porte au milieu du mur de devant. */
 const PL_DW = 1; // largeur d'une porte
 function planDoors(salleId, w, h) {
-  const d = db.reglages.plans?.[salleId]?.doors;
+  const d = db.reglages.plans?.[salleId]?.doors,
+    K = planCuts(salleId, w, h);
   return (d?.length ? d : [{m: 'b', t: w / 2, L: PL_DW}]).map(x => {
-    const len = x.m === 'l' || x.m === 'r' ? h : w,
-      L = Math.min(x.L || PL_DW, len),
-      t = Math.min(Math.max(+x.t || len / 2, L / 2), len - L / 2);
+    const [a, b] = planWallRange(x.m, w, h, K),
+      L = Math.min(x.L || PL_DW, b - a),
+      t = Math.min(Math.max(+x.t || (a + b) / 2, a + L / 2), b - L / 2);
     return {...x, L, t, ...planDoorGeo(x.m, t, w, h)};
   });
+}
+/* Local qui n'est pas rectangulaire : reglages.plans[salleId].cuts = [{c, w, h}] = un coin en moins,
+   c = 'tl' | 'tr' | 'bl' | 'br' (t = fond, b = devant, l = gauche, r = droite), w × h en mètres. */
+const PL_CN = {tl: 'Coin du fond à gauche', tr: 'Coin du fond à droite', bl: 'Coin de devant à gauche', br: 'Coin de devant à droite'};
+function planCuts(salleId, w, h) {
+  const c = db.reglages.plans?.[salleId]?.cuts || [];
+  return Object.fromEntries(
+    c
+      .filter(x => PL_CN[x.c])
+      .map(x => [x.c, {w: Math.min(Math.max(+x.w || 1, 0.25), w - 1), h: Math.min(Math.max(+x.h || 1, 0.25), h - 1)}])
+  );
+}
+/** Contour du sol, dans le sens des aiguilles d'une montre (vu de dessus). */
+function planPoly(w, h, K = {}) {
+  const p = [];
+  K.tl ? p.push([0, K.tl.h], [K.tl.w, K.tl.h], [K.tl.w, 0]) : p.push([0, 0]);
+  K.tr ? p.push([w - K.tr.w, 0], [w - K.tr.w, K.tr.h], [w, K.tr.h]) : p.push([w, 0]);
+  K.br ? p.push([w, h - K.br.h], [w - K.br.w, h - K.br.h], [w - K.br.w, h]) : p.push([w, h]);
+  K.bl ? p.push([K.bl.w, h], [K.bl.w, h - K.bl.h], [0, h - K.bl.h]) : p.push([0, h]);
+  return p;
+}
+/** Les coins enlevés, en boîtes [x0, y0, x1, y1]. */
+const planCutBoxes = (w, h, K = {}) =>
+  Object.entries(K).map(([c, k]) => [
+    c[1] === 'l' ? 0 : w - k.w,
+    c[0] === 't' ? 0 : h - k.h,
+    c[1] === 'l' ? k.w : w,
+    c[0] === 't' ? k.h : h
+  ]);
+/** Le quadrillage d'un mètre, coupé là où il manque un coin : [x1, y1, x2, y2]. */
+function planGridSegs(w, h, K = {}) {
+  const B = planCutBoxes(w, h, K),
+    out = [];
+  for (let x = 1; x < w; x++) {
+    let a = 0,
+      b = h;
+    for (const z of B) if (x > z[0] && x < z[2]) z[1] === 0 ? (a = Math.max(a, z[3])) : (b = Math.min(b, z[1]));
+    if (b > a) out.push([x, a, x, b]);
+  }
+  for (let y = 1; y < h; y++) {
+    let a = 0,
+      b = w;
+    for (const z of B) if (y > z[1] && y < z[3]) z[0] === 0 ? (a = Math.max(a, z[2])) : (b = Math.min(b, z[0]));
+    if (b > a) out.push([a, y, b, y]);
+  }
+  return out;
+}
+/** Partie d'un mur qui existe encore (sans les coins enlevés) : [début, fin]. */
+function planWallRange(m, w, h, K = {}) {
+  if (m === 't') return [K.tl?.w || 0, w - (K.tr?.w || 0)];
+  if (m === 'l') return [K.tl?.h || 0, h - (K.bl?.h || 0)];
+  if (m === 'r') return [K.tr?.h || 0, h - (K.br?.h || 0)];
+  return [K.bl?.w || 0, w - (K.br?.w || 0)];
+}
+/** Une rangée posée sur un coin enlevé en est poussée dehors, du côté du local. */
+function planOut(o, x, y, L) {
+  const b0 = planBox(o, 0, 0);
+  for (const z of planCutBoxes(L.w, L.h, L.cuts || {})) {
+    const b = [x + b0[0], y + b0[1], x + b0[2], y + b0[3]];
+    if (!(b[0] < z[2] - 0.001 && b[2] > z[0] + 0.001 && b[1] < z[3] - 0.001 && b[3] > z[1] + 0.001)) continue;
+    const dx = z[0] === 0 ? z[2] - b[0] : z[0] - b[2],
+      dy = z[1] === 0 ? z[3] - b[1] : z[1] - b[3];
+    if (Math.abs(dx) <= Math.abs(dy)) x += dx;
+    else y += dy;
+  }
+  return [+x.toFixed(2), +y.toFixed(2)];
 }
 /** Point au milieu de la porte, sens du mur (u) et sens vers l'intérieur du local (n). */
 function planDoorGeo(m, t, w, h) {
@@ -274,40 +345,25 @@ function planIsoSVG(salleId, hi, cls = '', zoom = false, marks = null, opt = nul
   }
 }
 function planIsoSVG0(salleId, hi, cls, zoom, marks, opt) {
-  const {rows, w, h} = planLayout(salleId);
+  const {rows, w, h, cuts} = planLayout(salleId);
   if (!rows.length) return '';
-  const pts = [];
-  const floor = [planIso(0, 0, 0), planIso(w, 0, 0), planIso(w, h, 0), planIso(0, h, 0)];
-  pts.push(...floor, planIso(0, 0, 1.3), planIso(w, 0, 1.3), planIso(0, h, 1.3));
-  // sol : quadrillage d'un mètre ; murs du fond (bas, transparents)
+  const pts = [],
+    poly = planPoly(w, h, cuts),
+    floor = poly.map(([x, y]) => planIso(x, y, 0));
+  pts.push(...floor, ...poly.map(([x, y]) => planIso(x, y, 1.3)));
+  // sol (avec ses coins en moins) : quadrillage d'un mètre ; murs du fond (bas, transparents)
   let g = `<polygon class="pl-floor" points="${ptsS(floor)}"/>`;
-  for (let x = 1; x < w; x++)
-    g += `<line class="pl-grid" x1="${planIso(x, 0, 0)[0]}" y1="${planIso(x, 0, 0)[1]}" x2="${planIso(x, h, 0)[0]}" y2="${planIso(x, h, 0)[1]}"/>`;
-  for (let y = 1; y < h; y++)
-    g += `<line class="pl-grid" x1="${planIso(0, y, 0)[0]}" y1="${planIso(0, y, 0)[1]}" x2="${planIso(w, y, 0)[0]}" y2="${planIso(w, y, 0)[1]}"/>`;
-  // murs du fond : ceux qui tournent le dos à la caméra (les deux du haut sans rotation)
-  for (const [a, b, n] of [
-    [
-      [0, 0],
-      [w, 0],
-      [0, -1]
-    ],
-    [
-      [w, 0],
-      [w, h],
-      [1, 0]
-    ],
-    [
-      [w, h],
-      [0, h],
-      [0, 1]
-    ],
-    [
-      [0, h],
-      [0, 0],
-      [-1, 0]
-    ]
-  ]) {
+  for (const [x1, y1, x2, y2] of planGridSegs(w, h, cuts)) {
+    const A = planIso(x1, y1, 0),
+      B = planIso(x2, y2, 0);
+    g += `<line class="pl-grid" x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}"/>`;
+  }
+  // murs du fond : ceux qui tournent le dos à la caméra (sans rotation : ceux du haut, et ceux d'un coin du fond enlevé)
+  for (const [a, b, n] of poly.map((a, i) => {
+    const b = poly[(i + 1) % poly.length],
+      l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [a, b, [(b[1] - a[1]) / l, (a[0] - b[0]) / l]];
+  })) {
     const [nx, ny] = plRv(...n);
     if (nx + ny < -0.001)
       g += `<polygon class="pl-wall${nx < ny ? ' l' : ''}" points="${ptsS([planIso(...a, 0), planIso(...b, 0), planIso(...b, 1.3), planIso(...a, 1.3)])}"/>`;
@@ -714,8 +770,9 @@ OPT.plans = () => {
   if (!ss.length)
     return `<section class="opt-sec"><div class="head"><h2>Plan des locaux</h2></div><div class="pad">${empty('Aucune rangée', '<p>Les emplacements forment des rangées, qui se placent ici</p>')}</div></section>`;
   const s = ss.find(x => x.id === S.planSalle) || ss[0],
-    {rows, w, h} = planLayout(s.id),
+    {rows, w, h, cuts} = planLayout(s.id),
     edit = niveau() >= 1,
+    csel = /^cut:(tl|tr|bl|br)$/.test(S.planSel || '') ? S.planSel.slice(4) : '',
     sel = rows.find(o => o.R.key === S.planSel),
     doors = planDoors(s.id, w, h),
     dsel = /^door:\d+$/.test(S.planSel || '') ? +S.planSel.slice(5) : -1,
@@ -726,9 +783,22 @@ OPT.plans = () => {
     l: `${esc(salleCode(x))} <span class="muted">${esc(x.nom || '')}</span>`,
     on: x === s
   }));
-  const grid = [];
-  for (let x = 1; x < w; x++) grid.push(`<line class="pe-grid" x1="${x}" y1="0" x2="${x}" y2="${h}"/>`);
-  for (let y = 1; y < h; y++) grid.push(`<line class="pe-grid" x1="0" y1="${y}" x2="${w}" y2="${y}"/>`);
+  const grid = planGridSegs(w, h, cuts).map(([a, b, c, d]) => `<line class="pe-grid" x1="${a}" y1="${b}" x2="${c}" y2="${d}"/>`);
+  /* coins : un petit carré pointillé dans chaque coin entier (clic = l'enlever) ; un coin enlevé a son point à glisser */
+  const corners = edit
+    ? Object.keys(PL_CN)
+        .map(c => {
+          const k = cuts[c],
+            X = c[1] === 'l' ? 0 : w,
+            Y = c[0] === 't' ? 0 : h,
+            sx = c[1] === 'l' ? 1 : -1,
+            sy = c[0] === 't' ? 1 : -1;
+          if (k)
+            return `<g class="pe-cut${c === csel ? ' on' : ''}" data-cut="${c}"><circle class="pe-dhit" cx="${X + sx * k.w}" cy="${Y + sy * k.h}" r="0.45"/><circle class="pe-knob" cx="${X + sx * k.w}" cy="${Y + sy * k.h}" r="0.16"/></g>`;
+          return `<g class="pe-corner" data-act="plan-cut" data-id="${s.id}" data-c="${c}" role="button" aria-label="${PL_CN[c]} : l’enlever"><title>${PL_CN[c]} : l’enlever</title><rect x="${Math.min(X, X + sx * 0.6)}" y="${Math.min(Y, Y + sy * 0.6)}" width="0.6" height="0.6"/></g>`;
+        })
+        .join('')
+    : '';
   const rects = rows
     .map(
       o => `<g class="pe-row${o === sel ? ' on' : ''}${o.R.arm ? ' arm' : ''}" data-pk="${esc(o.R.key)}" transform="translate(${o.x.toFixed(2)} ${o.y.toFixed(2)}) rotate(${o.a})">
@@ -741,20 +811,32 @@ OPT.plans = () => {
     )
     .join('');
   const dsvg = doors.map((d, i) => `<g class="pe-door${i === dsel ? ' on' : ''}" data-door="${i}">${peDoor(d)}</g>`).join('');
-  const tools = door
-    ? `<div class="pe-sel"><b>Porte ${dsel + 1}</b><span class="muted">${PE_MUR[door.m]}</span>
+  const ck = cuts[csel];
+  const tools = ck
+    ? `<div class="pe-sel"><b>${PL_CN[csel]} en moins</b>
+        <label class="pe-size">Largeur<input type="number" min="0.25" step="0.05" value="${+ck.w.toFixed(2)}" data-change="plan-cut" data-f="w" data-c="${csel}" data-id="${s.id}"> m</label>
+        <label class="pe-size">Profondeur<input type="number" min="0.25" step="0.05" value="${+ck.h.toFixed(2)}" data-change="plan-cut" data-f="h" data-c="${csel}" data-id="${s.id}"> m</label>
+        <span class="pe-btns"><button class="btn small" data-act="plan-cut-del" data-id="${s.id}" data-c="${csel}">${icon('repeat')}Remettre le coin</button></span></div>`
+    : door
+      ? `<div class="pe-sel"><b>Porte ${dsel + 1}</b><span class="muted">${PE_MUR[door.m]}</span>
         <span class="pe-btns">${edit && doors.length > 1 ? `<button class="btn small" data-act="plan-door-del" data-id="${s.id}" data-i="${dsel}">${icon('trash')}Enlever la porte</button>` : ''}</span></div>`
-    : sel
-      ? `<div class="pe-sel"><b>${esc(etgName(sel.R))}</b><span class="muted">${sel.R.units.length} ${plural(sel.R.units.length, 'étagère', 'étagères')} · ${Math.round(((sel.a % 360) + 360) % 360)}°</span>
+      : sel
+        ? `<div class="pe-sel"><b>${esc(etgName(sel.R))}</b><span class="muted">${sel.R.units.length} ${plural(sel.R.units.length, 'étagère', 'étagères')} · ${Math.round(((sel.a % 360) + 360) % 360)}°</span>
         <span class="pe-btns"><button class="btn small" data-act="plan-rot" data-d="-90" ${edit ? '' : 'disabled'}>↺ 90°</button><button class="btn small" data-act="plan-rot" data-d="-15" ${edit ? '' : 'disabled'}>↺ 15°</button><button class="btn small" data-act="plan-rot" data-d="15" ${edit ? '' : 'disabled'}>↻ 15°</button><button class="btn small" data-act="plan-rot" data-d="90" ${edit ? '' : 'disabled'}>↻ 90°</button></span></div>`
-      : `<p class="hint pe-sel">${edit ? 'Cliquez une rangée pour la tourner ; glissez une rangée ou une porte pour la déplacer' : 'Seuls les responsables peuvent modifier'}</p>`;
+        : `<p class="hint pe-sel">${edit ? 'Cliquez une rangée pour la tourner ; glissez une rangée ou une porte pour la déplacer' : 'Seuls les responsables peuvent modifier'}</p>`;
   return `<section class="opt-sec"><div class="head"><h2>Plan des locaux</h2></div>
-    <div class="pad"><p class="hint">Placez les rangées et les armoires à peu près comme dans le local : il n'y a pas besoin d'être exact. Le plan sert ensuite à montrer où se trouve une pièce. Le trait vert marque l’avant (le côté où l’on prend les pièces) : tournez de 180° pour l’inverser</p></div>
+    <div class="pad"><p class="hint">Placez les rangées et les armoires à peu près comme dans le local : il n'y a pas besoin d'être exact. Le plan sert ensuite à montrer où se trouve une pièce. Le trait vert marque l’avant (le côté où l’on prend les pièces) : tournez de 180° pour l’inverser. Il manque un coin au local ? Cliquez le petit carré pointillé dans ce coin, puis glissez le point vert pour régler sa taille</p></div>
     <div class="pe-bar"><div class="fbar">${fmenu('Local', esc(salleCode(s)), items)}</div>
       <label class="pe-size">Largeur<input type="number" min="3" max="80" step="0.01" value="${w}" data-change="plan-size" data-f="w" data-id="${s.id}" ${edit ? '' : 'disabled'}> m</label>
       <label class="pe-size">Profondeur<input type="number" min="3" max="80" step="0.01" value="${h}" data-change="plan-size" data-f="h" data-id="${s.id}" ${edit ? '' : 'disabled'}> m</label>
       ${edit ? `<button class="btn small" data-act="plan-auto" data-id="${s.id}">${icon('repeat')}Ranger tout seul</button><button class="btn small" data-act="plan-door-add" data-id="${s.id}">${icon('plus')}Une porte</button>` : ''}</div>
-    <div class="pe-g"><div class="pe-ed"><svg class="pe-svg${edit ? ' can' : ''}" ${edit ? 'tabindex="0"' : ''} data-salle="${s.id}" viewBox="-0.3 -0.3 ${w + 0.6} ${h + 0.6}" role="img" aria-label="Plan vu de dessus"><rect class="pe-room" x="0" y="0" width="${w}" height="${h}"/>${grid.join('')}${rects}${dsvg}</svg>${tools}</div>
+    <div class="pe-g"><div class="pe-ed"><svg class="pe-svg${edit ? ' can' : ''}" ${edit ? 'tabindex="0"' : ''} data-salle="${s.id}" viewBox="-0.3 -0.3 ${w + 0.6} ${h + 0.6}" role="img" aria-label="Plan vu de dessus"><polygon class="pe-room" points="${planPoly(
+      w,
+      h,
+      cuts
+    )
+      .map(q => q.join(','))
+      .join(' ')}"/>${grid.join('')}${rects}${dsvg}${corners}</svg>${tools}</div>
     <div class="pe-v"><p class="pe-vt">Ce que tout le monde voit</p>${planIsoSVG(s.id, sel ? sel.R.key : '')}</div></div></section>`;
 };
 /** Enregistre la place d'une rangée (toutes les places du local sont figées au premier réglage). */
@@ -802,7 +884,8 @@ function planSnap(o, x, y, L) {
   // toujours entièrement dans le local
   x = Math.min(Math.max(x, -b0[0]), L.w - b0[2]);
   y = Math.min(Math.max(y, -b0[1]), L.h - b0[3]);
-  return {x: +x.toFixed(2), y: +y.toFixed(2), guides};
+  [x, y] = planOut(o, x, y, L);
+  return {x, y, guides};
 }
 document.addEventListener('pointerdown', e => {
   const g = e.target.closest?.('.pe-svg.can [data-pk]');
@@ -874,7 +957,7 @@ document.addEventListener('pointerdown', e => {
     sid = svg.dataset.salle,
     i = +g.dataset.door,
     m = svg.getScreenCTM().inverse(),
-    {w, h} = planLayout(sid),
+    {w, h, cuts} = planLayout(sid),
     all = planDoors(sid, w, h),
     x0 = e.clientX,
     y0 = e.clientY;
@@ -889,8 +972,8 @@ document.addEventListener('pointerdown', e => {
     const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m),
       dist = {t: p.y, b: h - p.y, l: p.x, r: w - p.x},
       mw = Object.keys(dist).sort((a, b) => dist[a] - dist[b])[0],
-      len = mw === 'l' || mw === 'r' ? h : w,
-      t = Math.min(Math.max(Math.round((mw === 'l' || mw === 'r' ? p.y : p.x) * 4) / 4, cur.L / 2), len - cur.L / 2);
+      [ra, rb] = planWallRange(mw, w, h, cuts),
+      t = Math.min(Math.max(Math.round((mw === 'l' || mw === 'r' ? p.y : p.x) * 4) / 4, ra + cur.L / 2), rb - cur.L / 2);
     cur = {...cur, m: mw, t, ...planDoorGeo(mw, t, w, h)};
     g.innerHTML = peDoor(cur);
   };
@@ -924,8 +1007,9 @@ document.addEventListener('keydown', e => {
   else {
     const st = e.shiftKey ? 1 : 0.25,
       x = Math.min(Math.max(o.x + d[0] * st, -planBox(o, 0, 0)[0]), L.w - planBox(o, 0, 0)[2]),
-      y = Math.min(Math.max(o.y + d[1] * st, -planBox(o, 0, 0)[1]), L.h - planBox(o, 0, 0)[3]);
-    planPut(svg.dataset.salle, o.R.key, {x: +x.toFixed(2), y: +y.toFixed(2)});
+      y = Math.min(Math.max(o.y + d[1] * st, -planBox(o, 0, 0)[1]), L.h - planBox(o, 0, 0)[3]),
+      [px, py] = planOut(o, x, y, L);
+    planPut(svg.dataset.salle, o.R.key, {x: px, y: py});
   }
   render();
   $('.pe-svg.can')?.focus();
@@ -992,8 +1076,9 @@ Object.assign(ACT, {
       a = (((o.a + +d.d) % 360) + 360) % 360,
       b0 = planBox({...o, a}, 0, 0),
       x = Math.min(Math.max(o.x, -b0[0]), L.w - b0[2]),
-      y = Math.min(Math.max(o.y, -b0[1]), L.h - b0[3]);
-    planPut(s, o.R.key, {a, x: +x.toFixed(2), y: +y.toFixed(2)});
+      y = Math.min(Math.max(o.y, -b0[1]), L.h - b0[3]),
+      [px, py] = planOut({...o, a}, x, y, L);
+    planPut(s, o.R.key, {a, x: px, y: py});
     render();
   },
   'plan-door-add': d => {
@@ -1020,6 +1105,24 @@ Object.assign(ACT, {
     render();
     toast('Porte enlevée', '', true);
   },
+  // un coin en moins (local pas rectangulaire) : 2 × 2 m au départ, à régler en glissant son point
+  'plan-cut': d => {
+    if (niveau() < 1) return;
+    const L = planLayout(d.id);
+    planCutsPut(d.id, {...L.cuts, [d.c]: {w: Math.min(2, L.w / 3), h: Math.min(2, L.h / 3)}});
+    S.planSel = 'cut:' + d.c;
+    render();
+    toast('Coin enlevé : glissez le point vert pour régler sa taille', '', true);
+  },
+  'plan-cut-del': d => {
+    if (niveau() < 1) return;
+    const K = {...planLayout(d.id).cuts};
+    delete K[d.c];
+    planCutsPut(d.id, K);
+    S.planSel = null;
+    render();
+    toast('Coin remis', '', true);
+  },
   'plan-auto': d => {
     if (niveau() < 1) return;
     // la taille du local et ses portes restent : seules les rangées sont rangées
@@ -1032,6 +1135,74 @@ Object.assign(ACT, {
     render();
     toast('Rangées remises en place toutes seules', '', true);
   }
+});
+/** Enregistre les coins en moins d'un local ; les rangées qui tombent dedans en sont poussées dehors. */
+function planCutsPut(salleId, K) {
+  const L0 = planLayout(salleId);
+  tx(() => {
+    const cur = db.reglages.plans?.[salleId] || {},
+      p = {...(cur.p || {})};
+    for (const o of L0.rows) if (!p[o.R.key]) p[o.R.key] = {x: +o.x.toFixed(2), y: +o.y.toFixed(2), a: o.a};
+    const cuts = Object.entries(K).map(([c, k]) => ({c, w: +(+k.w).toFixed(2), h: +(+k.h).toFixed(2)})),
+      L = {...L0, cuts: Object.fromEntries(cuts.map(k => [k.c, k]))};
+    for (const o of L0.rows) {
+      const [x, y] = planOut({...o, ...p[o.R.key]}, p[o.R.key].x, p[o.R.key].y, L);
+      p[o.R.key] = {...p[o.R.key], x, y};
+    }
+    db.reglages.plans = {...(db.reglages.plans || {}), [salleId]: {...cur, w: L0.w, h: L0.h, p, cuts}};
+  });
+}
+/* Glisser le point d'un coin enlevé : sa taille suit, par pas de 25 cm */
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest?.('.pe-svg.can [data-cut]');
+  if (!g || e.button > 0) return;
+  const svg = g.ownerSVGElement,
+    sid = svg.dataset.salle,
+    c = g.dataset.cut,
+    m = svg.getScreenCTM().inverse(),
+    L = planLayout(sid),
+    room = svg.querySelector('.pe-room');
+  e.preventDefault();
+  let K = {...L.cuts},
+    moved = false;
+  g.setPointerCapture?.(e.pointerId);
+  const move = ev => {
+    const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m),
+      q = v => Math.round(v * 4) / 4,
+      kw = Math.min(Math.max(q(c[1] === 'l' ? p.x : L.w - p.x), 0.25), L.w - 1),
+      kh = Math.min(Math.max(q(c[0] === 't' ? p.y : L.h - p.y), 0.25), L.h - 1);
+    moved = true;
+    K = {...K, [c]: {w: kw, h: kh}};
+    const X = c[1] === 'l' ? kw : L.w - kw,
+      Y = c[0] === 't' ? kh : L.h - kh;
+    g.querySelectorAll('circle').forEach(ci => (ci.setAttribute('cx', X), ci.setAttribute('cy', Y)));
+    room?.setAttribute(
+      'points',
+      planPoly(L.w, L.h, K)
+        .map(z => z.join(','))
+        .join(' ')
+    );
+  };
+  const end = ev => {
+    g.removeEventListener('pointermove', move);
+    g.removeEventListener('pointerup', end);
+    g.removeEventListener('pointercancel', end);
+    S.planSel = 'cut:' + c;
+    if (moved && ev.type !== 'pointercancel') planCutsPut(sid, K);
+    render();
+  };
+  g.addEventListener('pointermove', move);
+  g.addEventListener('pointerup', end);
+  g.addEventListener('pointercancel', end);
+});
+document.addEventListener('change', e => {
+  if (e.target.dataset?.change !== 'plan-cut' || niveau() < 1) return;
+  const {id, f, c} = e.target.dataset,
+    K = {...planLayout(id).cuts};
+  if (!K[c]) return;
+  K[c] = {...K[c], [f]: Math.max(0.25, Math.round((+e.target.value || 0) * 100) / 100)};
+  planCutsPut(id, K);
+  render();
 });
 document.addEventListener('change', e => {
   if (e.target.dataset?.change !== 'plan-size' || niveau() < 1) return;

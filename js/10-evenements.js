@@ -1152,13 +1152,24 @@ document.addEventListener('change', e => {
     toast(v ? `${persName(getPers(v))} : responsable ${g}` : `Plus de responsable ${g}`, '', true);
     return;
   }
+  if (c === 'loclect') {
+    if (niveau() < 1) return (toast('Réservé aux responsables', 'bad'), render());
+    const id = e.target.dataset.id,
+      v = e.target.value;
+    tx(() => {
+      db.reglages.locaux = {...(db.reglages.locaux || {}), [id]: v ? {...(db.reglages.locaux?.[id] || {}), lect: v} : undefined};
+    });
+    render();
+    toast(v ? 'Local lu en « lettre = niveau »' : 'Numérotation habituelle', '', true);
+    return;
+  }
   if (c === 'ray') {
     if (niveau() < 1) return (toast('Réservé aux responsables', 'bad'), render());
     const {k, f} = e.target.dataset,
       v = e.target.value;
     tx(() => {
       const o = {...(db.reglages.rayons?.[k] || {}), [f]: v || undefined};
-      db.reglages.rayons = {...(db.reglages.rayons || {}), [k]: o.ord || o.sens ? o : undefined};
+      db.reglages.rayons = {...(db.reglages.rayons || {}), [k]: o.ord || o.sens || o.w ? o : undefined};
     });
     S.rayK = k;
     render();

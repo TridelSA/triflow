@@ -1987,13 +1987,15 @@ function rayList() {
   for (const l of db.lieux) {
     if (!liveLieu(l) || isStatut(l) || ['armoire', 'ratelier'].includes(lieuKind(l).meuble)) continue;
     const s = getSalle(l.salleId),
-      c = s && live(s) ? etgParse0(pathOf(l).map(x => String(x).trim())) : null;
+      lt = s && salleLect(l.salleId) === 'lettre' ? ltParse(l) : null,
+      c = lt || (s && live(s) ? etgParse0(pathOf(l).map(x => String(x).trim())) : null);
     if (!c) continue;
     const k = l.salleId + '|' + c.row;
     if (!by.has(k)) by.set(k, {k, salleId: l.salleId, row: c.row, n: 0, ex: ''});
     const R = by.get(k);
     R.n++;
-    if (!R.ex || coll.compare(etgCode(c), R.ex) < 0) R.ex = etgCode({...c, cr: null, pal: null, nm: ''});
+    if (!R.ex || coll.compare(etgCode(c), R.ex) < 0) R.ex = c.lt ? c.code : etgCode({...c, cr: null, pal: null, nm: ''});
+    R.lt = c.lt || 0;
   }
   return [...by.values()].sort(
     (a, b) => coll.compare(salleCode(getSalle(a.salleId)), salleCode(getSalle(b.salleId))) || coll.compare(a.row, b.row)
@@ -2006,19 +2008,32 @@ OPT.rayons = () => {
   if (!L.length)
     return `<section class="opt-sec"><div class="head"><h2>Dessin des rayons</h2></div><div class="pad">${empty('Aucune rangée', '<p>Les emplacements au code comme « C45A » forment des rangées</p>')}</div></section>`;
   const sel = (R, f, opts, v) =>
-    `<select class="mini" data-change="ray" data-k="${esc(R.k)}" data-f="${f}" ${edit ? '' : 'disabled'} aria-label="${f === 'ord' ? 'Numéro' : 'Côté'} rangée ${esc(R.row)}">${opts.map(([val, l]) => opt(val, l, v)).join('')}</select>`;
+    `<select class="mini" data-change="ray" data-k="${esc(R.k)}" data-f="${f}" ${edit ? '' : 'disabled'} aria-label="${f === 'ord' ? 'Numéro' : f === 'w' ? 'Largeur' : 'Côté'} rangée ${esc(R.row)}">${opts.map(([val, l]) => opt(val, l, v)).join('')}</select>`;
   const rows = L.map(R => {
     const o = rayOpt(R.salleId, R.row),
       r = R.row;
-    return `<li class="${cur && cur.k === R.k ? 'on' : ''}"><button type="button" class="ray-n" data-act="ray-see" data-k="${esc(R.k)}" title="Voir le dessin"><b>Rangée ${esc(r)}</b> <span class="plate">${esc(salleCode(getSalle(R.salleId)))}</span></button>
-      <label><span>Lire le numéro</span>${sel(
+    return `<li class="${cur && cur.k === R.k ? 'on' : ''}"><button type="button" class="ray-n" data-act="ray-see" data-k="${esc(R.k)}" title="Voir le dessin"><b>${R.lt ? esc(r) : 'Rangée ' + esc(r)}</b> <span class="plate">${esc(salleCode(getSalle(R.salleId)))}</span></button>
+      ${
+        R.lt
+          ? ''
+          : `<label><span>Lire le numéro</span>${sel(
+              R,
+              'ord',
+              [
+                ['etage', `${r}31 : étage 3, étagère 1`],
+                ['etagere', `${r}31 : étagère 3, étage 1`]
+              ],
+              o.ord || 'etage'
+            )}</label>`
+      }
+      <label><span>Largeur</span>${sel(
         R,
-        'ord',
+        'w',
         [
-          ['etage', `${r}31 : étage 3, étagère 1`],
-          ['etagere', `${r}31 : étagère 3, étage 1`]
+          ['', '2 places'],
+          ['3', '3 places']
         ],
-        o.ord || 'etage'
+        String(o.w || '')
       )}</label>
       <label><span>Commence</span>${sel(
         R,
@@ -2031,8 +2046,25 @@ OPT.rayons = () => {
       )}</label></li>`;
   }).join('');
   const R = cur && etgAllRows().find(x => x.salleId === cur.salleId && x.row === cur.row);
+  // numérotation de chaque local qui a des rayons : habituelle (C31A) ou « lettre = niveau » (palettier, A en haut)
+  const sids = [...new Set(db.lieux.filter(l => liveLieu(l) && !isStatut(l)).map(l => l.salleId))]
+    .map(getSalle)
+    .filter(x => x && live(x) && !x.statut)
+    .sort((a, b) => coll.compare(salleCode(a), salleCode(b)));
+  const locs = sids
+    .map(
+      x =>
+        `<li><span class="plate">${esc(salleCode(x))}</span><label><span>Numérotation</span><select class="mini" data-change="loclect" data-id="${x.id}" ${edit ? '' : 'disabled'} aria-label="Numérotation du local ${esc(salleCode(x))}">${[
+          ['', 'Habituelle : C31A = rangée C, étage 3, étagère 1'],
+          ['lettre', 'Lettre = niveau : A en haut, B4 = niveau B, 4e palette']
+        ]
+          .map(([v, l]) => opt(v, l, salleLect(x.id)))
+          .join('')}</select></label></li>`
+    )
+    .join('');
   return `<section class="opt-sec"><div class="head"><h2>Dessin des rayons</h2></div>
-    <div class="pad"><p class="hint">Pour chaque rangée : dans quel ordre lire son numéro, et de quel côté elle commence quand on est face à elle. ${edit ? 'Le dessin se met à jour tout de suite' : 'Seuls les responsables peuvent modifier'}</p></div>
+    <div class="pad"><p class="hint">Pour chaque rangée : dans quel ordre lire son numéro, sa largeur (2 ou 3 caisses ou palettes par étagère) et de quel côté elle commence quand on est face à elle. ${edit ? 'Le dessin se met à jour tout de suite' : 'Seuls les responsables peuvent modifier'}</p></div>
+    <details class="more ray-loc"><summary>Numérotation des locaux</summary><p class="hint">Pour un local où les palettes sont rangées l’une au-dessus de l’autre et où la lettre dit le niveau</p><ul class="ray-t">${locs}</ul></details>
     <div class="ray-g"><ul class="ray-t">${rows}</ul>
     <div class="ray-v">${R ? `<b>${esc(etgName(R))}</b> <span class="muted">${esc(R.salle)} · ${etgCount(R)}</span>${etgStage(R, [], 'Survolez une caisse pour lire son code')}` : '<p class="muted">Rien à dessiner</p>'}</div></div></section>`;
 };
