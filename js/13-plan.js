@@ -28,10 +28,8 @@ function planLayout(salleId) {
       // rangée de 3 places de large (Options › Dessin des rayons) : étagères de 1,8 m
       // 3 caisses côte à côte avec un peu de jour entre elles : 1,8 m (demande de Thomas pour E1.21 A, décembre 2026)
       U = R.arm ? PL_UA : R.cw === 3 ? PL_U * 1.8 : PL_U,
-      // une étagère à palettes a la largeur de ses places (2 ou 3 palettes), même si une seule palette y est posée (E1.21 C, empilée)
-      uw = (R.units.length ? R.units : [null]).map(u =>
-        flr ? 0.85 : u && nPal(u) ? Math.max(U, Math.max(nPal(u), R.cw || 2) * PL_PW) : U
-      ),
+      // dans un palettier, toutes les étagères ont la largeur de leurs places (2 ou 3 palettes), même avec une seule palette ou sans palette (E1.21 C)
+      uw = (R.units.length ? R.units : [null]).map(u => (flr ? 0.85 : pal ? Math.max(U, Math.max(u ? nPal(u) : 0, R.cw || 2) * PL_PW) : U)),
       L = uw.reduce((t, v) => t + v, 0),
       cuts = uw.slice(0, -1).map((v, i) => uw.slice(0, i + 1).reduce((t, w) => t + w, 0)),
       LV = pal ? PL_LVP : PL_LV,
