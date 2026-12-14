@@ -3703,3 +3703,7 @@ html[data-big]{font-size:115%}
 :root:where([data-theme="dark"]) .pmw.pgris .pn::before{opacity:.1}
 :root:where([data-theme="dark"]) .wkgrid tr.pgris th.pn{--ga:.08}
 :root:where([data-theme="dark"]) .p7 tbody th.q7nm::before{opacity:.28}
+/* Planning : « Afficher » + « Filtrer » (choix durable) + « Masquer les absents » (afficher / masquer) */
+.fbar.pvue{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pvue .pf-btn{min-height:40px;border-radius:999px}
+.pvue .pf-btn.on{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 35%,transparent)}

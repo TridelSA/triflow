@@ -134,7 +134,9 @@ function planVueChips() {
     ...grps.map(g => ({act: 'pvue', data: {v: 'g:' + g}, l: `${mdot(metOf(g))}${esc(g)}`, on: k === 'g:' + g}))
   ];
   const cur = items.find(x => x.on);
-  return `<div class="fbar pvue">${fmenu('Afficher', cur ? cur.l : 'Tout le monde', items, `<button type="button" class="fm-x" data-act="plan-hide">${icon('person')}<span>Choisir les personnes…</span></button>`)}</div>`;
+  const abs = pref('planAbs', true) !== false;
+  // « Filtrer » = choix durable des groupes / personnes jamais affichés ; « Absents » = les montrer en gris ou les cacher
+  return `<div class="fbar pvue">${fmenu('Afficher', cur ? cur.l : 'Tout le monde', items)}<button type="button" class="btn small pf-btn" data-act="plan-hide">${icon('person')}Filtrer</button><button type="button" class="btn small pf-btn ${abs ? '' : 'on'}" data-act="plan-abs" aria-pressed="${!abs}">${icon('eyeoff')}${abs ? 'Masquer les absents' : 'Afficher les absents'}</button></div>`;
 }
 /* Le choix est daté : chaque enregistrement vaut à partir de la semaine en cours (reglages.planHideH = [{from, g, p}]),
    les semaines passées gardent le choix d'alors. Une personne absente toute la semaine reste masquée quoi qu'il arrive (enConge). */
@@ -169,7 +171,7 @@ function planHideDialog() {
     return c.join(', ');
   };
   dialog({
-    title: 'Qui apparaît dans le planning ?',
+    title: 'Filtrer le planning',
     saveLabel: 'Enregistrer',
     wide: true,
     body: `<p class="hint">Réglage commun à tous les postes, valable <b>à partir de cette semaine (semaine ${isoWeek(now)})</b> : les semaines passées ne changent pas. Décochez un groupe entier, ou seulement certaines personnes (cochez par exemple une seule personne d’un groupe).<br>Les personnes cochées mais <b>sans R, PIQ, EN, PI ou CA</b> dans la semaine sont masquées automatiquement (indiqué en gris).</p>${grps
@@ -251,10 +253,9 @@ function planPeople(withLeave = false) {
     hid = p => (hide.g.has(p.groupe || '') || hide.p.has(p.id)) && !wrote.has(p.id);
   const all = planVueFilter(db.personnes.filter(p => live(p) && p.actif !== false && !hid(p)));
   planPeople.conge = all.filter(p => enConge(p, mon) && !wrote.has(p.id));
-  // personnes cachées (« Choisir les personnes… ») ou absentes toute la semaine : montrées grisées dans la grille
-  planPeople.gris = planVueFilter(db.personnes.filter(p => live(p) && p.actif !== false && hid(p))).concat(
-    withLeave ? [] : planPeople.conge
-  );
+  // absents toute la semaine : montrés grisés dans la grille, sauf si « Masquer les absents » (pref planAbs = false) ;
+  // les personnes filtrées (« Filtrer ») ne sont jamais montrées (demande de Thomas, décembre 2026)
+  planPeople.gris = withLeave || pref('planAbs', true) === false ? [] : planPeople.conge;
   return all
     .filter(p => withLeave || !planPeople.conge.includes(p))
     .sort(
@@ -581,7 +582,7 @@ VIEWS.planning = {
       if (eq && eq !== lastEq && lastEq !== null) rows += `<tr class="peq"><td colspan="${nd + 1}"></td></tr>`;
       lastEq = eq || lastEq;
       const gr = gris.has(p.id);
-      rows += `<tr class="${p.id === me ? 'me' : ''} ${gr ? 'pgris' : ''} ${g1 ? 'g1' : ''}"><th class="pn" style="--gc:${xlsGrp(g)}" title="${esc(persName(p))} · ${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}${gr ? (conge.includes(p) ? ' · absent cette semaine' : ' · caché (Afficher › Choisir les personnes)') : ''}"><span class="pn-t">${esc(nomTC(persName(p)))}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
+      rows += `<tr class="${p.id === me ? 'me' : ''} ${gr ? 'pgris' : ''} ${g1 ? 'g1' : ''}"><th class="pn" style="--gc:${xlsGrp(g)}" title="${esc(persName(p))} · ${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}${gr ? (conge.includes(p) ? ' · absent cette semaine' : ' · filtré') : ''}"><span class="pn-t">${esc(nomTC(persName(p)))}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
     }
     rows += PLAN_ROWS.map(
       ([w, t, ic], i) =>
@@ -1870,6 +1871,7 @@ const OPT = {};
 const PREFS = {
   accPlan: ['Planning de l’accueil', () => accPlan().label],
   accTeam: ['Mon équipe', v => (Array.isArray(v) ? v.map(id => persName(getPers(id) || {nom: '?'})).join(', ') : '')],
+  planAbs: ['Absents au planning', v => (v === false ? 'Masqués' : 'Montrés en gris')],
   planVue: ['Personnes visibles au planning', v => (v === 'all' ? 'Tout le monde' : v === 'team' ? 'Mon équipe' : String(v).slice(2))],
   pside: ['Liste « À planifier » du planning', v => (v ? 'Ouverte' : 'Fermée')],
   pvBig: ['Rayon de la fiche pièce (téléphone)', v => (v ? 'En grand' : 'En petit à droite')],

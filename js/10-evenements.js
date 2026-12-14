@@ -119,6 +119,10 @@ const ACT = {
     render();
   },
   'plan-hide': () => planHideDialog(),
+  'plan-abs'() {
+    setPref('planAbs', pref('planAbs', true) === false);
+    render();
+  },
   'nac-save': () => nacSave(),
   'dessin-save': ({k}) => {
     if (niveau() < 1) return toast('Réservé aux responsables', 'bad');
