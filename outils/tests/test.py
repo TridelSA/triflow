@@ -1121,6 +1121,7 @@ async def main():
             await aller(js, 'tel-' + nom)
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('planning')"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("(() => { const g = document.querySelector('.pmgrid'), r = g && g.getBoundingClientRect(), w = g && g.querySelector('.pmw'); return !!w && w.querySelectorAll('.pmc').length >= 5 && r.right <= innerWidth + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1; })()"), 'téléphone : planning de toute la semaine, une petite colonne par jour, sans défilement de côté')
+        ok(await pg.evaluate("[...document.querySelectorAll('.pmgrid .pmw.pgris .pn')].some(x => /echo/i.test(x.textContent))"), 'téléphone : les absents sont aussi montrés, en gris et discrets')
         await pg.click('.pmw .pmc >> nth=2'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("document.querySelectorAll('dialog[open]').length === 1 && !!document.querySelector('dialog[open] [data-pm-it]')"), 'téléphone : toucher une case à plusieurs choses ouvre le choix')
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())")

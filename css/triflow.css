@@ -3689,3 +3689,8 @@ html[data-big]{font-size:115%}
 .nac-fr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
 .nac-fr > span{flex:1 1 140px;min-width:0}
 .nac-fr .btn{min-height:40px}
+/* Téléphone : absents et cachés montrés aussi, en gris et discrets (comme sur l'ordinateur) */
+.pmw.pgris .pn{font-size:.62rem;font-weight:400;color:var(--muted);box-shadow:inset 3px 0 0 color-mix(in srgb,var(--gc) 35%,transparent)}
+.pmw.pgris .pn::before{opacity:.18}
+.pmw.pgris .pmc{min-height:26px;background:color-mix(in srgb,var(--sunk) 50%,transparent)}
+.pmw.pgris .pmc > *{filter:grayscale(1);font-size:.6rem}

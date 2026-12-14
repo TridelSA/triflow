@@ -607,11 +607,11 @@ VIEWS.planning = {
       ${(() => {
         let h = '',
           lg = null;
-        for (const p of ppl) {
+        for (const p of rowsP) {
           const g = p.groupe || 'Sans groupe';
           const g1 = g !== lg;
           lg = g;
-          h += `<div class="pmw ${p.id === me ? 'me' : ''} ${g1 ? 'g1' : ''}"><span class="pn" style="--gc:${xlsGrp(g)}">${esc(persName(p))}</span>${days.map(d => mcell(p.id, d, p)).join('')}</div>`;
+          h += `<div class="pmw ${p.id === me ? 'me' : ''} ${g1 ? 'g1' : ''} ${gris.has(p.id) ? 'pgris' : ''}"><span class="pn" style="--gc:${xlsGrp(g)}">${esc(nomTC(persName(p)))}</span>${days.map(d => mcell(p.id, d, p)).join('')}</div>`;
         }
         h +=
           '<div class="pmg">Général</div>' +
