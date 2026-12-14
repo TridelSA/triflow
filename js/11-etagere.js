@@ -1086,7 +1086,37 @@ function ratPlaces(R) {
   return out.sort((p, q) => p.x - q.x);
 }
 /** Le dessin d'une rangée. focus = emplacements à sortir (recherche, pièce), rest = texte sous le dessin. */
+/* GARDE-FOU (demande de Thomas, décembre 2026) : une caisse vide (aucune pièce en stock) n'est jamais dessinée
+   ni listée ; seule celle qu'on regarde (fiche de l'emplacement, recherche, pièce cherchée) reste. Une étagère ou
+   un étage qui n'a plus que des caisses vides disparaît aussi. Tous les dessins (etgStage) et la liste (etgListHTML)
+   passent par ici : ne jamais dessiner une rangée sans ce filtre. */
+function etgFull(R, keep = []) {
+  if (R.rat || R.cont) return R;
+  const k = new Set(keep);
+  const units = R.units
+    .map(u => {
+      const lvs = {};
+      for (const [lv, a] of Object.entries(u.lvs)) {
+        const f = a.filter(x => etgN(x.l) > 0 || k.has(x.l.id));
+        if (f.length) lvs[lv] = f;
+      }
+      return {...u, lvs};
+    })
+    .filter(u => Object.keys(u.lvs).length);
+  return {
+    ...R,
+    units,
+    vides:
+      R.units.reduce((t, u) => t + Object.values(u.lvs).flat().length, 0) -
+      units.reduce((t, u) => t + Object.values(u.lvs).flat().length, 0)
+  };
+}
 function etgStage(R, focus, rest, cls = '', delay = 0, before = '') {
+  if (!R.rat && !R.cont) {
+    R = etgFull(R, focus || []);
+    if (!R.units.length)
+      return `${before ? `<div class="pv-scene">${before}</div>` : ''}<p class="hl-read">${esc(etgName(R))} : toutes les caisses sont vides</p>`;
+  }
   if (R.cont) {
     // un container : son dessin (portes ouvertes) et ce qu'il y a dedans, pas d'étagère
     const ls = R.units.flatMap(u => Object.values(u.lvs).flat()),
@@ -1157,7 +1187,10 @@ function etgMatch(R, q) {
     .map(x => x.l.id);
 }
 function etagereHTML(text) {
-  const all = etgAllRows();
+  // garde-fou : une rangée dont toutes les caisses sont vides n'est pas montrée (sauf si la recherche y trouve quelque chose)
+  const all = etgAllRows().filter(
+    R => R.rat || R.cont || etgPieces(R) > 0 || R.key === S.etg || (S.q.lieux && etgMatch(R, S.q.lieux).length)
+  );
   if (!all.length) return placeholder('shelf', text);
   const q = S.q.lieux || '';
   let R = all.find(x => x.key === S.etg),
@@ -1285,8 +1318,18 @@ function etgLieuHTML(l) {
 /** Liste de gauche, en texte : une ligne par rangée (cliquer = l'ouvrir et la voir dessinée à droite) ;
  *  ouverte, une ligne par étagère et par étage (du haut vers le bas), avec ses emplacements en pastilles. Rend {html, rest}. */
 function etgListHTML(ls, selId) {
-  const {rows, rest} = etgRows(ls);
-  if (!rows.length) return {html: '', rest};
+  const r0 = etgRows(ls),
+    rest = r0.rest,
+    keep = S.q.lieux ? ls.map(l => l.id) : selId ? [selId] : [];
+  // garde-fou : sans les caisses vides (etgFull) ; une rangée toute vide n'apparaît pas
+  const all0 = r0.rows.map(R => etgFull(R, keep)),
+    rows = all0.filter(R => R.rat || R.cont || R.units.length),
+    vides = all0.reduce((t, R) => t + (R.vides || 0), 0);
+  if (!rows.length)
+    return {
+      html: vides ? `<p class="eg-vides muted">${vides} ${plural(vides, 'emplacement vide caché', 'emplacements vides cachés')}</p>` : '',
+      rest
+    };
   const chip = x => {
     const n = etgN(x.l),
       txt = x.gen
@@ -1337,7 +1380,10 @@ function etgListHTML(ls, selId) {
       return `<div class="eg-row ${open ? 'open' : ''}"><button class="eg-rh" data-act="etg-show" data-k="${esc(R.key)}" aria-expanded="${open}">${icon('chev')}<b>${esc(etgName(R))}</b><span>${etgCount(R)} · ${np} ${plural(np, 'pièce', 'pièces')}</span></button>${body ? `<div class="eg-shs">${body}</div>` : ''}</div>`;
     })
     .join('');
-  return {html: `<div class="eg">${html}</div>`, rest};
+  return {
+    html: `<div class="eg">${html}${vides ? `<p class="eg-vides muted">${vides} ${plural(vides, 'emplacement vide caché', 'emplacements vides cachés')} · cherchez son code pour l’ouvrir</p>` : ''}</div>`,
+    rest
+  };
 }
 /** Monte les figures présentes dans la page ; redessine si les données ont changé ; démonte celles qui ont disparu. */
 function hlMount() {

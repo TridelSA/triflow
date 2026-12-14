@@ -471,8 +471,10 @@ async def main():
         await pg.set_viewport_size({'width': 1300, 'height': 820})
         await pg.evaluate("""(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close());
           const s = db.salles[0].id;
+          /* les caisses vides ne sont plus dessinées (garde-fou etgFull) : les emplacements des tests reçoivent une pièce */
+          window._plein = rx => tx(() => { let z = db.pieces.find(p => p.id === 'pzfull'); if (!z) db.pieces.push(z = {id: 'pzfull', ref: 'ZFULL', designation: 'Pièce de remplissage', unite: 'pce', notes: '', kks: [], stock: []}); for (const l of db.lieux) if (rx.test(l.id) && !db.pieces.some(p => p.stock.some(x => x.lieuId === l.id && x.qte > 0))) z.stock.push({lieuId: l.id, qte: 1}); });
           tx(() => { for (const [id, ch] of [['et1', ['C14', 'A']], ['et2', ['C14', 'B']], ['et3', ['C34', 'C']], ['et4', ['C54', 'A']], ['et6', ['C14', 'C']], ['et5', ['A11', 'B']], ['et7', ['A', '21', 'Palette 1']], ['et8', ['A', '21', 'Palette 2']], ['et9', ['Armoire F (informatique)', 'F1']], ['et10', ['Armoire F (informatique)', 'F5']]]) db.lieux.push({id, salleId: s, chemin: ch});
-            db.pieces[0].stock.push({lieuId: 'et3', qte: 2}); });
+            db.pieces[0].stock.push({lieuId: 'et3', qte: 2}); }); _plein(/^et\\d+$/);
           S.view = 'lieux'; S.sel.lieux = null; S.etg = null; render(); })()"""); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("document.querySelectorAll('[data-hairline=etagere] svg path.caisse').length === 5 && document.querySelector('[data-hairline=etagere]').dataset.rows === '5' && JSON.parse(document.querySelector('[data-hairline=etagere]').dataset.items).map(c => c.slice(0, 6).join()).join(' ') === '0,0,c,0,0,0 0,0,c,1,0,0 0,0,c,2,0,0 0,2,c,0,0,0 0,4,c,0,0,0' && document.querySelector('[data-hairline=etagere]').dataset.units === '1'"), 'rangée C : seule l’étagère 4 est dessinée (aucune étagère vide) : 3 emplacements = 3 caisses côte à côte, 1 seul avec une lettre = une caisse')
         ok(await pg.evaluate("etgLayout([{cr: 0}], 1)[0].k === 'p' && etgLayout([{cr: 0}, {cr: 1}], 2).every(x => x.k === 'c' && !x.st) && etgLayout([0, 1, 2, 3].map(cr => ({cr})), 2).filter(x => x.st).length === 2 && etgLayout([0, 1, 2].map(cr => ({cr})), 2).map(x => x.k + x.x + x.st + x.nc).join() === 'c003,c103,c203'"), 'étage : 1 en bas = palette, 2 côte à côte, 3 côte à côte sans place vide, 4 = 2 × 2')
@@ -492,12 +494,12 @@ async def main():
           const p = t(['C', '31', 'Palette 2']); if (!p || p.lv !== 3 || p.sh !== 10 || p.pal !== 2) err.push('palette');
           return err.join(' '); })()""")
         ok(bad2 == '', 'C31A compris quelle que soit l’écriture (C31 / A, C / 31 / A, c31a, C3.1A, palette) ' + bad2)
-        bad3 = await pg.evaluate("""(() => { const sid = 'sdup'; tx(() => { db.salles.push({id: sid, code: 'E7.78', nom: 'Doublons'}); for (const [id, ch] of [['d1', ['D21A']], ['d2', ['D21B']], ['d3', ['D', '21']], ['d4', ['D01A']], ['d5', ['D', 'Sol']], ['d6', ['D91A']], ['d7', ['D21']], ['d8', ['D', '1', 'A']]]) db.lieux.push({id, salleId: sid, chemin: ch}); });
+        bad3 = await pg.evaluate("""(() => { const sid = 'sdup'; tx(() => { db.salles.push({id: sid, code: 'E7.78', nom: 'Doublons'}); for (const [id, ch] of [['d1', ['D21A']], ['d2', ['D21B']], ['d3', ['D', '21']], ['d4', ['D01A']], ['d5', ['D', 'Sol']], ['d6', ['D91A']], ['d7', ['D21']], ['d8', ['D', '1', 'A']]]) db.lieux.push({id, salleId: sid, chemin: ch}); }); _plein(/^d\\d$/);
           const rows = etgAllRows().filter(R => R.salleId === sid), err = [];
           if (rows.length !== 1 || rows[0].row !== 'D') err.push('rangées : ' + rows.map(R => R.row).join(','));
           const drawn = new Set(rows.flatMap(R => R.units.flatMap(u => Object.values(u.lvs).flat().map(x => x.l.id))));
           for (const id of ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8']) if (!drawn.has(id)) err.push('pas dessiné ' + id);
-          const box = document.createElement('div'); box.innerHTML = etgStage(rows[0], [], ''); const st = box.firstChild, it = JSON.parse(st.dataset.items), ids = JSON.parse(st.dataset.ids), at = id => it[ids.indexOf(id)];
+          const box = document.createElement('div'); box.innerHTML = etgStage(rows[0], [], ''); if (!box.firstChild?.dataset?.items) return 'pas de dessin : ' + box.innerHTML.slice(0, 160) + ' · ' + ['d1', 'd5', 'd8'].map(id => etgN(getLieu(id))).join(); const st = box.firstChild, it = JSON.parse(st.dataset.items), ids = JSON.parse(st.dataset.ids), at = id => it[ids.indexOf(id)];
           const u21 = rows[0].units.find(u => Object.values(u.lvs).flat().some(x => x.l.id === 'd1'));
           for (const id of ['d2', 'd3', 'd7']) if (!(u21.lvs[2] || []).some(x => x.l.id === id)) err.push(id + ' pas sur étagère 1, étage 2');
           if (rows[0].units.some(u => u.g && Object.values(u.lvs).flat().some(x => ['d1', 'd2', 'd3', 'd4', 'd6', 'd7'].includes(x.l.id)))) err.push('code lisible dans « autres »');
@@ -517,10 +519,14 @@ async def main():
             return [[l + d + tail], [l + d, tail], [l, d, tail], [l + ' ' + d + ' / ' + tail.toLowerCase()]][st % 4];
           };
           let n = 0;
+          const zp = {id: 'rzp', ref: 'RZP', designation: 'Pièce du contrôle', unite: 'pce', notes: '', kks: [], stock: []};
+          db.pieces.push(zp);
           const add = (sid, L, eg, et, tail, ord) => {
             const id = 'rz' + (n++), [a, b] = ord === 'etagere' ? [eg, et] : [et, eg];
             db.lieux.push({id, salleId: sid, chemin: write(L, a, b, tail, rnd(12))});
-            exp.set(id, {sid, L, eg, et});
+            const vide = rnd(7) === 0; // garde-fou : environ un emplacement sur sept est vide, il ne doit jamais être dessiné ni listé
+            if (!vide) zp.stock.push({lieuId: id, qte: 1});
+            exp.set(id, {sid, L, eg, et, vide});
           };
           const verify = tag => {
             const all = etgAllRows();
@@ -539,21 +545,25 @@ async def main():
                   if (!e) { err.push(tag + ' inconnu ' + x.l.id); continue; }
                   if (R.row !== e.L || u.sh !== e.eg * 10 || +lv !== e.et || x.sh !== u.sh) err.push(tag + ' ' + x.l.chemin.join('/') + ' lu ' + R.row + ' ét.' + u.sh / 10 + ' étage ' + lv + ' attendu ' + e.L + ' ét.' + e.eg + ' étage ' + e.et);
                 }
+                const F = etgFull(R), nb = F.units.flatMap(u => Object.values(u.lvs).flat()).length;
+                if (!nb) continue;
                 const box = document.createElement('div');
                 box.innerHTML = etgStage(R, [], '');
-                const st = box.firstChild, it = JSON.parse(st.dataset.items), ids = JSON.parse(st.dataset.ids), nb = R.units.flatMap(u => Object.values(u.lvs).flat()).length;
+                const st = box.firstChild, it = JSON.parse(st.dataset.items), ids = JSON.parse(st.dataset.ids);
                 if (ids.length !== nb || new Set(ids).size !== nb) err.push(tag + ' dessin ' + R.key + ' ' + ids.length + '/' + nb);
-                if (+st.dataset.units !== R.units.length) err.push(tag + ' largeur ' + R.key);
+                if (+st.dataset.units !== F.units.length) err.push(tag + ' largeur ' + R.key);
                 ids.forEach((id, i) => {
-                  const e = exp.get(id), k = R.units.findIndex(u => !u.g && u.sh === e.eg * 10), pos = R.sens === 'd' ? R.units.length - 1 - k : k;
+                  const e = exp.get(id), k = F.units.findIndex(u => !u.g && u.sh === e.eg * 10), pos = R.sens === 'd' ? F.units.length - 1 - k : k;
+                  if (e.vide) err.push(tag + ' caisse vide dessinée ' + id);
                   if (k < 0) err.push(tag + ' étagère absente ' + id);
-                  if (R.units.some(u => !Object.values(u.lvs).some(a => a.length))) err.push(tag + ' étagère vide dessinée ' + R.key);
+                  if (F.units.some(u => !Object.values(u.lvs).some(a => a.length))) err.push(tag + ' étagère vide dessinée ' + R.key);
                   if (it[i][0] !== pos || it[i][1] !== e.et - (R.b ?? 1)) err.push(tag + ' place dessinée ' + id);
                 });
                 S.etg = R.key;
                 const li = document.createElement('div');
                 li.innerHTML = etgListHTML(db.lieux.filter(l => l.salleId === sid && liveLieu(l)), null).html;
                 const chips = [...li.querySelectorAll('.eg-row.open [data-id]')].map(b => b.dataset.id).filter(id => exp.get(id)?.L === R.row);
+                if (chips.some(id => exp.get(id).vide)) err.push(tag + ' caisse vide listée ' + R.key);
                 if (chips.length !== nb || new Set(chips).size !== nb) err.push(tag + ' liste ' + R.key + ' ' + chips.length + '/' + nb);
               }
               for (const [id, e] of exp) if (e.sid === sid && !seen.has(id)) err.push(tag + ' manque ' + id);
@@ -604,14 +614,16 @@ async def main():
           hlMount();
           if (host.querySelectorAll('svg').length < 6) err.push('dessins non montés ' + host.querySelectorAll('svg').length);
           host.remove(); hlMount();
-          tx(() => { db.lieux = db.lieux.filter(l => !sids.includes(l.salleId)); db.salles = db.salles.filter(s => !sids.includes(s.id)); for (const k of Object.keys(db.reglages.rayons)) if (sids.some(s => k.startsWith(s + '|'))) delete db.reglages.rayons[k]; });
+          { const e0 = [...exp].find(([id, e]) => e.vide), b2 = document.createElement('div'), R0 = e0 && etgAllRows().find(R => R.units.some(u => Object.values(u.lvs).flat().some(x => x.l.id === e0[0])));
+            if (R0) { b2.innerHTML = etgStage(R0, [e0[0]], ''); if (!b2.querySelector('[data-ids]') || !JSON.parse(b2.querySelector('[data-ids]').dataset.ids).includes(e0[0])) err.push('fiche d’un emplacement vide : sa caisse doit rester'); } }
+          tx(() => { db.pieces = db.pieces.filter(p => p !== zp); db.lieux = db.lieux.filter(l => !sids.includes(l.salleId)); db.salles = db.salles.filter(s => !sids.includes(s.id)); for (const k of Object.keys(db.reglages.rayons)) if (sids.some(s => k.startsWith(s + '|'))) delete db.reglages.rayons[k]; });
           return err.length + ' erreurs sur ' + exp.size + ' emplacements' + (err.length ? ' : ' + err.slice(0, 12).join(' ; ') : '');
         })()""")
         ok(bad4.startswith('0 erreurs'), 'contrôle complet des rayons (14 locaux, ajout d’étagères, d’étages, de rangées, lecture changée) : ' + bad4)
         ok(bad == '', 'règle partout : 720 codes (A-D, étages 1-9, étagères 0-9) tous à leur place, C31A = étagère 1 (la 2e), étage 3, caisse A ' + bad)
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-etagere.png'))
         # Dessin des rayons (Options) : rangée B lue « étage puis étagère », qui commence à droite (comme le local E1.21)
-        await pg.evaluate("""(() => { const s = db.salles[0].id; tx(() => { for (let e = 0; e < 4; e++) for (let g = 1; g <= 3; g++) db.lieux.push({id: 'rb' + g + e, salleId: s, chemin: ['B' + g + e]}); }); S.rayK = s + '|B'; S.opt = 'rayons'; go('options'); })()"""); await pg.wait_for_timeout(400)
+        await pg.evaluate("""(() => { const s = db.salles[0].id; tx(() => { for (let e = 0; e < 4; e++) for (let g = 1; g <= 3; g++) db.lieux.push({id: 'rb' + g + e, salleId: s, chemin: ['B' + g + e]}); }); _plein(/^rb/); S.rayK = s + '|B'; S.opt = 'rayons'; go('options'); })()"""); await pg.wait_for_timeout(400)
         ok(await pg.evaluate("document.querySelectorAll('.ray-t li').length >= 2 && !!document.querySelector('.ray-v [data-hairline] svg')"), 'Options › Dessin des rayons : une ligne par rangée et son dessin')
         await pg.select_option('.ray-t select[data-k$="|B"][data-f=ord]', 'etage'); await pg.wait_for_timeout(300)
         await pg.select_option('.ray-t select[data-k$="|B"][data-f=sens]', 'd'); await pg.wait_for_timeout(400)
@@ -660,10 +672,10 @@ async def main():
         await pg.click('.etg-go:not(.prev)'); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("(A => document.querySelector('.etg-h b').textContent === etgName(A[(A.findIndex(R => R.row === 'A') + 1) % A.length]))(etgAllRows()) && document.querySelectorAll('[data-hairline=etagere] > svg').length === 1"), 'rangée suivante, dessinée une seule fois')
         # Tout emplacement a un dessin, même sans code d'étagère (ex. « Étagère 3 / Bac 12 »)
-        ok(await pg.evaluate("""(() => { const s = db.salles[0].id; tx(() => { for (let i = 1; i <= 11; i++) db.lieux.push({id: 'gx' + i, salleId: s, chemin: ['Étagère métal', 'Bac ' + i]}); db.lieux.push({id: 'gy', salleId: s, chemin: ['Sol']}); }); const A = etgAllRows(), R = A.find(r => r.row === 'Étagère métal'), all = db.lieux.filter(l => liveLieu(l) && !isStatut(l)); const drawn = new Set(A.flatMap(r => r.units.flatMap(u => Object.values(u.lvs).flat().map(x => x.l.id)))); go('lieux', 'gx3'); const ok = R && R.units.length === 2 && all.every(l => drawn.has(l.id)) && !!document.querySelector('.lieu-etg [data-hairline] svg') && /Bac 3/.test(document.querySelector('.lieu-etg').textContent); return ok; })()"""), 'tout emplacement est dessiné, même sans code d’étagère (et sur sa fiche)')
+        ok(await pg.evaluate("""(() => { const s = db.salles[0].id; tx(() => { for (let i = 1; i <= 11; i++) db.lieux.push({id: 'gx' + i, salleId: s, chemin: ['Étagère métal', 'Bac ' + i]}); db.lieux.push({id: 'gy', salleId: s, chemin: ['Sol']}); }); _plein(/^g[xy]/); const A = etgAllRows(), R = A.find(r => r.row === 'Étagère métal'), all = db.lieux.filter(l => liveLieu(l) && !isStatut(l)); const drawn = new Set(A.flatMap(r => r.units.flatMap(u => Object.values(u.lvs).flat().map(x => x.l.id)))); go('lieux', 'gx3'); const ok = R && R.units.length === 2 && all.every(l => drawn.has(l.id)) && !!document.querySelector('.lieu-etg [data-hairline] svg') && /Bac 3/.test(document.querySelector('.lieu-etg').textContent); return ok; })()"""), 'tout emplacement est dessiné, même sans code d’étagère (et sur sa fiche)')
         await capture('ordi-emplacement-auto')
         # Dessins d'objets : câbles en vrac, moteurs sur palette, choisis d'après les pièces ; Options › Dessins des objets
-        ok(await pg.evaluate("""(() => { const s = db.salles[0].id; tx(() => { db.lieux.push({id: 'oc', salleId: s, chemin: ['Câbles', 'Sol 1'], rang: 'vrac'}, {id: 'om', salleId: s, chemin: ['Câbles', 'Sol 2'], rang: 'palette'}, {id: 'of', salleId: s, chemin: ['Câbles', 'Sol 3'], objet: 'fut'}); db.pieces.push({...structuredClone(getPiece('p1')), id: 'pc', ref: '88001', designation: 'Câble 5G2.5 souple', stock: [{lieuId: 'oc', qte: 50}], photos: [], kks: []}, {...structuredClone(getPiece('p1')), id: 'pm', ref: '88002', designation: 'Moteur 4 kW 1500 t/min', stock: [{lieuId: 'om', qte: 1}], photos: [], kks: []}); }); go('lieux', 'oc'); const st = document.querySelector('.lieu-etg [data-hairline]'), it = JSON.parse(st.dataset.items), ids = JSON.parse(st.dataset.ids); const o = id => it[ids.indexOf(id)]; return lieuObj(getLieu('oc')) === 'cable' && o('oc')[2] === 'v' && o('oc')[6] === 'cable' && o('om')[2] === 'p' && o('om')[6] === 'moteur' && o('of')[6] === 'fut' && st.querySelectorAll('svg .o-cable').length >= 2 && st.querySelectorAll('svg .o-moteur').length >= 4; })()"""), 'câbles en vrac et moteurs sur palette dessinés tout seuls d’après les pièces')
+        ok(await pg.evaluate("""(() => { const s = db.salles[0].id; tx(() => { db.lieux.push({id: 'oc', salleId: s, chemin: ['Câbles', 'Sol 1'], rang: 'vrac'}, {id: 'om', salleId: s, chemin: ['Câbles', 'Sol 2'], rang: 'palette'}, {id: 'of', salleId: s, chemin: ['Câbles', 'Sol 3'], objet: 'fut'}); db.pieces.push({...structuredClone(getPiece('p1')), id: 'pc', ref: '88001', designation: 'Câble 5G2.5 souple', stock: [{lieuId: 'oc', qte: 50}], photos: [], kks: []}, {...structuredClone(getPiece('p1')), id: 'pm', ref: '88002', designation: 'Moteur 4 kW 1500 t/min', stock: [{lieuId: 'om', qte: 1}], photos: [], kks: []}); }); _plein(/^o[cmf]$/); go('lieux', 'oc'); const st = document.querySelector('.lieu-etg [data-hairline]'), it = JSON.parse(st.dataset.items), ids = JSON.parse(st.dataset.ids); const o = id => it[ids.indexOf(id)]; return lieuObj(getLieu('oc')) === 'cable' && o('oc')[2] === 'v' && o('oc')[6] === 'cable' && o('om')[2] === 'p' && o('om')[6] === 'moteur' && o('of')[6] === 'fut' && st.querySelectorAll('svg .o-cable').length >= 2 && st.querySelectorAll('svg .o-moteur').length >= 4; })()"""), 'câbles en vrac et moteurs sur palette dessinés tout seuls d’après les pièces')
         await pg.evaluate("document.querySelector('.lieu-etg').scrollIntoView()"); await pg.wait_for_timeout(300)
         await capture('ordi-dessins-objets')
         # Câble seul sur son étage = posé sur tout l'étage, sans palette ; variateurs à la taille de leur puissance
@@ -688,7 +700,7 @@ async def main():
         ok(rt[0] == 'ratelier' and rt[1] == 'rt1:1,rtx:2,rt3:3' and rt[2] == '5 barres' and rt[3] == 6 and rt[4] == 'Place 1,Place 2,Place 3', f'râtelier à sondes : chaque emplacement à sa place, 5 barres, les sondes dessinées ({rt})')
         await pg.evaluate("tx(() => { db.lieux = db.lieux.filter(l => !/^rt/.test(l.id)); }); S.etg = null; render()"); await pg.wait_for_timeout(200)
         # « Q / Palette 3 » (sans étage ni étagère) : palettes posées par terre, côte à côte, dans l'ordre de leur numéro
-        fp = await pg.evaluate("""(() => { const sid = db.salles[0].id; tx(() => { for (const k of [3, 1, 2]) db.lieux.push({id: 'fp' + k, salleId: sid, chemin: ['Q', 'Palette ' + k]}); });
+        fp = await pg.evaluate("""(() => { const sid = db.salles[0].id; tx(() => { for (const k of [3, 1, 2]) db.lieux.push({id: 'fp' + k, salleId: sid, chemin: ['Q', 'Palette ' + k]}); }); _plein(/^fp/);
           const R = etgAllRows().find(R => R.row === 'Q' && R.salleId === sid);
           S.view = 'lieux'; S.sel.lieux = null; S.etg = R.key; render();
           return [!R.gen, R.b, R.units.map(u => Object.keys(u.lvs).join('') + ':' + u.lvs[0].map(x => x.l.id).join('')).join(','), etgCode(etgParse(getLieu('fp2'))), etgWords(etgParse(getLieu('fp2'))), etgCount(R)]; })()""")

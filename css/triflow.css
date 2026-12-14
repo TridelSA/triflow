@@ -3527,3 +3527,4 @@ html[data-big]{font-size:115%}
 .sdlg .prio-pick .prio-o{flex:1 1 120px}
 @media (max-width:760px){.r-done footer button[type=submit], .sdlg footer button[type=submit]{grid-column:1 / -1}}
 @media (max-width:760px){.k-newt{display:none}}
+.eg-vides{margin:8px 4px 2px;font-size:var(--t-sm)}

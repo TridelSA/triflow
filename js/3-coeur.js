@@ -756,6 +756,7 @@ function tx(fn) {
   try {
     const r = fn();
     REV++;
+    contIdx = null; // le contenu des emplacements est relu après chaque modification (garde-fou des caisses vides)
     LASTTX = {snap, rev: REV};
     save();
     return r;
