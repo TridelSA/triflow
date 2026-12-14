@@ -3645,3 +3645,14 @@ html[data-big]{font-size:115%}
 .ps-hint{font-size:var(--t-xs);color:var(--muted);text-align:center;margin:8px 0 4px}
 .nac-g{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}
 .nac-g .ychip{font-size:var(--t-sm);padding:4px 10px}
+/* Météo dans les titres des jours (décembre 2026, Thomas : plus de bande à part) */
+.wkgrid thead .pth-wx{display:flex}
+.wkgrid thead .pth{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wkgrid thead .pth-wx{align-items:center;gap:4px;margin:0;font-size:var(--t-sm);font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.wkgrid thead .pth-t{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
+.wkgrid thead .pth-t b{color:var(--ink);font-weight:600}
+.wkgrid thead .pth-t small{display:block;font-family:inherit;font-size:var(--t-xs);color:var(--muted)}
+.wkgrid thead .pth-t span{white-space:nowrap}
+.wkgrid thead .pth-wx[data-t] svg{opacity:.5}
+.wkgrid thead .pth-wx[data-t] .pth-t b{color:var(--muted)}
+.wkgrid thead .pth-wx[data-t] .pth-t small::after{content:' · tendance'}

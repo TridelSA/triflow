@@ -401,6 +401,37 @@ async function loadPrev() {
         wind: D.wind_speed_10m_max[i]
       };
     });
+    // Au-delà de 16 jours : tendance (51 calculs de la prévision saisonnière, jusqu'à 5 semaines), moins sûre, marquée t:1
+    try {
+      const T = (
+        await (
+          await fetch(
+            'https://seasonal-api.open-meteo.com/v1/seasonal?latitude=46.52&longitude=6.63&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Europe%2FZurich&forecast_days=35'
+          )
+        ).json()
+      ).daily;
+      const med = a => (a.sort((x, y) => x - y), a[a.length >> 1]),
+        ks = Object.keys(T).filter(k => k.startsWith('temperature_2m_max'));
+      T.time.forEach((t, i) => {
+        if (days[t]) return;
+        const pick = f => ks.map(k => T[k.replace('temperature_2m_max', f)]?.[i]).filter(v => v != null),
+          mx = pick('temperature_2m_max'),
+          mn = pick('temperature_2m_min'),
+          pr = pick('precipitation_sum');
+        if (!mx.length) return;
+        const pp = Math.round((pr.filter(v => v >= 1).length / Math.max(1, pr.length)) * 100),
+          max = med(mx);
+        days[t] = {
+          code: pp >= 60 ? (max <= 1 ? 73 : 61) : pp >= 35 ? 3 : 2,
+          max,
+          min: med(mn),
+          pp,
+          mm: pr.length ? med(pr) : 0,
+          wind: null,
+          t: 1
+        };
+      });
+    } catch (e) {}
     PREV = {at: Date.now(), days};
     try {
       localStorage.setItem('tf-prev', JSON.stringify(PREV));
@@ -470,26 +501,6 @@ function wxIcon(code, sz = 40) {
   return `<svg class="wxi" viewBox="0 0 40 40" width="${sz}" height="${sz}" aria-hidden="true">${b}</svg>`;
 }
 const DJ_L = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-/* Bande « Météo de la semaine » au-dessus du planning */
-function planWxBand(days) {
-  loadPrev();
-  const ws = days.map(prevOf);
-  if (!ws.some(Boolean))
-    return `<div class="pwx pwx-none">${wxIcon(2, 28)}<span>${PREV ? `Météo de la semaine ${isoWeek(days[0])} pas encore annoncée (prévisions à 16 jours)` : 'Météo de Lausanne en chargement…'}</span></div>`;
-  /* Une ligne discrète : jour, icône, températures, risque de pluie. Le choix des jours reste au responsable. */
-  const d0 = new Date(days[0] + 'T12:00:00'),
-    d1 = new Date(days[days.length - 1] + 'T12:00:00'),
-    per = `${d0.getDate()}${d0.getMonth() !== d1.getMonth() ? ' ' + MOIS[d0.getMonth()] : ''} – ${d1.getDate()} ${MOIS[d1.getMonth()]}`,
-    lab = `Météo semaine ${isoWeek(days[0])} · ${per}`;
-  return `<div class="pwx" aria-label="${esc(lab)} à Lausanne"><span class="pwx-l">${esc(lab)}</span>${days
-    .map((d, i) => {
-      const w = ws[i];
-      return w
-        ? `<span class="pwx-d" title="${esc(WX_L[wxKind(w.code)])} · pluie ${w.pp} % (${w.mm} mm) · vent ${Math.round(w.wind)} km/h"><b>${DJ_L[i].slice(0, 3)} ${+days[i].slice(8)}</b>${wxIcon(w.code, 20)}<span>${Math.round(w.max)}° <small>${Math.round(w.min)}°</small></span><small class="pwx-r">${w.pp} %</small></span>`
-        : `<span class="pwx-d off"><b>${DJ_L[i].slice(0, 3)} ${+days[i].slice(8)}</b><small>—</small></span>`;
-    })
-    .join('')}</div>`;
-}
 function planCell(who, iso, p) {
   const items = db.plan.filter(x => x.who === who && x.date === iso),
     pr = p ? presOf(p, iso) : null,
@@ -589,6 +600,7 @@ VIEWS.planning = {
           );
         return h;
       })()}</div>`;
+    loadPrev(); // météo de la semaine, dans les titres des jours
     return `<header class="page-head"><h1>Planning</h1><div class="tools">
         <div class="pweek"><button class="btn icon-only" data-act="pweek" data-n="-7" aria-label="Semaine précédente">${icon('chev')}</button>${mon !== planWeek() ? `<button class="pw-l pw-back" data-act="pweek" data-n="0" title="Revenir à la semaine prochaine">` : '<div class="pw-l">'}<b>Semaine ${isoWeek(mon)}</b><span>${range}</span>${mon !== planWeek() ? '</button>' : '</div>'}<button class="btn icon-only" data-act="pweek" data-n="7" aria-label="Semaine suivante">${icon('chev')}</button></div>
         <button class="btn side-tg ${S.pside ? 'on' : ''}" data-act="plan-side" title="Liste des travaux à glisser dans le planning">${icon('list')}Listes de travaux${(() => {
@@ -601,7 +613,7 @@ VIEWS.planning = {
             ? `<span class="chip ok plan-ready" title="Imprimée le ${fmtDT(r.at)}">${icon('check')}Prête${getPers(r.by) ? ' · ' + esc(getPers(r.by).nom) : ''}</span>`
             : '';
         })()}</div></header>
-      <div class="pv-row">${planVueChips()}${planWxBand(days.slice(0, 5))}</div>
+      <div class="pv-row">${planVueChips()}</div>
       ${P && !P.loading && !P.byNom.size ? '<p class="hint ptip">Présences indisponibles (Planning Tridel non joignable)</p>' : ''}
       ${(() => {
         const l = planClashes(days[0], days[nd - 1]);
@@ -612,7 +624,7 @@ VIEWS.planning = {
               .join('<br>')}${l.length > 6 ? `<br>et ${nbs(l.length - 6, 'autre', 'autres')}` : ''}</span></div></div>`
           : '';
       })()}
-      <div class="pwrap ${S.pside ? '' : 'noside'}"><div class="wkgrid-wrap"><table class="wkgrid"><thead><tr><th></th>${days.map((d, i) => `<th class="${d === today ? 'today' : ''}">${DAYN[i]}<small>${+d.slice(8)}.${d.slice(5, 7)}</small>${prevOf(d) ? `<span class="pth-wx" title="${esc(WX_L[wxKind(prevOf(d).code)])} · pluie ${prevOf(d).pp} %">${wxIcon(prevOf(d).code, 22)}<b>${Math.round(prevOf(d).max)}°</b></span>` : ''}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${S.pside ? planSideHTML(days, ppl) : ''}</div>
+      <div class="pwrap ${S.pside ? '' : 'noside'}"><div class="wkgrid-wrap"><table class="wkgrid"><thead><tr><th></th>${days.map((d, i) => `<th class="${d === today ? 'today' : ''}"><span class="pth"><span class="pth-d">${DAYN[i]}<small>${+d.slice(8)}.${d.slice(5, 7)}</small></span>${prevOf(d) ? `<span class="pth-wx" title="${prevOf(d).t ? 'Tendance, moins sûre · ' : ''}${esc(WX_L[wxKind(prevOf(d).code)])} · pluie ${prevOf(d).pp} %${prevOf(d).wind != null ? ` · vent ${Math.round(prevOf(d).wind)} km/h` : ''}"${prevOf(d).t ? ' data-t="1"' : ''}>${wxIcon(prevOf(d).code, 26)}<span class="pth-t"><span><b>${Math.round(prevOf(d).max)}°</b> ${Math.round(prevOf(d).min)}°</span><small>${prevOf(d).pp} %</small></span></span>` : ''}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${S.pside ? planSideHTML(days, ppl) : ''}</div>
       ${
         conge.length
           ? `<p class="hint pconge">${icon('calendar')}Pas disponibles cette semaine : ${conge

@@ -80,6 +80,16 @@ async def main():
                 'precipitation_probability_max': [80 if c >= 51 else 10 for c in codes], 'precipitation_sum': [6 if c >= 51 else 0 for c in codes],
                 'wind_speed_10m_max': [15] * 16}}))
         await pg.route('**/api.open-meteo.com/**', fausse_meteo)
+        # Tendance au-delà de 16 jours (prévision saisonnière, 51 calculs inventés)
+        def fausse_tendance(route):
+            import datetime as _dt
+            t0 = _dt.date(2026, 11, 4); jours = [(t0 + _dt.timedelta(days=i)).isoformat() for i in range(35)]
+            d = {'time': jours}
+            for m in range(51):
+                sfx = '' if m == 0 else f'_member{m:02d}'
+                d['temperature_2m_max' + sfx] = [8 + m % 3] * 35; d['temperature_2m_min' + sfx] = [1] * 35; d['precipitation_sum' + sfx] = [3 if m < 35 else 0] * 35
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps({'daily': d}))
+        await pg.route('**/seasonal-api.open-meteo.com/**', fausse_tendance)
         await pg.route('**/jsQR*', lambda r: r.fulfill(status=200, content_type='application/javascript', body='window.jsQR=()=>null;'))
         async def capture(nom):
             if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', nom + '.png'))
@@ -399,7 +409,8 @@ async def main():
         ok(await pg.evaluate("nacNames()[0] === 'Nacelle 20 m' && nacNames().length === 3"), 'Options › Nacelles : renommer une nacelle')
         await pg.evaluate("tx(() => { delete db.reglages.nacelles; }); go('planning')"); await pg.wait_for_timeout(300)
         await pg.wait_for_timeout(400); await pg.evaluate("render()"); await pg.wait_for_timeout(200)
-        ok(await pg.evaluate("document.querySelectorAll('.pwx .pwx-d svg').length === 5 && !/idéal|Bons jours/i.test($('.pwx').textContent) && !!document.querySelector('.pmh em svg')"), 'planning : météo de Lausanne de la semaine, discrète et sans avis')
+        ok(await pg.evaluate("document.querySelectorAll('.wkgrid thead .pth-wx svg').length >= 5 && !document.querySelector('.pwx') && !/idéal|Bons jours/i.test($('.wkgrid thead').textContent) && !!document.querySelector('.pmh em svg')"), 'planning : météo de Lausanne dans les titres des jours, sans bande à part ni avis')
+        ok(await pg.evaluate("(() => { const a = prevOf(isoAdd('2026-11-04', 10)), b = prevOf(isoAdd('2026-11-04', 24)); return !!a && !a.t && !!b && b.t === 1 && b.code === 61 && b.pp === 69; })()"), 'météo : au-delà de 16 jours, la tendance (pluie probable) prend le relais')
         ok(await pg.evaluate("!document.querySelector('.wkgrid th.pn .pav')"), 'planning : noms sans pastille d’initiales')
         ok(await pg.evaluate("![...document.querySelectorAll('.wkgrid th.pn')].some(x => x.textContent.includes('ECHO'))"), 'personne en vacances masquée du planning')
         await pg.evaluate("(() => { const e = db.personnes.find(p => /ECHO/.test(p.nom)), d = S.pweek || planWeek(); tx(() => db.plan.push({id: 'pclash1', who: e.id, date: d, text: 'Travail oublié'})); render(); })()"); await pg.wait_for_timeout(300)
