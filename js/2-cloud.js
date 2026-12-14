@@ -386,7 +386,12 @@ const CLOUD = {
   applyRemote(ev) {
     const row = ev.new && ev.new.collection ? ev.new : ev.old;
     if (!row || !row.collection) return;
-    if (row.collection === 'carte') return;
+    if (row.collection === 'carte') {
+      GPS.t++;
+      GPS.f = null;
+      if (S.view === 'gps') gpsLoad();
+      return;
+    }
     if (row.collection === 'journal') {
       clearTimeout(this.jt);
       this.jt = setTimeout(() => {
