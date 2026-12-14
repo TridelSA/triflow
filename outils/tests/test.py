@@ -574,12 +574,15 @@ async def main():
                 const st = box.firstChild, it = JSON.parse(st.dataset.items), ids = JSON.parse(st.dataset.ids);
                 if (ids.length !== nb || new Set(ids).size !== nb) err.push(tag + ' dessin ' + R.key + ' ' + ids.length + '/' + nb);
                 if (+st.dataset.units !== F.units.length) err.push(tag + ' largeur ' + R.key);
+                const lo = Math.min(...F.units.flatMap(u => Object.keys(u.lvs).map(Number))), base = Math.max(R.b ?? 1, lo);
+                if (!it.some(x => x[1] === 0)) err.push(tag + ' étage vide en bas (ça flotte) ' + R.key);
+                if (!it.some(x => x[1] === +st.dataset.rows - 1)) err.push(tag + ' étage vide en haut ' + R.key);
                 ids.forEach((id, i) => {
                   const e = exp.get(id), k = F.units.findIndex(u => !u.g && u.sh === e.eg * 10), pos = R.sens === 'd' ? F.units.length - 1 - k : k;
                   if (e.vide) err.push(tag + ' caisse vide dessinée ' + id);
                   if (k < 0) err.push(tag + ' étagère absente ' + id);
                   if (F.units.some(u => !Object.values(u.lvs).some(a => a.length))) err.push(tag + ' étagère vide dessinée ' + R.key);
-                  if (it[i][0] !== pos || it[i][1] !== e.et - (R.b ?? 1)) err.push(tag + ' place dessinée ' + id);
+                  if (it[i][0] !== pos || it[i][1] !== e.et - base) err.push(tag + ' place dessinée ' + id);
                 });
                 S.etg = R.key;
                 const li = document.createElement('div');

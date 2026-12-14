@@ -1211,7 +1211,10 @@ function etgStage(R, focus, rest, cls = '', delay = 0, before = '') {
       });
     return `${before ? `<div class="pv-scene">${before}` : ''}<div class="hl-etagere ${cls}" data-hairline="etagere" role="img" aria-label="${esc(etgName(R))} : chaque place entre deux barres est un emplacement" data-kind="ratelier" data-units="1" data-rows="1" data-items="${esc(JSON.stringify(items))}" data-labels="${esc(JSON.stringify(labels))}" data-ids="${esc(JSON.stringify(ids))}" data-focus="${esc(JSON.stringify((focus || []).filter(id => ids.includes(id))))}" data-rest="${esc(rest)}"${delay ? ` data-fdelay="${delay}"` : ''}></div>${before ? '</div>' : ''}<p class="hl-read" aria-live="polite">${esc(rest)}</p>`;
   }
-  const b = R.b ?? 1,
+  // pas d'étage vide en bas (Thomas, décembre 2026, R0.40 A : A1x sans stock, les palettes flottaient) : le dessin commence
+  // au plus bas étage occupé, comme il s'arrête au plus haut ; les codes et « étage 2 » restent les vrais. L'armoire garde ses étages.
+  const lo = Math.min(...R.units.flatMap(u => Object.keys(u.lvs).filter(k => u.lvs[k].length).map(Number))),
+    b = R.arm || !isFinite(lo) ? (R.b ?? 1) : Math.max(R.b ?? 1, lo),
     rows =
       Math.max(
         R.arm ? 5 : b,
