@@ -1473,6 +1473,22 @@ function migrate(d) {
     d.reglages.rayons = ray;
     d.meta.ordEtageV = 1;
   }
+  /* Décembre 2026 (Thomas) : le local E1.21 a des étagères de 3 caisses de large (dessin et plan des locaux 1,5 × plus longs) */
+  if (!d.meta.large121V) {
+    const ray = {...(d.reglages.rayons || {})};
+    for (const s of d.salles || []) {
+      const code = s.code || `${s.batiment || 'E'}${s.etage}.${s.numero}`;
+      if (String(code).replace(/\s/g, '').toUpperCase() !== 'E1.21') continue;
+      for (const l of d.lieux || []) {
+        if (l.salleId !== s.id || /armoire|r[aâ]telier/i.test((Array.isArray(l.chemin) ? l.chemin.join(' ') : String(l.code || '')))) continue;
+        const m = (Array.isArray(l.chemin) ? l.chemin.join('') : String(l.code || '')).replace(/[\s./-]/g, '').match(/^([A-Za-z])\d/);
+        const k = s.id + '|' + (m ? m[1].toUpperCase() : '');
+        if (m && !ray[k]?.w) ray[k] = {...(ray[k] || {}), w: 3};
+      }
+    }
+    d.reglages.rayons = ray;
+    d.meta.large121V = 1;
+  }
   /* Codes de panne (liste modifiable dans Options › Listes) */
   if (!Array.isArray(d.listes.pannes)) d.listes.pannes = PANNES_DEF.slice();
   d.version = 2;
