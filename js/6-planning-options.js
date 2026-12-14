@@ -245,12 +245,16 @@ function planPeople(withLeave = false) {
     mon = S.pweek || planWeek();
   const P = PLANS[mon.slice(0, 4)],
     ord = n => P?.order.get(String(n).toUpperCase()) ?? 999;
-  const all = planVueFilter(db.personnes.filter(p => live(p) && p.actif !== false && !hide.g.has(p.groupe || '') && !hide.p.has(p.id)));
-  planPeople.conge = all.filter(p => enConge(p, mon));
+  // quelqu'un à qui on a écrit quelque chose cette semaine n'est jamais grisé (demande de Thomas)
+  const end = isoAdd(mon, 6),
+    wrote = new Set(db.plan.filter(x => live(x) && x.date >= mon && x.date <= end && (x.tacheId || (x.text || '').trim())).map(x => x.who)),
+    hid = p => (hide.g.has(p.groupe || '') || hide.p.has(p.id)) && !wrote.has(p.id);
+  const all = planVueFilter(db.personnes.filter(p => live(p) && p.actif !== false && !hid(p)));
+  planPeople.conge = all.filter(p => enConge(p, mon) && !wrote.has(p.id));
   // personnes cachées (« Choisir les personnes… ») ou absentes toute la semaine : montrées grisées dans la grille
-  planPeople.gris = planVueFilter(
-    db.personnes.filter(p => live(p) && p.actif !== false && (hide.g.has(p.groupe || '') || hide.p.has(p.id)))
-  ).concat(withLeave ? [] : planPeople.conge);
+  planPeople.gris = planVueFilter(db.personnes.filter(p => live(p) && p.actif !== false && hid(p))).concat(
+    withLeave ? [] : planPeople.conge
+  );
   return all
     .filter(p => withLeave || !planPeople.conge.includes(p))
     .sort(
@@ -577,8 +581,7 @@ VIEWS.planning = {
       if (eq && eq !== lastEq && lastEq !== null) rows += `<tr class="peq"><td colspan="${nd + 1}"></td></tr>`;
       lastEq = eq || lastEq;
       const gr = gris.has(p.id);
-      const mk = metOf(g) || (g === 'Équipe' ? 'eq' : 'x');
-      rows += `<tr class="${p.id === me ? 'me' : ''} ${gr ? 'pgris' : ''} ${g1 ? 'g1' : ''}"><th class="pn gc-${mk}" title="${esc(persName(p))} · ${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}${gr ? (conge.includes(p) ? ' · absent cette semaine' : ' · caché (Afficher › Choisir les personnes)') : ''}"><span class="pn-t">${esc(nomTC(persName(p)))}${eq ? `<small>Éq. ${eq}</small>` : ''}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
+      rows += `<tr class="${p.id === me ? 'me' : ''} ${gr ? 'pgris' : ''} ${g1 ? 'g1' : ''}"><th class="pn" style="--gc:${xlsGrp(g)}" title="${esc(persName(p))} · ${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}${gr ? (conge.includes(p) ? ' · absent cette semaine' : ' · caché (Afficher › Choisir les personnes)') : ''}"><span class="pn-t">${esc(nomTC(persName(p)))}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
     }
     rows += PLAN_ROWS.map(
       ([w, t, ic], i) =>
@@ -606,11 +609,9 @@ VIEWS.planning = {
           lg = null;
         for (const p of ppl) {
           const g = p.groupe || 'Sans groupe';
-          if (g !== lg) {
-            h += `<div class="pmg">${mdot(metOf(g))}${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}</div>`;
-            lg = g;
-          }
-          h += `<div class="pmw ${p.id === me ? 'me' : ''}"><span class="pn">${esc(persName(p))}</span>${days.map(d => mcell(p.id, d, p)).join('')}</div>`;
+          const g1 = g !== lg;
+          lg = g;
+          h += `<div class="pmw ${p.id === me ? 'me' : ''} ${g1 ? 'g1' : ''}"><span class="pn" style="--gc:${xlsGrp(g)}">${esc(persName(p))}</span>${days.map(d => mcell(p.id, d, p)).join('')}</div>`;
         }
         h +=
           '<div class="pmg">Général</div>' +
@@ -1798,7 +1799,7 @@ function planSheetHTML() {
   const d0 = days[0],
     d1 = days[nd - 1];
   return `<article class="plan-sheet xls"><h1 class="xt">Planification des tâches pour le personnel en maintenance et les chauffeurs de réserve</h1>
-    <table class="xtbl"><colgroup><col class="xcn">${days.map(() => '<col>').join('')}</colgroup>
+    <table class="xtbl"><colgroup><col class="xcn" style="width:${((31 / (31 + 50 * nd)) * 100).toFixed(2)}%">${days.map(() => '<col>').join('')}</colgroup>
       <thead><tr><th class="xs">Semaine ${isoWeek(mon)}</th>${days.map((d, i) => `<th class="xd">${DAYN[i]}</th>`).join('')}</tr>
       <tr><th class="xs2"></th>${days.map(d => `<th class="xd2">${d.slice(8)}.${d.slice(5, 7)}.${d.slice(2, 4)}</th>`).join('')}</tr></thead>
       <tbody>${body}</tbody></table>

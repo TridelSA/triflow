@@ -29,7 +29,7 @@
   /* Point d'état de la connexion (sur le bandeau vert) */
   --dot-ok:#6FD08A; --dot-wait:#F2C14E; --dot-bad:#FF6B5E;
   /* Couleurs des métiers (planning) */
-  --m-elec:#E3A008; --m-auto:#7C5CD6; --m-meca:#D2622E; --m-intend:#2E8FC2; --m-chauf:#14917B; --m-cadre:#C2457A; --m-serr:#5B6B7F; --m-pein:#9A6B2F;
+  --m-elec:#FFC000; --m-auto:#558ED5; --m-meca:#FFFF00; --m-intend:#B7DEE8; --m-chauf:#CCC1DA; --m-cadre:#D99694; --m-serr:#5B6B7F; --m-pein:#9A6B2F;
   /* Pastilles d'icône des cartes de l'accueil */
   --tile-w:#FDE7D3; --tile-w-ink:#C2560C; --tile-p:#E3EEF9; --tile-p-ink:#2563A6; --tile-r:#EFE8FB; --tile-r-ink:#6B46C1; --tile-glow:#FFF6EC;
   color-scheme:light;
@@ -969,9 +969,9 @@ tr.grp.old th{color:var(--muted)}
 .xtbl th,.xtbl td{border:.5pt solid #000;padding:.8mm 1.6mm;vertical-align:middle}
 .xtbl .xs{text-align:left;font-size:13pt;font-weight:600;border:0}
 .xtbl .xs2{text-align:left;font-size:9pt;font-weight:400;border:0}
-.xtbl .xd{color:#0000FF;font-size:13pt;font-weight:600;text-align:center;border:1.5pt solid #000;border-bottom:.5pt solid #000}
-.xtbl .xd2{font-size:9pt;font-weight:400;text-align:center;border:1.5pt solid #000;border-top:0}
-.xtbl .xn{text-align:left;font-weight:600;font-size:12pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:1.5pt solid #000;border-right:1.5pt solid #000}
+.xtbl .xd{color:#000;font-size:13pt;font-weight:600;font-family:inherit;text-align:center;border:1.5pt solid #000;border-bottom:.5pt solid #000}
+.xtbl .xd2{color:#000;font-size:13pt;font-weight:600;font-family:inherit;text-align:center;border:1.5pt solid #000;border-top:0}
+.xtbl .xn{text-align:left;font-weight:600;font-size:13pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:1.5pt solid #000;border-right:1.5pt solid #000}
 .xtbl td.xc{border-left:1.5pt solid #000;border-right:1.5pt solid #000;height:40px}
 .xtbl td.xcode{text-align:center;font-weight:400}
 .xtbl td.xw{background:#fff;vertical-align:middle;text-align:center;font-size:10.5pt;line-height:1.25}
@@ -3668,12 +3668,16 @@ html[data-big]{font-size:115%}
 .wkgrid th.pn{--gc:var(--muted);--ga:.16;font-size:.76rem;color:var(--ink);background:var(--surface);box-shadow:inset 3px 0 0 var(--gc)}
 .wkgrid th.pn::before{content:'';position:absolute;inset:0;background:var(--gc);opacity:var(--ga);pointer-events:none}
 .wkgrid th.pn > *{position:relative}
-.wkgrid th.pn.gc-elec{--gc:var(--m-elec)}.wkgrid th.pn.gc-auto{--gc:var(--m-auto)}.wkgrid th.pn.gc-meca{--gc:var(--m-meca)}
-.wkgrid th.pn.gc-intend{--gc:var(--m-intend)}.wkgrid th.pn.gc-chauf{--gc:var(--m-chauf)}.wkgrid th.pn.gc-cadre{--gc:var(--m-cadre)}
-.wkgrid th.pn.gc-serr{--gc:var(--m-serr)}.wkgrid th.pn.gc-pein{--gc:var(--m-pein)}.wkgrid th.pn.gc-eq{--gc:var(--accent)}
+.wkgrid th.pn{--ga:.55}
 .wkgrid tr.me th.pn{font-weight:600;color:var(--ink)}
 .wkgrid tr.g1 > th,.wkgrid tr.g1 > td{border-top:2px solid var(--line)}
 .wkgrid tr.prow2 th.pn{background:var(--surface);box-shadow:none;font-size:.76rem;--ga:0}
-.wkgrid tr.pgris th.pn{font-size:.68rem;font-weight:400;--ga:.05;color:var(--muted);background:var(--surface);box-shadow:inset 3px 0 0 color-mix(in srgb,var(--gc) 35%,transparent);padding-top:1px;padding-bottom:1px}
+.wkgrid tr.pgris th.pn{font-size:.68rem;font-weight:400;--ga:.18;color:var(--muted);background:var(--surface);box-shadow:inset 3px 0 0 color-mix(in srgb,var(--gc) 35%,transparent);padding-top:1px;padding-bottom:1px}
 .wkgrid tr.pgris td{background:color-mix(in srgb,var(--sunk) 50%,transparent)}
 .wkgrid tr.pgris .pc{min-height:22px;padding:2px 4px;font-size:.68rem}
+/* Couleurs des groupes = celles du fichier Excel du planning (XLS_GRP) ; pastille de métier cerclée (le jaune se voit sur blanc) */
+.mdot{box-shadow:inset 0 0 0 1px rgba(0,0,0,.22)}
+.pmw .pn{position:relative;box-shadow:inset 3px 0 0 var(--gc,transparent)}
+.pmw .pn{z-index:0}
+.pmw .pn::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--gc,transparent);opacity:.55;pointer-events:none}
+.pmw.g1{border-top:2px solid var(--line)}
