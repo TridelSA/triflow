@@ -3656,3 +3656,11 @@ html[data-big]{font-size:115%}
 .wkgrid thead .pth-wx[data-t] svg{opacity:.5}
 .wkgrid thead .pth-wx[data-t] .pth-t b{color:var(--muted)}
 .wkgrid thead .pth-wx[data-t] .pth-t small::after{content:' · tendance'}
+/* Noms du planning (décembre 2026, Thomas) : plus petits, « Lucas Couto », colonne plus étroite ;
+   personnes cachées ou absentes toute la semaine : grisées à la fin de leur groupe (on voit qui est en rotation) */
+.wkgrid th.pn{display:table-cell;font-size:var(--t-sm);font-weight:500;padding:4px 10px;width:150px;min-width:150px;max-width:150px;vertical-align:middle}
+.wkgrid th.pn .pn-t{display:flex;flex-direction:column;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wkgrid tr.prow2 th.pn{font-size:var(--t-sm)}
+.wkgrid tr.pgris th.pn{color:var(--muted);font-weight:400;background:var(--sunk)}
+.wkgrid tr.pgris td{background:color-mix(in srgb,var(--sunk) 60%,transparent)}
+.wkgrid tr.pgris td > *{filter:grayscale(1)}

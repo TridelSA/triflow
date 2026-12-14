@@ -235,6 +235,11 @@ function enConge(p, mon) {
     !db.plan.some(x => x.who === p.id && x.date >= days[0] && x.date <= isoAdd(mon, 6))
   );
 }
+/* Nom en minuscules avec majuscules (« LUCAS COUTO » → « Lucas Couto ») : plus petit et plus lisible dans la grille */
+const nomTC = n =>
+  String(n || '')
+    .toLowerCase()
+    .replace(/(^|[\s'’-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
 function planPeople(withLeave = false) {
   const hide = planHide(),
     mon = S.pweek || planWeek();
@@ -242,6 +247,10 @@ function planPeople(withLeave = false) {
     ord = n => P?.order.get(String(n).toUpperCase()) ?? 999;
   const all = planVueFilter(db.personnes.filter(p => live(p) && p.actif !== false && !hide.g.has(p.groupe || '') && !hide.p.has(p.id)));
   planPeople.conge = all.filter(p => enConge(p, mon));
+  // personnes cachées (« Choisir les personnes… ») ou absentes toute la semaine : montrées grisées dans la grille
+  planPeople.gris = planVueFilter(
+    db.personnes.filter(p => live(p) && p.actif !== false && (hide.g.has(p.groupe || '') || hide.p.has(p.id)))
+  ).concat(withLeave ? [] : planPeople.conge);
   return all
     .filter(p => withLeave || !planPeople.conge.includes(p))
     .sort(
@@ -533,6 +542,7 @@ VIEWS.planning = {
       today = todayISO();
     const ppl = planPeople(),
       conge = planPeople.conge,
+      gris = new Set(planPeople.gris.map(p => p.id)),
       me = meId(),
       P = PLANS[mon.slice(0, 4)];
     const grps = db.listes.groupes.filter(g => db.personnes.some(p => live(p) && p.actif !== false && p.groupe === g));
@@ -546,7 +556,16 @@ VIEWS.planning = {
     let rows = '',
       lastG = null,
       lastEq = null;
-    for (const p of ppl) {
+    // la grille : les personnes affichées, plus les cachées et les absentes grisées à la fin de leur groupe
+    const gOrd = p => (p.groupe === 'Équipe' ? -1 : grpIdx(p.groupe)),
+      rowsP = [...ppl, ...planPeople.gris].sort(
+        (a, b) =>
+          gOrd(a) - gOrd(b) ||
+          gris.has(a.id) - gris.has(b.id) ||
+          (P?.order.get(String(a.nom).toUpperCase()) ?? 999) - (P?.order.get(String(b.nom).toUpperCase()) ?? 999) ||
+          coll.compare(a.nom, b.nom)
+      );
+    for (const p of rowsP) {
       const g = p.groupe || 'Sans groupe',
         eq = g === 'Équipe' ? EQUIPE_NO[String(p.nom).toUpperCase()] || '' : '';
       if (g !== lastG) {
@@ -557,7 +576,8 @@ VIEWS.planning = {
       }
       if (eq && eq !== lastEq && lastEq !== null) rows += `<tr class="peq"><td colspan="${nd + 1}"></td></tr>`;
       lastEq = eq || lastEq;
-      rows += `<tr class="${p.id === me ? 'me' : ''}"><th class="pn"><span class="pn-t">${esc(persName(p))}${eq ? `<small>Éq. ${eq}</small>` : ''}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
+      const gr = gris.has(p.id);
+      rows += `<tr class="${p.id === me ? 'me' : ''} ${gr ? 'pgris' : ''}"><th class="pn" title="${esc(persName(p))}${gr ? (conge.includes(p) ? ' · absent cette semaine' : ' · caché (Afficher › Choisir les personnes)') : ''}"><span class="pn-t">${esc(nomTC(persName(p)))}${eq ? `<small>Éq. ${eq}</small>` : ''}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
     }
     rows +=
       `<tr class="pg"><th colspan="${nd + 1}">Général</th></tr>` +
@@ -625,14 +645,6 @@ VIEWS.planning = {
           : '';
       })()}
       <div class="pwrap ${S.pside ? '' : 'noside'}"><div class="wkgrid-wrap"><table class="wkgrid"><thead><tr><th></th>${days.map((d, i) => `<th class="${d === today ? 'today' : ''}"><span class="pth"><span class="pth-d">${DAYN[i]}<small>${+d.slice(8)}.${d.slice(5, 7)}</small></span>${prevOf(d) ? `<span class="pth-wx" title="${prevOf(d).t ? 'Tendance, moins sûre · ' : ''}${esc(WX_L[wxKind(prevOf(d).code)])} · pluie ${prevOf(d).pp} %${prevOf(d).wind != null ? ` · vent ${Math.round(prevOf(d).wind)} km/h` : ''}"${prevOf(d).t ? ' data-t="1"' : ''}>${wxIcon(prevOf(d).code, 26)}<span class="pth-t"><span><b>${Math.round(prevOf(d).max)}°</b> ${Math.round(prevOf(d).min)}°</span><small>${prevOf(d).pp} %</small></span></span>` : ''}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${S.pside ? planSideHTML(days, ppl) : ''}</div>
-      ${
-        conge.length
-          ? `<p class="hint pconge">${icon('calendar')}Pas disponibles cette semaine : ${conge
-              .sort(persSort)
-              .map(p => esc(persName(p)))
-              .join(', ')}.</p>`
-          : ''
-      }
       <div class="pmobile">${mobile}</div>`;
   },
   list: () => '',
