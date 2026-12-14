@@ -457,15 +457,13 @@ function tacheDialog(t, kksId) {
       }))
   ];
   const aId = v.assign?.v ? ({personne: 'p:', four: 'f:'}[v.assign.type] || 'g:') + v.assign.v : '';
-  /* Pastilles « Pour qui ? » : les corps de métier, moi, puis « Autre… » (recherche : personne ou entreprise) */
+  /* Pastilles « Pour qui ? » : moi, puis « Autre… » (recherche : personne ou entreprise). Les corps de métier sont dans « Métier »
+     (Thomas, décembre 2026) : donné à un groupe de métier = « N'importe qui » + ce métier, et l'inverse à l'enregistrement. */
   const me = meId() && getPers(meId());
-  const whoPills = [
-    ...db.listes.groupes
-      .filter(g => metOf(g) && db.personnes.some(p => p.groupe === g && p.actif !== false && live(p)))
-      .map(g => ['g:' + g, `${mdot(metOf(g))}${esc(g)}`]),
-    ...(me ? [['p:' + me.id, 'Moi']] : [])
-  ];
-  const whoCur = !aId ? '' : whoPills.some(w => w[0] === aId) ? aId : 'other';
+  const whoPills = me ? [['p:' + me.id, 'Moi']] : [];
+  const gMet = v.assign?.type === 'groupe' && v.assign.v ? metOf(v.assign.v) : '';
+  const whoCur = !aId || gMet ? '' : whoPills.some(w => w[0] === aId) ? aId : 'other';
+  const met0 = v.met || gMet;
   const quand0 = petit0 ? (v.prochaine ? 'date' : 'asap') : 'rec';
   dialog({
     title: isNew ? 'Nouveau travail' : 'Modifier le travail',
@@ -501,12 +499,10 @@ function tacheDialog(t, kksId) {
         <div class="dsub" data-q="other"><input name="assign" data-id="${esc(whoCur === 'other' ? aId : '')}" data-label="${esc(whoCur === 'other' ? assignLabel(v.assign) : '')}" value="${esc(whoCur === 'other' ? assignLabel(v.assign) : '')}" placeholder="Tapez un nom : personne, équipe ou entreprise" aria-label="Personne, équipe ou entreprise"></div>
       </div>
       <div class="fgrp"><span class="fl">${icon('list')}Métier</span>
-        <div class="pills" role="radiogroup" aria-label="Métier">${sp('met', '', 'Selon qui', v.met || '')}${T_METS.map(k2 => sp('met', k2, `${mdot(k2)}${esc(metLbl(k2))}`, v.met || '')).join('')}</div></div>
+        <div class="pills" role="radiogroup" aria-label="Métier">${sp('met', '', 'Aucun', met0)}${T_METS.map(k2 => sp('met', k2, `${mdot(k2)}${esc(metLbl(k2))}`, met0)).join('')}</div></div>
       <div class="fgrp"><span class="fl">${icon('pin')}Où ? <span class="muted">· étage, local, facultatif</span></span><input name="lieu" value="${esc(v.lieu || '')}" placeholder="ex. S1, E3 local 12" aria-label="Où ?" autocomplete="off"></div>
       <div class="fgrp"><span class="fl">${icon('plant')}Équipement <span class="muted">· facultatif</span></span><input name="kks" data-id="${k ? k.id : ''}" data-label="${k ? esc(kksLabel(k)) : ''}" value="${k ? esc(kksLabel(k)) : ''}" placeholder="Code KKS ou nom de l’équipement" aria-label="Équipement"></div>
-      <details class="more" ${!isNew && (v.description || (v.points || []).length) ? 'open' : ''}><summary>${icon('chev')}Consignes et points à contrôler</summary>
-      <label>Ce qu’il faut faire<textarea name="description" rows="3" placeholder="Consignes… (facultatif)">${esc(v.description)}</textarea></label>
-      <label>Points à contrôler <span class="muted">(un par ligne : ils deviennent des cases à cocher dans le rapport)</span><textarea name="points" rows="3" placeholder="ex. Niveau d’huile&#10;Serrage des bornes&#10;Bruit anormal">${esc((v.points || []).join('\n'))}</textarea></label></details>`,
+      <div class="fgrp"><span class="fl">${icon('edit')}Ce qu’il faut faire <span class="muted">· facultatif</span></span><textarea name="description" rows="4" placeholder="Consignes, détails…" aria-label="Ce qu’il faut faire">${esc(v.description)}</textarea></div>`,
     onOpen(f, d) {
       combo(f.elements.kks, {
         items: () =>
@@ -601,13 +597,17 @@ function tacheDialog(t, kksId) {
         if (!id) throw new Error('Choisissez une personne, une équipe ou une entreprise dans la liste.');
       }
       if (id) assign = {type: {g: 'groupe', p: 'personne', f: 'four'}[id[0]] || 'groupe', v: id.slice(2)};
+      // « N'importe qui » + un métier = l'équipe de ce métier (pour « Moi et mon équipe » et le planning)
+      else if (rv('met')) {
+        const g = db.listes.groupes.find(
+          x => metOf(x) === rv('met') && db.personnes.some(p => p.groupe === x && p.actif !== false && live(p))
+        );
+        if (g) assign = {type: 'groupe', v: g};
+      }
       const data = {
         titre,
         description: val(f, 'description'),
-        points: val(f, 'points')
-          .split('\n')
-          .map(x => x.trim())
-          .filter(Boolean),
+        points: v.points || [],
         kksId: kk ? kk.id : '',
         met: rv('met'),
         lieu: val(f, 'lieu'),

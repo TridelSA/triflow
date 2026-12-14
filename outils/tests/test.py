@@ -262,7 +262,7 @@ async def main():
         await aller("go('taches'); newTacheDialog()", 'dialogue-nouveau-travail', 300)
         ok(await pg.evaluate("!document.querySelector('dialog[open] [data-once]').hidden && document.querySelector('dialog[open] [data-rec]').hidden && document.querySelector('dialog[open] input[name=quand][value=asap]').checked"), 'nouveau travail : « dès que possible » par défaut')
         await pg.fill('dialog[open] [name=titre]', 'Petit travail de test')
-        await pg.click('dialog[open] .sp:has(input[name=who][value="g:Électricien"])'); await pg.click('dialog[open] .sp:has(input[name=quand][value=date])'); await pg.click('dialog[open] [data-pd="1"]')
+        await pg.click('dialog[open] .sp:has(input[name=met][value=elec])'); await pg.click('dialog[open] .sp:has(input[name=quand][value=date])'); await pg.click('dialog[open] [data-pd="1"]')
         ok(await pg.evaluate("/Électricien/.test($('dialog[open] [data-sum]').textContent) && /pour le/.test($('dialog[open] [data-sum]').textContent)"), 'nouveau travail : résumé en une phrase')
         await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(500)
         ok(await pg.evaluate("db.taches.some(t => t.titre === 'Petit travail de test' && t.kind === 'petit' && t.prio === 'normale' && t.rapport === 'oui' && t.assign.v === 'Électricien' && t.prochaine === isoAdd(todayISO(), 1))"), 'création d’un travail : pastilles Pour qui / Quand, rapport « Oui » par défaut')
@@ -273,10 +273,13 @@ async def main():
         # Plusieurs travaux d'un coup : un par ligne, même groupe
         await pg.evaluate("newTacheDialog()"); await pg.wait_for_timeout(200)
         await pg.fill('dialog[open] [name=titre]', 'Lot A\nLot B\n\nLot C')
-        await pg.click('dialog[open] .sp:has(input[name=who][value="g:Électricien"])')
+        await pg.click('dialog[open] .sp:has(input[name=met][value=elec])')
         ok(await pg.evaluate("/Créer 3 travaux/.test(document.querySelector('dialog[open] button[type=submit]').textContent)"), 'nouveau travail : plusieurs lignes = « Créer 3 travaux »')
         await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(500)
         ok(await pg.evaluate("['Lot A', 'Lot B', 'Lot C'].every(n => db.taches.some(t => t.titre === n && t.assign.v === 'Électricien' && !t.prochaine)) && !db.taches.some(t => /\\n/.test(t.titre))"), 'nouveau travail : un travail par ligne, tous pour le même groupe')
+        await pg.evaluate("tacheDialog()"); await pg.wait_for_timeout(200)
+        ok(await pg.evaluate("!document.querySelector('dialog[open] textarea[name=points]') && !!document.querySelector('dialog[open] textarea[name=description]') && !document.querySelector('dialog[open] input[name=who][value^=\"g:\"]')"), 'travail : un seul cadre « Ce qu’il faut faire », pas de métier dans « Pour qui ? »')
+        await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())")
         # Trier par qui / par installation
         await pg.evaluate("S.tf = ''; S.pour = ''; go('taches'); ACT.tsort({k: 'qui'})"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("[...document.querySelectorAll('#list tr.grp th span:first-child')].map(x => x.textContent).includes('Électricien') && /Par qui/.test(document.querySelector('.fbar').textContent)"), 'Travaux : trier par qui (une section par groupe)')
