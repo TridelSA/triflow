@@ -591,7 +591,7 @@ VIEWS.planning = {
       })()}</div>`;
     return `<header class="page-head"><h1>Planning</h1><div class="tools">
         <div class="pweek"><button class="btn icon-only" data-act="pweek" data-n="-7" aria-label="Semaine précédente">${icon('chev')}</button>${mon !== planWeek() ? `<button class="pw-l pw-back" data-act="pweek" data-n="0" title="Revenir à la semaine prochaine">` : '<div class="pw-l">'}<b>Semaine ${isoWeek(mon)}</b><span>${range}</span>${mon !== planWeek() ? '</button>' : '</div>'}<button class="btn icon-only" data-act="pweek" data-n="7" aria-label="Semaine suivante">${icon('chev')}</button></div>
-        <button class="btn side-tg ${S.pside ? 'on' : ''}" data-act="plan-side" title="Liste des travaux à glisser dans le planning">${icon('list')}Travaux à planifier${(() => {
+        <button class="btn side-tg ${S.pside ? 'on' : ''}" data-act="plan-side" title="Liste des travaux à glisser dans le planning">${icon('list')}Listes de travaux${(() => {
           const n = planSideCount(days, ppl);
           return n ? ` <span class="badge">${n}</span>` : '';
         })()}</button>
@@ -765,58 +765,46 @@ function planSideTasks(days, ppl) {
   if (q) ts = ts.filter(t => norm(`${t.titre} ${getKks(t.kksId)?.code || ''} ${assignLabel(t.assign)}`).includes(q));
   return ts;
 }
-const planSideCount = (days, ppl) => planSideTasks(days, ppl).filter(t => P_URG.includes(pKey(t, days[0], days[days.length - 1]))).length;
-/* Panneau « À planifier » : pastilles par métier, puis En retard / Cette semaine / Dès que possible / Plus tard. Glisser dans une case, ou cliquer puis cliquer la case */
+/* Panneau « À planifier » = seulement les listes de travaux des collègues (fichiers Excel repris, clé src « xl: »), demande de Thomas,
+   décembre 2026 : une section par liste (métier), travaux en entier, priorité haute d'abord, puis les plus anciens. */
+const isListe = t => /^xl:/.test(t.src || '');
+const planListTasks = (days, ppl) => planSideTasks(days, ppl).filter(isListe);
+const planSideCount = (days, ppl) => planListTasks(days, ppl).length;
+const lsKey = t => t.met || 'x:' + (t.src || '').slice(3).split('|')[0];
+const lsName = k => (k.startsWith('x:') ? k.slice(2).replace(/^./, c => c.toUpperCase()) : metLbl(k)) || 'Autres';
 function planSideHTML(days, ppl) {
-  const start = days[0],
-    end = days[days.length - 1],
-    met = S.pmet || '',
-    all = planSideTasks(days, ppl),
-    ts = met ? all.filter(t => tMet(t) === met) : all;
-  const cnt = m => all.filter(t => (!m || tMet(t) === m) && P_URG.includes(pKey(t, start, end))).length;
-  const chip = (k, lbl) =>
-    `<button role="tab" class="ychip ps-m" data-act="plan-met" data-m="${k}" aria-selected="${met === k}" title="${esc(lbl)}" aria-label="${esc(lbl)} : ${cnt(k)}">${k ? mdot(k) : 'Tout '}<small>${cnt(k)}</small></button>`;
-  const sec = {pasfait: [], retard: [], semaine: [], asap: [], plus: [], vieux: []},
-    pfs = new Set(planPasFait().map(o => o.t.id));
-  for (const t of ts) sec[pfs.has(t.id) ? 'pasfait' : pKey(t, start, end)].push(t);
-  for (const k of ['retard', 'semaine', 'plus', 'vieux'])
-    sec[k].sort((a, b) => (a.prochaine || '').localeCompare(b.prochaine || '') || petitSort(a, b));
-  sec.asap.sort(petitSort);
-  const when = t => {
-    if (!t.prochaine) return '';
-    const n = daysTo(t.prochaine);
-    return t.prochaine < start
-      ? n < -365
-        ? t.prochaine.slice(0, 4)
-        : lateLbl(-n)
-      : t.prochaine <= end
-        ? DAYS[(new Date(t.prochaine + 'T12:00:00').getDay() + 6) % 7] + ' ' + +t.prochaine.slice(8)
-        : fmtD(t.prochaine);
+  const ts = planListTasks(days, ppl),
+    pfs = new Set(planPasFait().map(o => o.t.id)),
+    groups = new Map();
+  const ord = t => (prioOf(t) === 'haute' ? 0 : 1);
+  ts.sort((a, b) => ord(a) - ord(b) || (a.ajout || '9').localeCompare(b.ajout || '9') || a.titre.localeCompare(b.titre));
+  const pf = ts.filter(t => pfs.has(t.id));
+  for (const t of ts) if (!pfs.has(t.id)) (groups.get(lsKey(t)) || groups.set(lsKey(t), []).get(lsKey(t))).push(t);
+  const keys = [...groups.keys()].sort((a, b) => (T_METS.indexOf(a) + 1 || 99) - (T_METS.indexOf(b) + 1 || 99) || a.localeCompare(b));
+  const card = t => {
+    const hi = prioOf(t) === 'haute';
+    return `<div class="ps-t ${hi ? 'hi' : ''} ${S.ppick === t.id ? 'picked' : ''}" draggable="false" data-tid="${t.id}" data-act="plan-pick" data-id="${t.id}" tabindex="0" title="${esc(t.description || 'Glissez dans une case, ou cliquez puis cliquez la case')}"><span class="t">${esc(t.titre)}</span>${hi || t.lieu || t.ajout ? `<small>${hi ? '<span class="chip prio bad">Urgent</span>' : ''}${t.lieu ? `<span class="lieu">${esc(t.lieu)}</span>` : ''}${t.ajout ? `<span class="when">noté le ${fmtD(t.ajout)}</span>` : ''}</small>` : ''}</div>`;
   };
-  const card = (t, cls) => {
-    const k = getKks(t.kksId);
-    return `<div class="ps-t ${cls} ${S.ppick === t.id ? 'picked' : ''}" draggable="false" data-tid="${t.id}" data-act="plan-pick" data-id="${t.id}" tabindex="0" title="Glissez dans une case, ou cliquez puis cliquez la case"><span class="t">${mdot(tMet(t))}${esc(t.titre)}</span><small>${isPetit(t) && prioOf(t) === 'haute' ? '<span class="chip prio bad">Haute</span>' : ''}${k ? `<span class="kks">${esc(k.code)}</span>` : ''}${t.assign?.v ? `<span class="who">${esc(assignLabel(t.assign))}</span>` : ''}${isPetit(t) ? '' : `<span class="rep" title="${esc(freqLabel(t.freq))}">${icon('repeat')}</span>`}<span class="when">${when(t)}</span></small></div>`;
-  };
-  const block = (key, title, cls, open = true) => {
-    const l = sec[key];
-    if (!l.length) return '';
-    const shown = l.slice(0, 120);
-    return `<details class="ps-g ${cls}" ${open ? 'open' : ''}><summary><span>${title}</span><b>${l.length}</b></summary>${shown.map(t => card(t, cls)).join('')}${l.length > shown.length ? `<p class="list-note">${nbs(l.length - shown.length, 'autre', 'autres')} : filtrez.</p>` : ''}</details>`;
-  };
+  const block = (k, title, l, dot) =>
+    `<details class="ps-g" data-k="${esc(k)}" ${(S.psOpen || {})[k] === false ? '' : 'open'}><summary><span>${dot}${esc(title)}</span><b>${l.length}</b></summary>${l.map(card).join('')}</details>`;
   const pk = S.ppick && get('taches', S.ppick);
   const body =
-    block('pasfait', 'Pas fait, à replanifier', 'late') +
-    block('retard', 'En retard', 'late') +
-    block('semaine', 'Cette semaine', 'week') +
-    block('asap', 'Dès que possible', 'week') +
-    block('plus', 'Plus tard', 'later', false) +
-    block('vieux', 'Anciens retards', 'old', false);
-  return `<aside class="pside"><div class="ps-h"><div class="ps-top"><b>À planifier</b><button class="icon-btn" data-act="plan-side" aria-label="Fermer la liste" title="Fermer">×</button></div>
-      <div class="ps-met" role="tablist" aria-label="Métier">${chip('', 'Tout')}${METIERS.map(m => chip(m[0], m[3])).join('')}</div>
-      <input type="search" data-search="planside" data-pside="1" placeholder="Filtrer : mot, KKS, nom…" value="${esc(S.q.planside || '')}" aria-label="Filtrer les travaux à planifier"></div>
+    (pf.length ? block('pf', 'Pas fait, à replanifier', pf, '') : '') +
+    keys.map(k => block(k, lsName(k), groups.get(k), mdot(k.startsWith('x:') ? '' : k))).join('');
+  return `<aside class="pside"><div class="ps-h"><div class="ps-top"><b>Listes de travaux</b><button class="icon-btn" data-act="plan-side" aria-label="Fermer la liste" title="Fermer">×</button></div>
+      <input type="search" data-search="planside" data-pside="1" placeholder="Chercher un travail…" value="${esc(S.q.planside || '')}" aria-label="Chercher dans les listes de travaux"></div>
     ${pk ? `<div class="ps-pick">${icon('calendar')}<span>Cliquez la case où placer <b>${esc(pk.titre)}</b></span><button class="link" data-act="plan-pick" data-id="${pk.id}">Annuler</button></div>` : ''}
-    <div class="ps-l">${ts.length ? body : `<p class="empty-line" style="padding:12px">Rien à planifier${met ? ' pour ce métier' : ''}.</p>`}</div></aside>`;
+    <div class="ps-l">${ts.length ? body : `<p class="empty-line" style="padding:12px">${S.q.planside ? 'Rien trouvé.' : 'Tout est au planning.'}</p>`}<p class="ps-hint">Glissez un travail dans une case</p></div></aside>`;
 }
+// une liste repliée le reste (sinon chaque mise à jour de la page la rouvrait)
+document.addEventListener(
+  'toggle',
+  e => {
+    const d = e.target;
+    if (d.matches?.('.pside details.ps-g[data-k]')) S.psOpen = {...(S.psOpen || {}), [d.dataset.k]: d.open};
+  },
+  true
+);
 function planSuggest(tid) {
   $$('.wkgrid .pc.sug').forEach(x => x.classList.remove('sug'));
   const t = tid && get('taches', tid);

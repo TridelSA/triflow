@@ -3636,3 +3636,10 @@ html[data-big]{font-size:115%}
 .gp-fl.cln .gp-void{fill:color-mix(in srgb,var(--ink) 14%,var(--surface));stroke:none}
 /* GPS : portes dessinées (battant + arc) */
 .gp-door{fill:none;stroke:color-mix(in srgb,var(--ink) 80%,var(--surface));stroke-width:1.4px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+/* Panneau « Listes de travaux » du planning (décembre 2026) : une section par liste, travaux écrits en entier */
+.pside .ps-t .t{display:block;-webkit-line-clamp:unset;overflow:visible;white-space:normal}
+.pside .ps-t small{flex-wrap:wrap;white-space:normal}
+.pside .ps-t small .lieu{color:var(--ink)}
+.pside .ps-t.hi{border-left:3px solid var(--bad)}
+.pside .ps-g > summary span{display:inline-flex;align-items:center;gap:6px}
+.ps-hint{font-size:var(--t-xs);color:var(--muted);text-align:center;margin:8px 0 4px}
