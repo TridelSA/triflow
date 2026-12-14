@@ -546,7 +546,7 @@ VIEWS.planning = {
       }
       if (eq && eq !== lastEq && lastEq !== null) rows += `<tr class="peq"><td colspan="${nd + 1}"></td></tr>`;
       lastEq = eq || lastEq;
-      rows += `<tr class="${p.id === me ? 'me' : ''}"><th class="pn"><span class="pn-t">${esc(persName(p))}${eq ? `<small>Éq. ${eq}</small>` : ''}</span>${planLoad(p, days)}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
+      rows += `<tr class="${p.id === me ? 'me' : ''}"><th class="pn"><span class="pn-t">${esc(persName(p))}${eq ? `<small>Éq. ${eq}</small>` : ''}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
     }
     rows +=
       `<tr class="pg"><th colspan="${nd + 1}">Général</th></tr>` +
@@ -684,23 +684,6 @@ const nextWorkday = () => {
   while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = isoAdd(d, 1);
   return d;
 };
-/* Charge de la semaine d'une personne : un trait par jour (plein = quelque chose de prévu, hachuré = absent) */
-function planLoad(p, days) {
-  const ds = days.slice(0, 5);
-  let n = 0,
-    a = 0;
-  const seg = ds
-    .map(d => {
-      const c = presOf(p, d)?.code,
-        abs = !!c && !isDispo(c),
-        has = db.plan.some(x => x.who === p.id && x.date === d);
-      if (abs) a++;
-      else if (has) n++;
-      return `<i class="${abs ? 'a' : has ? 'f' : ''}"></i>`;
-    })
-    .join('');
-  return `<span class="pload" title="${n} jour${n > 1 ? 's' : ''} prévu${n > 1 ? 's' : ''} sur ${5 - a} disponible${5 - a > 1 ? 's' : ''}" aria-label="${n} jours prévus sur ${5 - a}">${seg}</span>`;
-}
 /* Téléphone, technicien : « Ma semaine » en liste (la grille reste pour les responsables, ou sur demande) */
 function myWeekHTML(me, days) {
   const p = getPers(me),
@@ -1060,6 +1043,8 @@ document.addEventListener('keydown', e => {
 /* Saisie directe dans la case (grand écran) : on tape, Entrée valide, Tab passe au jour suivant */
 const PLAN_TYPE = () => matchMedia('(min-width: 761px)').matches;
 function planInline(pc, who, date, item, pit) {
+  // nacelles : toujours la fenêtre des nacelles (choisir la nacelle), jamais du texte tapé dans la case
+  if (who === 'row:nacelle' && !item?.tacheId) return nacelleDialog(date, item);
   const prev = $('.pinl');
   if (prev) {
     const ch = prev._commit ? prev._commit() : (prev.remove(), false);

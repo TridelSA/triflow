@@ -383,6 +383,9 @@ async def main():
         ok(await pg.evaluate("db.plan.filter(x => x.who === 'row:nacelle' && x.text === 'Nacelle orange : Lima (halle chaudière)').length === 2"), 'planning : nacelle orange réservée pour Lima sur deux jours')
         await pg.evaluate("planDialog('row:nacelle', S.pweek || planWeek(), db.plan.find(x => x.who === 'row:nacelle' && x.date === (S.pweek || planWeek())))"); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("/Lima/.test(document.querySelector('dialog[open] .nac-c.pris')?.textContent || '')"), 'nacelles : la nacelle prise montre pour qui')
+        await pg.evaluate("document.querySelector('dialog[open]').close(); planInline(document.querySelector('.wkgrid .pc') || document.body, 'row:nacelle', S.pweek || planWeek(), null)"); await pg.wait_for_timeout(200)
+        ok(await pg.evaluate("!!document.querySelector('dialog[open] .nac-t') && !document.querySelector('.pinl')"), 'nacelles : toucher la case ouvre la fenêtre des nacelles, pas du texte')
+        await pg.evaluate("document.querySelector('dialog[open]').close(); planDialog('row:nacelle', S.pweek || planWeek(), db.plan.find(x => x.who === 'row:nacelle' && x.date === (S.pweek || planWeek())))"); await pg.wait_for_timeout(200)
         await pg.click('dialog[open] [data-nac-free]'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("db.plan.filter(x => x.who === 'row:nacelle' && /Lima/.test(x.text)).length === 1"), 'nacelles : « Libérer » rend la nacelle ce jour-là')
         ok(await pg.evaluate("(() => { const t = planSheetHTML(); return /class=.xd2.>[0-9]{2}[.][0-9]{2}[.][0-9]{2}</.test(t); })()"), 'impression : dates en JJ.MM.AA')
@@ -1034,7 +1037,7 @@ async def main():
           document.querySelector('.pasfait [data-act=pf-move]').click(); const c = !planPasFait(me).some(o => o.t.id === t.id) && db.plan.some(x => x.tacheId === t.id && x.date === nextWorkday());
           tx(() => { db.plan = db.plan.filter(x => x.tacheId !== t.id); }); return [a, b, c].join(); })()""")
         ok(r == 'true,true,true', 'planning : « Pas fait hier » dans Ma journée, « Demain » le replace au planning (' + r + ')')
-        r = await pg.evaluate("""(() => { const me = meId(); const n0 = niveau, pw0 = S.pweek; S.pweek = mondayOf(todayISO()); S.pallw = false; niveau = () => 0; go('planning'); const a = !!document.querySelector('.pmobile .mywk') && !!document.querySelector('.wkgrid .pload');
+        r = await pg.evaluate("""(() => { const me = meId(); const n0 = niveau, pw0 = S.pweek; S.pweek = mondayOf(todayISO()); S.pallw = false; niveau = () => 0; go('planning'); const a = !!document.querySelector('.pmobile .mywk') && !document.querySelector('.wkgrid .pload');
           ACT.pallw(); const b = !document.querySelector('.pmobile .mywk') && !!document.querySelector('.pmobile .pmgrid'); niveau = n0; S.pallw = false; S.pweek = pw0; render();
           planDialog(me, todayISO(), null); const d = document.querySelector('dialog[open]'); const c = !!d.querySelector('details.pcopy') && !d.querySelector('details.pcopy').open; d.close(); return [a, b, c].join(); })()""")
         ok(r == 'true,true,true', 'planning : « Ma semaine » en liste pour les techniciens, charge de chacun, « Copier / répéter » replié (' + r + ')')

@@ -3499,10 +3499,6 @@ html[data-big]{font-size:115%}
 @media (max-width:760px){.kacts.kbig{grid-template-columns:1fr}}
 
 /* ===== PLANNING BRANCHÉ (décembre 2026) : pas fait, charge, ma semaine ===== */
-.pload{display:flex;gap:2px;margin-top:4px}
-.pload i{width:9px;height:4px;border-radius:2px;background:var(--line)}
-.pload i.f{background:var(--accent)}
-.pload i.a{background:repeating-linear-gradient(135deg,var(--line) 0 2px,transparent 2px 4px)}
 .pit.pnot{border-style:dashed !important;border-color:var(--signal) !important}
 .pit.pnot > span:first-child::after{content:" · pas fait";color:var(--warn);font-weight:500}
 .pasfait{display:flex;flex-direction:column;gap:6px;margin:8px 0}
