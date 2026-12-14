@@ -544,7 +544,19 @@ function tacheDialog(t, kksId) {
         $('[data-fprev]', d).textContent =
           !rec || !p ? '' : `${fmtD(p)}, puis ${fmtD(addFreq(p, n, un))}, ${fmtD(addFreq(addFreq(p, n, un), n, un))}…`;
         /* Résumé en une phrase : ce qui va être créé */
-        const whoL = who === 'other' ? f.elements.assign.value.trim() : who ? (who.startsWith('p:') ? 'moi' : who.slice(2)) : '';
+        const mt = rv('met'),
+          whoL =
+            who === 'other'
+              ? f.elements.assign.value.trim()
+              : who
+                ? who.startsWith('p:')
+                  ? 'moi'
+                  : who.slice(2)
+                : mt
+                  ? db.listes.groupes.find(
+                      x => metOf(x) === mt && db.personnes.some(p => p.groupe === x && p.actif !== false && live(p))
+                    ) || metLbl(mt)
+                  : '';
         const pd = val(f, 'pdate');
         const when = rec ? freqLabel({n, unite: un}).toLowerCase() : q === 'date' && pd ? 'pour le ' + fmtD(pd) : 'dès que possible';
         const prio = rv('prio');
