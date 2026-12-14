@@ -568,23 +568,22 @@ VIEWS.planning = {
     for (const p of rowsP) {
       const g = p.groupe || 'Sans groupe',
         eq = g === 'Équipe' ? EQUIPE_NO[String(p.nom).toUpperCase()] || '' : '';
-      if (g !== lastG) {
-        const mk = metOf(g);
-        rows += `<tr class="pg ${mk && S.pmet === mk ? 'on' : ''}"><th colspan="${nd + 1}">${mdot(mk)}${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}</th></tr>`;
+      // plus de titre de groupe : le nom est rempli de la couleur de son groupe ; un filet sépare les groupes
+      const g1 = g !== lastG;
+      if (g1) {
         lastG = g;
         lastEq = null;
       }
       if (eq && eq !== lastEq && lastEq !== null) rows += `<tr class="peq"><td colspan="${nd + 1}"></td></tr>`;
       lastEq = eq || lastEq;
       const gr = gris.has(p.id);
-      rows += `<tr class="${p.id === me ? 'me' : ''} ${gr ? 'pgris' : ''}"><th class="pn" title="${esc(persName(p))}${gr ? (conge.includes(p) ? ' · absent cette semaine' : ' · caché (Afficher › Choisir les personnes)') : ''}"><span class="pn-t">${esc(nomTC(persName(p)))}${eq ? `<small>Éq. ${eq}</small>` : ''}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
+      const mk = metOf(g) || (g === 'Équipe' ? 'eq' : 'x');
+      rows += `<tr class="${p.id === me ? 'me' : ''} ${gr ? 'pgris' : ''} ${g1 ? 'g1' : ''}"><th class="pn gc-${mk}" title="${esc(persName(p))} · ${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}${gr ? (conge.includes(p) ? ' · absent cette semaine' : ' · caché (Afficher › Choisir les personnes)') : ''}"><span class="pn-t">${esc(nomTC(persName(p)))}${eq ? `<small>Éq. ${eq}</small>` : ''}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
     }
-    rows +=
-      `<tr class="pg"><th colspan="${nd + 1}">Général</th></tr>` +
-      PLAN_ROWS.map(
-        ([w, t, ic]) =>
-          `<tr class="prow2"><th class="pn">${icon(ic)}${t}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(w, d, null)}</td>`).join('')}</tr>`
-      ).join('');
+    rows += PLAN_ROWS.map(
+      ([w, t, ic], i) =>
+        `<tr class="prow2 ${i ? '' : 'g1'}"><th class="pn">${icon(ic)}${t}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(w, d, null)}</td>`).join('')}</tr>`
+    ).join('');
     /* Téléphone : toute la semaine en petites colonnes ; un toucher sur une case ouvre sa petite fenêtre (pm-cell) */
     const mcell = (who, d, p) => {
       const items = db.plan.filter(x => x.who === who && x.date === d),

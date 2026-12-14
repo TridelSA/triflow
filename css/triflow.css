@@ -3647,7 +3647,7 @@ html[data-big]{font-size:115%}
 .nac-g .ychip{font-size:var(--t-sm);padding:4px 10px}
 /* Météo dans les titres des jours (décembre 2026, Thomas : plus de bande à part) */
 .wkgrid thead .pth-wx{display:flex}
-.wkgrid thead .pth{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wkgrid thead .pth{display:flex;align-items:center;justify-content:flex-start;gap:10px}
 .wkgrid thead .pth-wx{align-items:center;gap:4px;margin:0;font-size:var(--t-sm);font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
 .wkgrid thead .pth-t{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
 .wkgrid thead .pth-t b{color:var(--ink);font-weight:600}
@@ -3664,3 +3664,16 @@ html[data-big]{font-size:115%}
 .wkgrid tr.pgris th.pn{color:var(--muted);font-weight:400;background:var(--sunk)}
 .wkgrid tr.pgris td{background:color-mix(in srgb,var(--sunk) 60%,transparent)}
 .wkgrid tr.pgris td > *{filter:grayscale(1)}
+/* Planning : noms remplis de la couleur de leur groupe, plus de titres de groupe ; absents petits et discrets (décembre 2026) */
+.wkgrid th.pn{--gc:var(--muted);--ga:.16;font-size:.76rem;color:var(--ink);background:var(--surface);box-shadow:inset 3px 0 0 var(--gc)}
+.wkgrid th.pn::before{content:'';position:absolute;inset:0;background:var(--gc);opacity:var(--ga);pointer-events:none}
+.wkgrid th.pn > *{position:relative}
+.wkgrid th.pn.gc-elec{--gc:var(--m-elec)}.wkgrid th.pn.gc-auto{--gc:var(--m-auto)}.wkgrid th.pn.gc-meca{--gc:var(--m-meca)}
+.wkgrid th.pn.gc-intend{--gc:var(--m-intend)}.wkgrid th.pn.gc-chauf{--gc:var(--m-chauf)}.wkgrid th.pn.gc-cadre{--gc:var(--m-cadre)}
+.wkgrid th.pn.gc-serr{--gc:var(--m-serr)}.wkgrid th.pn.gc-pein{--gc:var(--m-pein)}.wkgrid th.pn.gc-eq{--gc:var(--accent)}
+.wkgrid tr.me th.pn{font-weight:600;color:var(--ink)}
+.wkgrid tr.g1 > th,.wkgrid tr.g1 > td{border-top:2px solid var(--line)}
+.wkgrid tr.prow2 th.pn{background:var(--surface);box-shadow:none;font-size:.76rem;--ga:0}
+.wkgrid tr.pgris th.pn{font-size:.68rem;font-weight:400;--ga:.05;color:var(--muted);background:var(--surface);box-shadow:inset 3px 0 0 color-mix(in srgb,var(--gc) 35%,transparent);padding-top:1px;padding-bottom:1px}
+.wkgrid tr.pgris td{background:color-mix(in srgb,var(--sunk) 50%,transparent)}
+.wkgrid tr.pgris .pc{min-height:22px;padding:2px 4px;font-size:.68rem}
