@@ -1480,7 +1480,8 @@ function migrate(d) {
       const code = s.code || `${s.batiment || 'E'}${s.etage}.${s.numero}`;
       if (String(code).replace(/\s/g, '').toUpperCase() !== 'E1.21') continue;
       for (const l of d.lieux || []) {
-        if (l.salleId !== s.id || /armoire|r[aâ]telier/i.test((Array.isArray(l.chemin) ? l.chemin.join(' ') : String(l.code || '')))) continue;
+        if (l.salleId !== s.id || /armoire|r[aâ]telier/i.test(Array.isArray(l.chemin) ? l.chemin.join(' ') : String(l.code || '')))
+          continue;
         const m = (Array.isArray(l.chemin) ? l.chemin.join('') : String(l.code || '')).replace(/[\s./-]/g, '').match(/^([A-Za-z])\d/);
         const k = s.id + '|' + (m ? m[1].toUpperCase() : '');
         if (m && !ray[k]?.w) ray[k] = {...(ray[k] || {}), w: 3};
@@ -1488,6 +1489,28 @@ function migrate(d) {
     }
     d.reglages.rayons = ray;
     d.meta.large121V = 1;
+  }
+  /* Décembre 2026 (Thomas) : E1.13 = palettiers de 3 niveaux (A en haut, C au sol ; D-E-F ; G-H-I), 3 palettes par niveau */
+  if (!d.meta.e113V) {
+    for (const s of d.salles || []) {
+      const code = s.code || `${s.batiment || 'E'}${s.etage}.${s.numero}`;
+      if (String(code).replace(/\s/g, '').toUpperCase() !== 'E1.13' || d.reglages.locaux?.[s.id]?.lect) continue;
+      d.reglages.locaux = {...(d.reglages.locaux || {}), [s.id]: {lect: 'lettre', n: 3}};
+      const ray = {...(d.reglages.rayons || {})};
+      for (const k of [1, 2, 3, 4]) ray[s.id + '|Palettier ' + k] = {...(ray[s.id + '|Palettier ' + k] || {}), w: 3};
+      d.reglages.rayons = ray;
+    }
+    d.meta.e113V = 1;
+  }
+  /* Décembre 2026 (Thomas) : E1.21 rangée C = empilée (C10, C20, C30, C40 l'un sur l'autre) */
+  if (!d.meta.c121V) {
+    for (const s of d.salles || []) {
+      const code = s.code || `${s.batiment || 'E'}${s.etage}.${s.numero}`;
+      if (String(code).replace(/\s/g, '').toUpperCase() !== 'E1.21') continue;
+      const k = s.id + '|C';
+      d.reglages.rayons = {...(d.reglages.rayons || {}), [k]: {...(d.reglages.rayons?.[k] || {}), ord: 'etage'}};
+    }
+    d.meta.c121V = 1;
   }
   /* Codes de panne (liste modifiable dans Options › Listes) */
   if (!Array.isArray(d.listes.pannes)) d.listes.pannes = PANNES_DEF.slice();

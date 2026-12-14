@@ -57,7 +57,7 @@ function gpsDecode(d) {
     C[j] = (x > 0 && !W[j - 1]) || (x < gw - 1 && !W[j + 1]) || !W[j - gw] || !W[j + gw] ? 3 : 2;
   }
   /* mur mince (75 cm au plus) entre deux endroits où l'on marche : on peut le traverser, mais cher (≈ 25 m par case) ;
-     sur les plans où les portes n'ont pas été vues (sous-sols imprimés), le chemin suppose une porte */
+     là où aucune porte n'est dessinée (portails coulissants des halles), le chemin suppose un passage */
   const P = new Uint8Array(n);
   for (let j = 0; j < n; j++) {
     if (W[j]) {

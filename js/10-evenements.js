@@ -1173,7 +1173,8 @@ document.addEventListener('change', e => {
     const id = e.target.dataset.id,
       v = e.target.value;
     tx(() => {
-      db.reglages.locaux = {...(db.reglages.locaux || {}), [id]: v ? {...(db.reglages.locaux?.[id] || {}), lect: v} : undefined};
+      const [lect, n] = v.split(':');
+      db.reglages.locaux = {...(db.reglages.locaux || {}), [id]: v ? {...(db.reglages.locaux?.[id] || {}), lect, n: +n || 0} : undefined};
     });
     render();
     toast(v ? 'Local lu en « lettre = niveau »' : 'Numérotation habituelle', '', true);

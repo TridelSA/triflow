@@ -401,8 +401,10 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
             // deux palettes ou plus sur un étage : de vraies palettes séparées par un vide, jamais une longue palette
             const n = q.st || 1,
               pg = n > 1 ? 8 : GAP,
-              sw = (W1 - 2 * SIDE - (n - 1) * pg) / n;
-            it.x0 = X + SIDE + q.x * (sw + pg);
+              sw0 = (W1 - 2 * SIDE - (n - 1) * pg) / n,
+              // étagère de 3 caisses de large : une palette seule garde la taille d'une vraie palette (centrée)
+              sw = n === 1 ? Math.min(sw0, 2 * CW + GAP) : sw0;
+            it.x0 = X + SIDE + q.x * (sw + pg) + (sw0 - sw) / 2;
             it.x1 = it.x0 + sw;
             it.z = z;
             it.h = PB + 2 * PCH;
@@ -726,10 +728,12 @@ function lieuObj(l) {
   let best = '',
     bn = 0;
   for (const [k, mots] of motsNorm()) {
-    const n = ps.filter(t => mots.some(m => t.includes(m))).length;
+    // la pièce EST l'objet : sa désignation commence par le mot (« Câble 3x2,5 », pas « Chariot porte-câbles » ni « Clamp de câble »)
+    const n = ps.filter(t => mots.some(m => t.trimStart().startsWith(m))).length;
     if (n > bn) [best, bn] = [k, n];
   }
-  return best;
+  // au moins la moitié des pièces de l'emplacement
+  return bn * 2 >= ps.length ? best : '';
 }
 /** Puissance (kW) la plus forte lue dans le nom des pièces rangées : « Variateur 55 kW », « Moteur 7,5KW ». 0 = inconnue. */
 function lieuKw(l) {
@@ -828,7 +832,15 @@ function etgParse(l) {
  *  depuis la gauche (« B4 » = niveau B, 4e palette) ; les places se suivent par étagère de 2 ou 3 (largeur de la rangée). */
 const salleLect = sid => db.reglages.locaux?.[sid]?.lect || '';
 const LT_ROW = 'Palettier',
-  LT_RE = /^([A-Za-z])\s*[-./ ]?\s*(\d{1,3})(?:\s*[-./ ]\s*(.*))?$/;
+  LT_RE = /^([A-Za-z])\s*[-./ ]?\s*(?:palettes?\s*(?:n[o°]?\.?\s*)?)?(\d{1,3})(?:\s*[-./ ]\s*(.*))?$/i;
+/** Niveaux par palettier (Options › Dessin des rayons › Numérotation des locaux) : 0 = un seul palettier pour toutes les lettres */
+const ltN = sid => Math.max(0, +db.reglages.locaux?.[sid]?.n || 0);
+/** Lettre d'un niveau dessiné : A en haut ; palettiers de N niveaux = A-B-C, D-E-F… */
+function ltLetter(R, lv) {
+  const N = ltN(R.salleId),
+    g = N ? Math.max(0, +(String(R.row).match(/(\d+)$/) || [0, 1])[1] - 1) : 0;
+  return String.fromCharCode(65 + (N ? g * N + N - 1 - lv : ltLetters(R.salleId) - lv));
+}
 const ltParts = l =>
   pathOf(l)
     .map(x => String(x).trim())
@@ -854,13 +866,15 @@ function ltParse(l) {
   if (!m) return null;
   const i = m[1].toUpperCase().charCodeAt(0) - 65,
     n = Math.max(1, +m[2]),
-    w = +rayOpt(l.salleId, LT_ROW).w === 3 ? 3 : 2,
-    mx = ltLetters(l.salleId);
+    mx = ltLetters(l.salleId),
+    N = ltN(l.salleId),
+    row = N && N <= mx ? LT_ROW + ' ' + (Math.floor(i / N) + 1) : LT_ROW,
+    w = +rayOpt(l.salleId, row).w === 3 ? 3 : 2;
   return {
-    row: LT_ROW,
+    row,
     lt: 1,
     sh: Math.floor((n - 1) / w) * 10,
-    lv: mx - i,
+    lv: N && N <= mx ? N - 1 - (i % N) : mx - i,
     cr: null,
     pal: ((n - 1) % w) + 1,
     nm: m[3] || '',
@@ -998,9 +1012,19 @@ function etgRows0(ls) {
       !G.name || !/^[A-Za-z]$/.test(G.name) ? null : rows.find(R => !R.arm && R.salleId === G.salleId && R.row === G.name.toUpperCase());
     if (!R) return true;
     let sh = Math.max(-10, ...R.units.map(u => u.sh)) + 10;
+    // rangée posée au sol (étage 0) : ses « autres » commencent aussi au sol, jamais au-dessus du vide
+    const sol = R.units.some(u => u.lvs[0]?.length);
     for (const u of G.units) {
       u.sh = sh;
       u.g = 1;
+      if (sol && !u.lvs[0]?.length) {
+        const lv = {};
+        for (const [k, arr] of Object.entries(u.lvs)) {
+          lv[+k - 1] = arr;
+          for (const x of arr) if (x.lv != null) x.lv = +k - 1;
+        }
+        u.lvs = lv;
+      }
       for (const arr of Object.values(u.lvs)) for (const x of arr) x.sh = sh;
       R.units.push(u);
       sh += 10;
@@ -1428,7 +1452,7 @@ function etgListHTML(ls, selId) {
                 return `<div class="eg-sh"><span class="eg-t">${R.rat ? `${icon('shelf')}<small>râtelier</small>` : R.arm ? `${icon('shelf')}<small>armoire</small>` : R.gen || R.lt ? `${u.sh / 10 + 1}<small>étagère</small>` : u.g ? `${esc(R.row)}<small>autres</small>` : u.lvs[0]?.[0]?.flr ? `${u.lvs[0][0].pal}<small>palette</small>` : `${esc(R.sw ? R.row + 'x' + u.sh / 10 : R.row + u.sh / 10 + 'x')}<small>étagère</small>`}</span><div class="eg-lvs">${lvs
                   .map(
                     lv =>
-                      `<div class="eg-lv"><span class="eg-n" title="${R.lt ? 'Niveau' : 'Étage'} ${R.lt ? String.fromCharCode(65 + ltLetters(R.salleId) - lv) : lv}">${R.lt ? String.fromCharCode(65 + ltLetters(R.salleId) - lv) : lv}</span><div class="eg-g">${etgLayout(
+                      `<div class="eg-lv"><span class="eg-n" title="${R.lt ? 'Niveau' : 'Étage'} ${R.lt ? ltLetter(R, lv) : lv}">${R.lt ? ltLetter(R, lv) : lv}</span><div class="eg-g">${etgLayout(
                         u.lvs[lv],
                         lv,
                         R.cw || 2

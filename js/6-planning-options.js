@@ -1507,10 +1507,13 @@ const nacText = (m, rest) =>
       .map(n => `${n} : ${m[n].w}${m[n].o ? ` (${m[n].o})` : ''}`),
     ...rest
   ].join(' · ');
-function nacelleDialog(date, item) {
+/* Réserver une nacelle en 3 gestes (Thomas, décembre 2026 : « un truc plus simple à utiliser ») :
+   toucher la nacelle (libre ou déjà prise), pour qui (moi d'office), les jours ; « Libérer » sur une nacelle prise. */
+function nacelleDialog(date, item, pick) {
   const mon = mondayOf(date),
     days = Array.from({length: S.pwe ? 7 : 5}, (_, i) => isoAdd(mon, i)),
-    {m, rest} = nacParse(item?.text),
+    {m} = nacParse(item?.text),
+    me = getPers(meId()),
     names = [
       ...new Set([
         ...db.personnes
@@ -1519,50 +1522,70 @@ function nacelleDialog(date, item) {
           .map(persName),
         ...db.listes.fournisseurs
       ])
-    ];
+    ],
+    first = pick || nacNames().find(n => !m[n]?.w) || nacNames()[0];
+  const put = (d, f) => {
+    const y = db.plan.find(z => z.who === 'row:nacelle' && z.date === d && !z.tacheId),
+      o = nacParse(y?.text);
+    f(o.m);
+    const txt = nacText(o.m, o.rest);
+    if (!txt) db.plan = db.plan.filter(z => z !== y);
+    else if (y) y.text = txt;
+    else db.plan.push({id: uid(), who: 'row:nacelle', date: d, text: txt});
+  };
   dialog({
-    title: `Réservation des nacelles · ${dayLbl(date)}`,
-    saveLabel: 'Enregistrer',
+    title: `Nacelles · ${dayLbl(date)}`,
+    saveLabel: 'Réserver',
     body: `<datalist id="dl-nac">${names.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
-      <div class="nac-l">${nacNames()
+      <div class="nac-t" role="radiogroup" aria-label="Quelle nacelle ?">${nacNames()
         .map(
           (n, i) =>
-            `<div class="nac-r"><b>${esc(n)}</b><input name="w${i}" list="dl-nac" value="${esc(m[n]?.w || '')}" placeholder="Pour qui" aria-label="${esc(n)} : pour qui" autocomplete="off"><input name="o${i}" value="${esc(m[n]?.o || '')}" placeholder="Où, quand" aria-label="${esc(n)} : où, quand"></div>`
+            `<label class="nac-c${m[n]?.w ? ' pris' : ''}"><input type="radio" name="nac" value="${i}" ${n === first ? 'checked' : ''}><span class="nac-n">${esc(n)}</span><span class="nac-s">${m[n]?.w ? esc(m[n].w + (m[n].o ? ' · ' + m[n].o : '')) : 'Libre'}</span>${m[n]?.w ? `<button type="button" class="btn small" data-nac-free="${i}">Libérer</button>` : ''}</label>`
         )
         .join('')}</div>
-      ${rest.length ? `<label>Autre remarque<input name="rest" value="${esc(rest.join(' · '))}"></label>` : ''}
-      <fieldset><legend>Aussi ces jours</legend><div class="pdchk">${days
+      <label>Pour qui<input name="w" list="dl-nac" value="${esc(m[first]?.w || (me ? persName(me) : ''))}" autocomplete="off"></label>
+      <label>Où <small class="muted">(facultatif)</small><input name="o" value="${esc(m[first]?.o || '')}" placeholder="ex. halle chaudière, 8h–12h"></label>
+      <fieldset><legend>Jours</legend><div class="pdchk">${days
         .map(
           (d, i) =>
-            `<label class="chk"><input type="checkbox" name="d" value="${d}" ${d === date ? 'checked disabled' : ''}> ${DAYS[i]} ${+d.slice(8)}</label>`
+            `<label class="chk"><input type="checkbox" name="d" value="${d}" ${d === date ? 'checked' : ''}> ${DAYS[i]} ${+d.slice(8)}</label>`
         )
         .join('')}</div></fieldset>`,
     onOpen(f) {
-      setTimeout(() => f.elements.w0.focus(), 0);
+      // toucher une nacelle déjà prise : on voit pour qui, on peut changer
+      const mark = () => f.querySelectorAll('.nac-c').forEach(c => c.classList.toggle('on', c.querySelector('input').checked));
+      mark();
+      f.querySelectorAll('input[name=nac]').forEach(r =>
+        r.addEventListener('change', () => {
+          mark();
+          const n = nacNames()[+r.value];
+          f.elements.w.value = m[n]?.w || (me ? persName(me) : '');
+          f.elements.o.value = m[n]?.o || '';
+        })
+      );
+      f.querySelectorAll('[data-nac-free]').forEach(b =>
+        b.addEventListener('click', e => {
+          e.preventDefault();
+          const n = nacNames()[+b.dataset.nacFree];
+          tx(() => put(date, mm => delete mm[n]));
+          f.closest('dialog')?.close();
+          render();
+          toast(`${n} libérée`, '', true);
+        })
+      );
     },
     onSave(f) {
-      const form = {};
-      nacNames().forEach((n, i) => (form[n] = {w: val(f, 'w' + i), o: val(f, 'o' + i)}));
-      const rest0 = f.elements.rest ? val(f, 'rest') : '',
-        more = [...f.querySelectorAll('input[name=d]:checked:not(:disabled)')].map(x => x.value);
-      const put = (d, txt) => {
-        const y = db.plan.find(z => z.who === 'row:nacelle' && z.date === d && !z.tacheId);
-        if (!txt) db.plan = db.plan.filter(z => z !== y);
-        else if (y) y.text = txt;
-        else db.plan.push({id: uid(), who: 'row:nacelle', date: d, text: txt});
-      };
+      const n = nacNames()[+(f.querySelector('input[name=nac]:checked')?.value || 0)],
+        w = val(f, 'w'),
+        o = val(f, 'o'),
+        ds = [...f.querySelectorAll('input[name=d]:checked')].map(x => x.value);
+      if (!w) throw new Error('Pour qui ?');
+      if (!ds.length) throw new Error('Choisissez au moins un jour.');
       tx(() => {
-        put(date, nacText(form, rest0 ? [rest0] : []));
-        /* autres jours : les nacelles remplies ici remplacent celles du jour, les autres restent */
-        for (const d of more) {
-          const y = db.plan.find(z => z.who === 'row:nacelle' && z.date === d && !z.tacheId),
-            o = nacParse(y?.text);
-          for (const n of nacNames()) if (form[n].w) o.m[n] = form[n];
-          put(d, nacText(o.m, o.rest));
-        }
+        for (const d of ds) put(d, mm => (mm[n] = {w, o}));
       });
       render();
-      toast(more.length ? `Nacelles réservées · ${nbs(more.length + 1, 'jour', 'jours')}` : 'Nacelles enregistrées', '', true);
+      toast(`${n} réservée pour ${w}${ds.length > 1 ? ' · ' + nbs(ds.length, 'jour', 'jours') : ''}`, '', true);
     }
   });
 }
@@ -2016,12 +2039,12 @@ OPT.rayons = () => {
       ${
         R.lt
           ? ''
-          : `<label><span>Lire le numéro</span>${sel(
+          : `<label><span>Empiler</span>${sel(
               R,
               'ord',
               [
-                ['etage', `${r}31 : étage 3, étagère 1`],
-                ['etagere', `${r}31 : étagère 3, étage 1`]
+                ['etage', `Oui : ${r}10, ${r}20, ${r}30 l’un sur l’autre (1er chiffre = étage)`],
+                ['etagere', `Non : ${r}10, ${r}20, ${r}30 côte à côte (1er chiffre = étagère)`]
               ],
               o.ord || 'etage'
             )}</label>`
@@ -2056,15 +2079,18 @@ OPT.rayons = () => {
       x =>
         `<li><span class="plate">${esc(salleCode(x))}</span><label><span>Numérotation</span><select class="mini" data-change="loclect" data-id="${x.id}" ${edit ? '' : 'disabled'} aria-label="Numérotation du local ${esc(salleCode(x))}">${[
           ['', 'Habituelle : C31A = rangée C, étage 3, étagère 1'],
-          ['lettre', 'Lettre = niveau : A en haut, B4 = niveau B, 4e palette']
+          ['lettre', 'Lettre = niveau : A en haut, B4 = niveau B, 4e palette'],
+          ['lettre:2', 'Lettre = niveau, empilé par 2 : A sur B, C sur D…'],
+          ['lettre:3', 'Lettre = niveau, empilé par 3 : A-B-C, D-E-F…'],
+          ['lettre:4', 'Lettre = niveau, empilé par 4 : A-B-C-D, E-F-G-H…']
         ]
-          .map(([v, l]) => opt(v, l, salleLect(x.id)))
+          .map(([v, l]) => opt(v, l, salleLect(x.id) + (salleLect(x.id) && ltN(x.id) ? ':' + ltN(x.id) : '')))
           .join('')}</select></label></li>`
     )
     .join('');
   return `<section class="opt-sec"><div class="head"><h2>Dessin des rayons</h2></div>
     <div class="pad"><p class="hint">Pour chaque rangée : dans quel ordre lire son numéro, sa largeur (2 ou 3 caisses ou palettes par étagère) et de quel côté elle commence quand on est face à elle. ${edit ? 'Le dessin se met à jour tout de suite' : 'Seuls les responsables peuvent modifier'}</p></div>
-    <details class="more ray-loc"><summary>Numérotation des locaux</summary><p class="hint">Pour un local où les palettes sont rangées l’une au-dessus de l’autre et où la lettre dit le niveau</p><ul class="ray-t">${locs}</ul></details>
+    <details class="more ray-loc"><summary>Numérotation des locaux</summary><p class="hint">Pour un local où les palettes sont rangées l’une au-dessus de l’autre et où la lettre dit le niveau. « Empilé par 3 » : chaque palettier a 3 niveaux, A en haut, C au sol, puis D-E-F à côté</p><ul class="ray-t">${locs}</ul></details>
     <div class="ray-g"><ul class="ray-t">${rows}</ul>
     <div class="ray-v">${R ? `<b>${esc(etgName(R))}</b> <span class="muted">${esc(R.salle)} · ${etgCount(R)}</span>${etgStage(R, [], 'Survolez une caisse pour lire son code')}` : '<p class="muted">Rien à dessiner</p>'}</div></div></section>`;
 };
