@@ -1506,6 +1506,9 @@ const nacText = (m, rest) =>
   ].join(' · ');
 /* Réserver une nacelle en 3 gestes (Thomas, décembre 2026 : « un truc plus simple à utiliser ») :
    toucher la nacelle (libre ou déjà prise), pour qui (moi d'office), les jours ; « Libérer » sur une nacelle prise. */
+/* jours de la semaine où cette nacelle est prise pour la même personne */
+const nacDays = (days, n, w) =>
+  days.filter(d => nacParse(db.plan.find(z => z.who === 'row:nacelle' && z.date === d && !z.tacheId)?.text).m[n]?.w === w);
 function nacelleDialog(date, item, pick) {
   const mon = mondayOf(date),
     days = Array.from({length: S.pwe ? 7 : 5}, (_, i) => isoAdd(mon, i)),
@@ -1541,9 +1544,22 @@ function nacelleDialog(date, item, pick) {
       <div class="nac-t" role="radiogroup" aria-label="Quelle nacelle ?">${nacNames()
         .map(
           (n, i) =>
-            `<label class="nac-c${m[n]?.w ? ' pris' : ''}"><input type="radio" name="nac" value="${i}" ${n === first ? 'checked' : ''}><span class="nac-n">${esc(n)}</span><span class="nac-s">${m[n]?.w ? esc(m[n].w + (m[n].o ? ' · ' + m[n].o : '')) : 'Libre'}</span>${m[n]?.w ? `<button type="button" class="btn small" data-nac-free="${i}">Libérer</button>` : ''}</label>`
+            `<label class="nac-c${m[n]?.w ? ' pris' : ''}"><input type="radio" name="nac" value="${i}" ${n === first ? 'checked' : ''}><span class="nac-n">${esc(n)}</span><span class="nac-s">${m[n]?.w ? esc(m[n].w + (m[n].o ? ' · ' + m[n].o : '')) : 'Libre'}</span></label>`
         )
         .join('')}</div>
+      ${(() => {
+        // retirer une réservation : une ligne par nacelle prise, ce jour ou tous les jours de la semaine où elle est prise pour la même personne
+        const pris = nacNames()
+          .map((n, i) => [n, i])
+          .filter(([n]) => m[n]?.w);
+        if (!pris.length) return '';
+        return `<div class="nac-free">${pris
+          .map(([n, i]) => {
+            const k = nacDays(days, n, m[n].w).length;
+            return `<div class="nac-fr"><span><b>${esc(n)}</b> · ${esc(m[n].w)}</span><button type="button" class="btn small danger-ghost" data-nac-free="${i}">Libérer ce jour</button>${k > 1 ? `<button type="button" class="btn small danger-ghost" data-nac-free="${i}" data-all="1">Libérer les ${k} jours</button>` : ''}</div>`;
+          })
+          .join('')}</div>`;
+      })()}
       <label>Pour qui<input name="w" list="dl-nac" value="${esc(m[first]?.w || (me ? persName(me) : ''))}" autocomplete="off"></label>
       ${grps.length ? `<div class="nac-g" aria-label="Ou un groupe de travail">${grps.map(g => `<button type="button" class="ychip" data-nac-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}
       <label>Où <small class="muted">(facultatif)</small><input name="o" value="${esc(m[first]?.o || '')}" placeholder="ex. halle chaudière, 8h–12h"></label>
@@ -1569,11 +1585,12 @@ function nacelleDialog(date, item, pick) {
       f.querySelectorAll('[data-nac-free]').forEach(b =>
         b.addEventListener('click', e => {
           e.preventDefault();
-          const n = nacNames()[+b.dataset.nacFree];
-          tx(() => put(date, mm => delete mm[n]));
+          const n = nacNames()[+b.dataset.nacFree],
+            ds = b.dataset.all ? nacDays(days, n, m[n].w) : [date];
+          tx(() => ds.forEach(d => put(d, mm => delete mm[n])));
           f.closest('dialog')?.close();
           render();
-          toast(`${n} libérée`, '', true);
+          toast(`${n} libérée${ds.length > 1 ? ' · ' + nbs(ds.length, 'jour', 'jours') : ''}`, '', true);
         })
       );
     },
