@@ -25,9 +25,13 @@ function planLayout(salleId) {
       pal = !R.arm && !R.rat && R.units.some(u => nPal(u)),
       // seulement des palettes posées par terre (« C / Palette 2 ») : 1,2 × 0,8 m, petit côté devant, environ 0,9 m de haut
       flr = pal && R.units.every(u => Object.values(u.lvs).every(a => a.every(x => x.flr))),
-      // rangée de 3 places de large (Options › Dessin des rayons) : étagères de 1,5 m
-      U = R.arm ? PL_UA : R.cw === 3 ? PL_U * 1.5 : PL_U,
-      uw = (R.units.length ? R.units : [null]).map(u => (flr ? 0.85 : u && nPal(u) ? Math.max(U, nPal(u) * PL_PW) : U)),
+      // rangée de 3 places de large (Options › Dessin des rayons) : étagères de 1,8 m
+      // 3 caisses côte à côte avec un peu de jour entre elles : 1,8 m (demande de Thomas pour E1.21 A, décembre 2026)
+      U = R.arm ? PL_UA : R.cw === 3 ? PL_U * 1.8 : PL_U,
+      // une étagère à palettes a la largeur de ses places (2 ou 3 palettes), même si une seule palette y est posée (E1.21 C, empilée)
+      uw = (R.units.length ? R.units : [null]).map(u =>
+        flr ? 0.85 : u && nPal(u) ? Math.max(U, Math.max(nPal(u), R.cw || 2) * PL_PW) : U
+      ),
       L = uw.reduce((t, v) => t + v, 0),
       cuts = uw.slice(0, -1).map((v, i) => uw.slice(0, i + 1).reduce((t, w) => t + w, 0)),
       LV = pal ? PL_LVP : PL_LV,
