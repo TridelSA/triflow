@@ -35,7 +35,7 @@ VIEWS.accueil = {
       `<li class="info"><button class="br-l" data-act="goto" data-view="interventions" data-id="${i.id}"><i class="d"></i><span class="t">${esc(i.titre || 'Rapport sans titre')}</span><span class="kk">${esc(i.num)}</span></button><span class="br-r"><span class="chip info">En cours</span></span></li>`;
     const rows = [...ret.map(t => trow(t, 'bad')), ...sem.map(t => trow(t, 'warn')), ...hau.map(t => trow(t, 'hi'))].slice(0, 5);
     const travaux = `<section class="btile bt-w">${head('taches', 'check', 'Travaux', 'w')}
-      <div class="bt-n"><b class="cu ${ret.length ? 'bad' : ''}" data-n="${ret.length}">${ret.length}</b><span>en retard · <strong class="${sem.length ? 'warn' : ''}">${sem.length}</strong> cette semaine · <strong>${O.length}</strong> ${plural(O.length, 'rapport en cours', 'rapports en cours')}</span></div>${homeRetard(T)}
+      <div class="bt-n"><b class="cu ${ret.length ? 'bad' : ''}" data-n="${ret.length}">${ret.length}</b><span>en retard · <strong class="${sem.length ? 'warn' : ''}">${sem.length}</strong> cette semaine · <strong>${O.length}</strong> ${plural(O.length, 'rapport en cours', 'rapports en cours')}</span></div>
       ${
         rows.length || O.length
           ? `<ul class="bt-rows">${rows.join('')}${O.slice(0, Math.max(1, 6 - rows.length))
@@ -43,7 +43,7 @@ VIEWS.accueil = {
               .join('')}</ul>`
           : '<p class="bt-empty">Rien d’urgent</p>'
       }
-      <div class="bt-foot"><button class="btn small" data-act="new-tache">${icon('plus')}Nouveau travail</button><button class="btn small" data-act="new-int">${icon('report')}Nouveau rapport</button></div></section>`;
+      </section>`;
     /* Pièces : chercher tout de suite, les derniers mouvements, les pièces les plus sorties ce mois-ci */
     const live_p = db.pieces.filter(live),
       mvs = db.mouvements.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')),
@@ -85,8 +85,7 @@ VIEWS.accueil = {
               )
               .join('')}</ul></div>`
           : ''
-      }
-      <div class="bt-foot"><button class="btn small" data-act="quick-move" data-type="sortie">${icon('move')}Mouvement</button></div></section>`;
+      }</section>`;
     /* Planning */
     const presOk = P && !P.loading && P.byNom.size,
       ap = accPlan(),
@@ -113,7 +112,7 @@ VIEWS.accueil = {
       ? `<div class="p7-wrap"><table class="p7"><thead><tr><th></th>${d7.map((d, i) => `<th class="${i === 0 ? 'today' : ''}">${i === 0 ? 'Auj.' : DJ[new Date(d + 'T12:00:00').getDay()]}<small>${+d.slice(8)}</small></th>`).join('')}</tr></thead><tbody>${rowsP
           .map(
             p =>
-              `<tr><th title="${esc(persName(p))}${p.groupe ? ' · ' + esc(p.groupe) : ''}">${esc(p.nom || persName(p))}</th>${d7.map(d => cell(p, d)).join('')}</tr>`
+              `<tr><th class="q7nm" style="--gc:${xlsGrp(p.groupe)}" title="${esc(persName(p))}${p.groupe ? ' · ' + esc(p.groupe) : ''}"><span>${esc(nomTC(persName(p)))}</span></th>${d7.map(d => cell(p, d)).join('')}</tr>`
           )
           .join(
             ''
@@ -130,7 +129,6 @@ VIEWS.accueil = {
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.num || '').localeCompare(a.num || ''));
     const wk = done.filter(i => i.date >= mon).length;
     const rapports = `<section class="btile bt-r"><div class="bt-h"><span class="bt-i r">${icon('report')}</span><h2>Rapports</h2><span class="bt-badge" title="${plural(wk, 'rapport fait cette semaine', 'rapports faits cette semaine')}"><b>${wk}</b><span class="bb-t"> cette semaine</span></span><button class="bt-go" data-act="wtab" data-w="fait">Ouvrir ›</button></div>
-      ${homeCarton()}
       ${
         done.length
           ? `<ul class="bt-rows br-list">${done

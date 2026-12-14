@@ -381,7 +381,7 @@ VIEWS.taches = {
     const off = t.actif === false,
       di = dueInfo(t),
       _r = 0;
-    return `${archBanner('taches', t)}<div class="pd-head"><span class="pd-id txt">${isPetit(t) ? (prioOf(t) === 'haute' ? 'Urgent' : 'Travail') : `${icon('repeat')}${esc(revLbl(t.freq))}`}</span><div class="pd-tools"><button class="btn small" data-act="edit-tache" data-id="${t.id}">${icon('edit')}Modifier</button>${toolBtn(t.arch ? ['unarch', 'Restaurer', 'archive', {col: 'taches', id: t.id}] : ['arch', 'Archiver', 'archive', {col: 'taches', id: t.id}])}${toolBtn(hardItem('taches', t.id), 'danger-ghost')}</div></div>
+    return `${archBanner('taches', t)}<div class="pd-head"><span class="pd-id txt">${isPetit(t) ? 'Travail' : `${icon('repeat')}${esc(revLbl(t.freq))}`}</span><div class="pd-tools"><button class="btn small" data-act="edit-tache" data-id="${t.id}">${icon('edit')}Modifier</button>${toolBtn(t.arch ? ['unarch', 'Restaurer', 'archive', {col: 'taches', id: t.id}] : ['arch', 'Archiver', 'archive', {col: 'taches', id: t.id}])}${toolBtn(hardItem('taches', t.id), 'danger-ghost')}</div></div>
       <h2 class="pd-title">${esc(t.titre)}</h2>
       ${t.arch ? '' : tStepHTML(off ? 2 : run ? 1 : 0)}
       ${k ? `<div class="equip-hero">${k.designation ? `<span class="eh-n">${esc(k.designation)}</span>` : ''}${kksTag(k)}</div>` : ''}

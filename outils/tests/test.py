@@ -205,7 +205,7 @@ async def main():
         # Ajouter une personne à la main (ex. un cadre de plus) : elle rejoint « Mon équipe »
         await pg.evaluate("go('accueil'); accPlanDialog()"); await pg.wait_for_timeout(200)
         await pg.click('dialog[open] .sp:has(input[name=ap][value=team])'); await pg.fill('dialog[open] [data-apq]', 'juliett'); await pg.click('dialog[open] .ap-list label:not([hidden]) input'); await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("accPlan().ppl.some(p => p.nom === 'JULIETT') && /JULIETT/.test(document.querySelector('.bt-l .p7').textContent) && !document.querySelector('.p7-leg')"), 'accueil : personne ajoutée à la main dans Mon équipe, sans légende')
+        ok(await pg.evaluate("accPlan().ppl.some(p => p.nom === 'JULIETT') && /juliett/i.test(document.querySelector('.bt-l .p7').textContent) && !document.querySelector('.p7-leg')"), 'accueil : personne ajoutée à la main dans Mon équipe, sans légende')
         await pg.evaluate("accPlanDialog()"); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("document.querySelectorAll('dialog[open] input[name=pp]:checked').length === myTeam().length && [...document.querySelectorAll('dialog[open] input[name=pp]:checked')].some(x => getPers(x.value).nom === 'JULIETT')"), 'Qui afficher : les personnes de Mon équipe sont cochées')
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); setPref('accTeam', null); setPref('accPlus', '')")
@@ -365,8 +365,7 @@ async def main():
         await pg.wait_for_timeout(2200)
         ok(await pg.evaluate("!document.querySelector('.arch-fx')"), 'archivage : la fenêtre se ferme toute seule')
         await pg.evaluate("go('accueil')"); await pg.wait_for_timeout(500)
-        hc = await pg.evaluate("[document.querySelectorAll('.hcarton [data-hairline=archive] svg path').length > 5, JSON.parse(document.querySelector('.hcarton [data-hairline]')?.dataset.labels || '[]').length === db.interventions.filter(i => live(i) && i.statut === 'terminee' && i.date === todayISO()).length, /aujourd/.test(document.querySelector('.hcarton .hl-read')?.textContent || '')]")
-        ok(hc == [True, True, True], f'accueil : les rapports du jour roulés dans le carton ({hc})')
+        ok(await pg.evaluate("!document.querySelector('.hcarton') && !document.querySelector('.bt-foot') && !document.querySelector('.bt-r .hr-bar') && !document.querySelector('#view .hr-bar')"), 'accueil simplifié : plus de carton, plus de boutons « Nouveau » ni de barre des retards dans les tuiles')
         await pg.evaluate("(() => { const c = uzCounts(), z = Object.keys(c)[0]; window._uz = z; sessionStorage.setItem('tf-uz', JSON.stringify({[z]: c[z].late + 2})); render(); })()"); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("!!document.querySelector(`.usine [data-uz=${_uz}].uz-ok`) && /rattrap/.test(document.querySelector('.uz-read').textContent)"), 'accueil : une partie de l’usine dont le retard est rattrapé passe au vert')
         await pg.evaluate("openCode(getPiece('p1').ref, true)"); await pg.wait_for_timeout(600)

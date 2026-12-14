@@ -281,8 +281,7 @@ function homeMagasin() {
             })
             .join('')}</ul>`
         : '<p class="bt-empty">Aucun mouvement pour l’instant</p>'
-    }
-    <div class="bt-foot"><button class="btn small" data-act="quick-move" data-type="sortie">${icon('move')}Mouvement</button></div></section>`;
+    }</section>`;
 }
 /** Un pas du magasin vivant : la caisse du mouvement sort avec « −2 Courroie… ». */
 function magTick(reset) {

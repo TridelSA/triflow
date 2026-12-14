@@ -1126,7 +1126,10 @@ function byWho(email) {
   const p = (id && getPers(id)) || personFromEmail(email);
   return p ? persName(p) : String(email || '').split('@')[0];
 }
-const byLine = x => (x && x._by ? `<p class="byline">${icon('edit')}Modifié par ${esc(byWho(x._by))} · ${esc(fmtDT(x._at))}</p>` : '');
+const byLine = x =>
+  x && x._by && !(CLOUD.on && canDel())
+    ? `<p class="byline">${icon('edit')}Modifié par ${esc(byWho(x._by))} · ${esc(fmtDT(x._at))}</p>`
+    : '';
 const FOUR_GRP = 'Entreprise externe';
 const fourSnap = n => ({nom: n, prenom: '', groupe: FOUR_GRP});
 const isFourId = id => String(id).startsWith('four:');
