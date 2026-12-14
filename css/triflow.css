@@ -3643,3 +3643,5 @@ html[data-big]{font-size:115%}
 .pside .ps-t.hi{border-left:3px solid var(--bad)}
 .pside .ps-g > summary span{display:inline-flex;align-items:center;gap:6px}
 .ps-hint{font-size:var(--t-xs);color:var(--muted);text-align:center;margin:8px 0 4px}
+.nac-g{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}
+.nac-g .ychip{font-size:var(--t-sm);padding:4px 10px}

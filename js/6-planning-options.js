@@ -1496,6 +1496,10 @@ function nacelleDialog(date, item, pick) {
         ...db.listes.fournisseurs
       ])
     ],
+    // groupes de travail (Thomas, décembre 2026) : « Mécanique », « Électricité »… à la place d'une personne
+    grps = db.listes.groupes
+      .filter(g => g !== 'Cadres' && db.personnes.some(x => x.groupe === g && live(x) && x.actif !== false))
+      .map(g => metLbl(metOf(g)) || g),
     first = pick || nacNames().find(n => !m[n]?.w) || nacNames()[0];
   const put = (d, f) => {
     const y = db.plan.find(z => z.who === 'row:nacelle' && z.date === d && !z.tacheId),
@@ -1509,7 +1513,7 @@ function nacelleDialog(date, item, pick) {
   dialog({
     title: `Nacelles · ${dayLbl(date)}`,
     saveLabel: 'Réserver',
-    body: `<datalist id="dl-nac">${names.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+    body: `<datalist id="dl-nac">${[...grps, ...names].map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
       <div class="nac-t" role="radiogroup" aria-label="Quelle nacelle ?">${nacNames()
         .map(
           (n, i) =>
@@ -1517,6 +1521,7 @@ function nacelleDialog(date, item, pick) {
         )
         .join('')}</div>
       <label>Pour qui<input name="w" list="dl-nac" value="${esc(m[first]?.w || (me ? persName(me) : ''))}" autocomplete="off"></label>
+      ${grps.length ? `<div class="nac-g" aria-label="Ou un groupe de travail">${grps.map(g => `<button type="button" class="ychip" data-nac-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}
       <label>Où <small class="muted">(facultatif)</small><input name="o" value="${esc(m[first]?.o || '')}" placeholder="ex. halle chaudière, 8h–12h"></label>
       <fieldset><legend>Jours</legend><div class="pdchk">${days
         .map(
@@ -1536,6 +1541,7 @@ function nacelleDialog(date, item, pick) {
           f.elements.o.value = m[n]?.o || '';
         })
       );
+      f.querySelectorAll('[data-nac-g]').forEach(b => b.addEventListener('click', () => (f.elements.w.value = b.dataset.nacG)));
       f.querySelectorAll('[data-nac-free]').forEach(b =>
         b.addEventListener('click', e => {
           e.preventDefault();

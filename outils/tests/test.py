@@ -385,6 +385,7 @@ async def main():
         ok(await pg.evaluate("/Lima/.test(document.querySelector('dialog[open] .nac-c.pris')?.textContent || '')"), 'nacelles : la nacelle prise montre pour qui')
         await pg.evaluate("document.querySelector('dialog[open]').close(); planInline(document.querySelector('.wkgrid .pc') || document.body, 'row:nacelle', S.pweek || planWeek(), null)"); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("!!document.querySelector('dialog[open] .nac-t') && !document.querySelector('.pinl')"), 'nacelles : toucher la case ouvre la fenêtre des nacelles, pas du texte')
+        ok(await pg.evaluate("(() => { const b = document.querySelector('dialog[open] [data-nac-g]'); if (!b) return false; b.click(); return document.querySelector('dialog[open] input[name=w]').value === b.dataset.nacG && b.dataset.nacG.length > 0; })()"), 'nacelles : réserver pour un groupe de travail (Mécanique, Électricité…)')
         await pg.evaluate("document.querySelector('dialog[open]').close(); planDialog('row:nacelle', S.pweek || planWeek(), db.plan.find(x => x.who === 'row:nacelle' && x.date === (S.pweek || planWeek())))"); await pg.wait_for_timeout(200)
         await pg.click('dialog[open] [data-nac-free]'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("db.plan.filter(x => x.who === 'row:nacelle' && /Lima/.test(x.text)).length === 1"), 'nacelles : « Libérer » rend la nacelle ce jour-là')
