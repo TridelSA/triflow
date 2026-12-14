@@ -136,7 +136,7 @@ function planVueChips() {
   const cur = items.find(x => x.on);
   const abs = pref('planAbs', true) !== false;
   // « Filtrer » = choix durable des groupes / personnes jamais affichés ; « Absents » = les montrer en gris ou les cacher
-  return `<div class="fbar pvue">${fmenu('Afficher', cur ? cur.l : 'Tout le monde', items)}<button type="button" class="btn small pf-btn" data-act="plan-hide">${icon('person')}Filtrer</button><button type="button" class="btn small pf-btn ${abs ? '' : 'on'}" data-act="plan-abs" aria-pressed="${!abs}">${icon('eyeoff')}${abs ? 'Masquer les absents' : 'Afficher les absents'}</button></div>`;
+  return `<div class="fbar pvue">${fmenu('Afficher', cur ? cur.l : 'Tout le monde', items)}<button type="button" class="btn small pf-btn" data-act="plan-hide" title="Filtrer le planning" aria-label="Filtrer le planning">${icon('person')}<span class="pf-l">Filtrer</span></button><button type="button" class="btn small pf-btn ${abs ? '' : 'on'}" data-act="plan-abs" aria-pressed="${!abs}" title="${abs ? 'Masquer les absents' : 'Afficher les absents'}" aria-label="${abs ? 'Masquer les absents' : 'Afficher les absents'}">${icon('eyeoff')}<span class="pf-l">${abs ? 'Masquer les absents' : 'Afficher les absents'}</span></button></div>`;
 }
 /* Le choix est daté : chaque enregistrement vaut à partir de la semaine en cours (reglages.planHideH = [{from, g, p}]),
    les semaines passées gardent le choix d'alors. Une personne absente toute la semaine reste masquée quoi qu'il arrive (enConge). */
@@ -531,8 +531,9 @@ function planCell(who, iso, p) {
     ${items
       .map(x => {
         const t = x.tacheId ? get('taches', x.tacheId) : null,
-          k = t ? getKks(t.kksId) : null;
-        return `<button class="pit ${t ? 'task' : ''} ${done(x) ? 'done' : ''} ${clash ? 'clash' : ''} ${t && pf && pf.has(t.id) ? 'pnot' : ''}" data-act="plan-edit" data-id="${x.id}" title="${esc(t ? t.titre : x.text)}${t && pf && pf.has(t.id) ? ' · pas fait' : ''}"><span>${esc(t ? t.titre : x.text)}</span><span class="pfill" data-fill="${x.id}" title="Tirer pour étirer sur d’autres jours ou copier vers une autre personne" aria-hidden="true"></span>${k ? `<small>${esc(k.code)}</small>` : ''}${t && x.text ? `<small>${esc(x.text)}</small>` : ''}${t ? `<span class="pdel" data-act="plan-del" data-id="${x.id}" role="button" aria-label="Retirer du planning" title="Retirer du planning">×</span>` : ''}</button>`;
+          k = t ? getKks(t.kksId) : null,
+          m = t ? tMet(t) : '';
+        return `<button class="pit ${t ? 'task' : ''} ${m ? 'pm' : ''} ${done(x) ? 'done' : ''} ${clash ? 'clash' : ''} ${t && pf && pf.has(t.id) ? 'pnot' : ''}" ${m ? `style="--mc:var(--m-${m})"` : ''} data-act="plan-edit" data-id="${x.id}" title="${esc(t ? t.titre : x.text)}${t && pf && pf.has(t.id) ? ' · pas fait' : ''}"><span>${esc(t ? t.titre : x.text)}</span><span class="pfill" data-fill="${x.id}" title="Tirer pour étirer sur d’autres jours ou copier vers une autre personne" aria-hidden="true"></span>${k ? `<small>${esc(k.code)}</small>` : ''}${t && x.text ? `<small>${esc(x.text)}</small>` : ''}${t ? `<span class="pdel" data-act="plan-del" data-id="${x.id}" role="button" aria-label="Retirer du planning" title="Retirer du planning">×</span>` : ''}</button>`;
       })
       .join('')}
     ${pr && pr.note ? `<span class="pnote">${esc(pr.note)}</span>` : ''}</div>`;
@@ -584,9 +585,13 @@ VIEWS.planning = {
       const gr = gris.has(p.id);
       rows += `<tr class="${p.id === me ? 'me' : ''} ${gr ? 'pgris' : ''} ${g1 ? 'g1' : ''}"><th class="pn" style="--gc:${xlsGrp(g)}" title="${esc(persName(p))} · ${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}${gr ? (conge.includes(p) ? ' · absent cette semaine' : ' · filtré') : ''}"><span class="pn-t">${esc(nomTC(persName(p)))}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
     }
-    rows += PLAN_ROWS.map(
-      ([w, t, ic], i) =>
-        `<tr class="prow2 ${i ? '' : 'g1'}"><th class="pn">${icon(ic)}${t}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(w, d, null)}</td>`).join('')}</tr>`
+    // nacelles : une seule ligne fine quand aucune n'est réservée cette semaine
+    const nacVide = !db.plan.some(x => x.who === 'row:nacelle' && days.includes(x.date) && (x.tacheId || (x.text || '').trim())),
+      nacLibre = `<button type="button" class="pnac0" data-act="pm-cell" data-who="row:nacelle" data-date="${days.includes(today) ? today : days[0]}">${icon('shelf')}Nacelles : toutes libres cette semaine<span>Réserver</span></button>`;
+    rows += PLAN_ROWS.map(([w, t, ic], i) =>
+      w === 'row:nacelle' && nacVide
+        ? `<tr class="prow2 pnac ${i ? '' : 'g1'}"><td colspan="${nd + 1}">${nacLibre}</td></tr>`
+        : `<tr class="prow2 ${i ? '' : 'g1'}"><th class="pn">${icon(ic)}${t}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(w, d, null)}</td>`).join('')}</tr>`
     ).join('');
     /* Téléphone : toute la semaine en petites colonnes ; un toucher sur une case ouvre sa petite fenêtre (pm-cell) */
     const mcell = (who, d, p) => {
@@ -596,8 +601,10 @@ VIEWS.planning = {
         txt = items.map(x => {
           const t = x.tacheId ? get('taches', x.tacheId) : null;
           return t ? t.titre : x.text || '';
-        });
-      return `<button class="pmc ${pc ? 'k-' + pc[1] : ''} ${pc && items.length ? 'pclash' : ''} ${d === today ? 'today' : ''} ${items.length ? 'has' : ''} ${S.ppick ? 'pick' : ''}" data-act="pm-cell" data-who="${esc(who)}" data-date="${d}" aria-label="${esc(dayLbl(d))}${txt.length ? ' : ' + esc(txt.join(', ')) : ''}">${pc ? `<span class="pcode">${esc(pr.code)}</span>` : ''}${txt.length ? `<span class="pmt">${esc(txt[0])}</span>${txt.length > 1 ? `<small>+${txt.length - 1}</small>` : ''}` : ''}</button>`;
+        }),
+        t1 = items[0]?.tacheId ? get('taches', items[0].tacheId) : null,
+        m = t1 ? tMet(t1) : '';
+      return `<button class="pmc ${pc ? 'k-' + pc[1] : ''} ${pc && items.length ? 'pclash' : ''} ${d === today ? 'today' : ''} ${items.length ? 'has' : ''} ${m ? 'pm' : ''} ${S.ppick ? 'pick' : ''}" ${m ? `style="--mc:var(--m-${m})"` : ''} data-act="pm-cell" data-who="${esc(who)}" data-date="${d}" aria-label="${esc(dayLbl(d))}${txt.length ? ' : ' + esc(txt.join(', ')) : ''}">${pc ? `<span class="pcode">${esc(pr.code)}</span>` : ''}${txt.length ? `<span class="pmt">${esc(txt[0])}</span>${txt.length > 1 ? `<small>+${txt.length - 1}</small>` : ''}` : ''}</button>`;
     };
     planCell.pf = null;
     const myWk = me && getPers(me) && (niveau() < 1 ? !S.pallw : S.pmine);
@@ -616,9 +623,11 @@ VIEWS.planning = {
         }
         h +=
           '<div class="pmg">Général</div>' +
-          PLAN_ROWS.map(([w, t]) => `<div class="pmw"><span class="pn">${t}</span>${days.map(d => mcell(w, d, null)).join('')}</div>`).join(
-            ''
-          );
+          PLAN_ROWS.map(([w, t]) =>
+            w === 'row:nacelle' && nacVide
+              ? `<div class="pmw pnac">${nacLibre}</div>`
+              : `<div class="pmw"><span class="pn">${t}</span>${days.map(d => mcell(w, d, null)).join('')}</div>`
+          ).join('');
         return h;
       })()}</div>`;
     loadPrev(); // météo de la semaine, dans les titres des jours
