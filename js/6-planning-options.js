@@ -84,7 +84,9 @@ const presOf = (p, iso) => {
   if (!P) return null;
   const e = P.byNom.get(String(p.nom || '').toUpperCase());
   if (!e) return null;
-  return {code: e.planning?.[iso] || '', note: e.commentaires?.[iso] || ''};
+  // commentaires du fichier Excel : seulement pour FE (formation externe, ce qu'ils font) — Thomas, décembre 2026
+  const code = e.planning?.[iso] || '';
+  return {code, note: String(code).trim().toUpperCase() === 'FE' ? e.commentaires?.[iso] || '' : ''};
 };
 const isoAdd = (iso, n) => {
   const d = new Date(iso + 'T12:00:00');
