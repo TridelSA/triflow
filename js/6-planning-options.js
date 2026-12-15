@@ -1116,7 +1116,7 @@ function planInline(pc, who, date, item, pit) {
         try {
           persist(ta.value.trim());
         } catch (e) {}
-    }, 350);
+    }, 700);
   });
   const save = () => {
     if (done) return false;

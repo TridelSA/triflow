@@ -668,7 +668,11 @@ async function startCloud(quiet = false) {
     CLOUD.sb
       .channel('docs')
       .on('postgres_changes', {event: '*', schema: 'public', table: 'docs'}, ev => CLOUD.applyRemote(ev))
-      .subscribe();
+      .subscribe(st => {
+        const was = CLOUD.live;
+        CLOUD.live = st === 'SUBSCRIBED';
+        if (CLOUD.live && was === false) catchUp(); // le direct revient : on rattrape ce qui a été manqué
+      });
     syncPlanning();
     setTimeout(maybeWelcome, 400);
     if (empty && localStorage.getItem(KEY))
@@ -726,24 +730,39 @@ addEventListener('resize', () =>
 /* Retour sur la page (veille, autre onglet, téléphone en poche) : le temps réel a pu décrocher.
    On relit ce qui a changé dans la base pendant l'absence (réglages du compte compris). */
 CLOUD.since = Date.now();
+/* Une seule relecture à la fois, abandonnée après 20 s : sinon, base lente = demandes qui s'empilent
+   et la base saturée (panne du 15.12.2026) */
 async function catchUp() {
-  if (!CLOUD.on || CLOUD.loading || CLOUD.offline || !CLOUD.sb) return;
-  const since = new Date(CLOUD.since - 120000).toISOString();
-  CLOUD.since = Date.now();
+  if (!CLOUD.on || CLOUD.loading || CLOUD.offline || !CLOUD.sb || CLOUD.cuBusy) return;
+  const since = new Date(CLOUD.since - 120000).toISOString(),
+    t0 = Date.now();
+  CLOUD.cuBusy = true;
   try {
-    const {data, error} = await CLOUD.sb.from('docs').select('collection,id,data,rev').neq('collection', 'journal').gt('updated_at', since);
+    let q = CLOUD.sb
+      .from('docs')
+      .select('collection,id,data,rev')
+      .neq('collection', 'journal')
+      .neq('collection', 'carte')
+      .gt('updated_at', since);
+    if (q.abortSignal && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) q = q.abortSignal(AbortSignal.timeout(20000));
+    const {data, error} = await q;
     if (error || !data) return;
+    CLOUD.since = t0;
     for (const r of data) CLOUD.applyRemote({eventType: 'UPDATE', new: r});
-  } catch (e) {}
+  } catch (e) {
+  } finally {
+    CLOUD.cuBusy = false;
+  }
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') CLOUD.hiddenAt = Date.now();
   else if (Date.now() - (CLOUD.hiddenAt || Date.now()) > 20000) catchUp();
 });
-/* Planning partagé : si le direct décroche, on relit quand même la base toutes les 10 s sur la page Planning */
+/* Planning partagé : seulement si le direct (temps réel) est coupé, on relit la base une fois par minute
+   sur la page Planning (avant : toutes les 10 s sur chaque écran, ce qui a saturé la base le 15.12.2026) */
 setInterval(() => {
-  if (CLOUD.on && CLOUD.sb && !CLOUD.loading && !document.hidden && S.view === 'planning') catchUp();
-}, 10000);
+  if (CLOUD.on && CLOUD.sb && !CLOUD.live && !CLOUD.loading && !document.hidden && S.view === 'planning') catchUp();
+}, 60000);
 addEventListener('focus', () => {
   if (Date.now() - CLOUD.since > 5 * 60000) catchUp();
 });
