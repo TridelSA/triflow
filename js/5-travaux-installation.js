@@ -1511,7 +1511,7 @@ function lsRowHTML(t) {
   return `<li class="ls-r ${open ? '' : 'done'} ${hi && open ? 'hi' : ''}">
     <button class="ls-ck" data-act="ls-done" data-id="${t.id}" role="checkbox" aria-checked="${!open}" aria-label="${open ? 'Fait' : 'Pas encore fait'} : ${esc(t.titre)}" title="${open ? 'C’est fait' : 'Remettre à faire'}">${icon('check')}</button>
     <div class="ls-m"><p class="ls-t">${hi && open ? '<span class="chip prio bad">Urgent</span> ' : ''}${esc(t.titre)}</p>
-      <p class="ls-s">${[t.lieu ? `<span>${esc(t.lieu)}</span>` : '', t.ajout ? `<span>noté le ${fmtD(t.ajout)}</span>` : '', open ? '' : `<span>fait le ${fmtD(lsDone(t))}</span>`, k ? `<span class="ls-k">${machLbl(k)}</span>` : '', pl && open ? `<span class="ls-p">au planning le ${fmtD(pl.date)}</span>` : ''].filter(Boolean).join('')}</p>
+      <p class="ls-s">${[t.lieu ? `<span>${esc(t.lieu)}</span>` : '', t.ajout ? `<span>noté le ${fmtD(t.ajout)}</span>` : '', open && t.prochaine ? `<span>pour le ${fmtD(t.prochaine)}</span>` : '', open ? '' : `<span>fait le ${fmtD(lsDone(t))}</span>`, k ? `<span class="ls-k">${machLbl(k)}</span>` : '', pl && open ? `<span class="ls-p">au planning le ${fmtD(pl.date)}</span>` : ''].filter(Boolean).join('')}</p>
       ${t.description ? `<p class="ls-d">${esc(t.description)}</p>` : ''}</div>
     <span class="ls-a">${toolBtn(['ls-edit', 'Modifier (lieu, machine, urgence…)', 'edit', {id: t.id}])}${niveau() >= 1 && open ? toolBtn(['ls-gmao', 'Passer dans la GMAO (travail avec rapport)', 'arrow', {id: t.id}]) : ''}</span></li>`;
 }
