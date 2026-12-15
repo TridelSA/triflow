@@ -663,7 +663,7 @@ const HL_ON = new Map(); // élément -> {h: figure montée, sig: données utili
  *  meuble = 'rayon' (rayonnage C45A) ou 'armoire' (« Armoire F (informatique) / F5 ») ;
  *  rang = 'bac', 'palette' (sur palette à cadre CFF) ou 'vrac'. */
 function lieuAuto(l) {
-  const parts = pathOf(l).map(x => String(x).trim()),
+  const parts = lieuParts(l),
     txt = parts.join(' / ');
   const meuble = /r[âa]telier/i.test(txt) ? 'ratelier' : /armoire/i.test(txt) ? 'armoire' : etgParse0(parts) ? 'rayon' : '',
     p = etgParse0(parts) || armParse0(parts);
@@ -882,7 +882,7 @@ function ltParse(l) {
   };
 }
 function etgParse1(l) {
-  const parts = pathOf(l).map(x => String(x).trim());
+  const parts = lieuParts(l);
   const mb = lieuKind(l).meuble;
   if (salleLect(l.salleId) === 'lettre' && !['armoire', 'ratelier'].includes(mb)) {
     const t = ltParse(l);
@@ -1009,7 +1009,16 @@ function etgRows0(ls) {
   // (une seule rangée par lettre et par local), en étagères supplémentaires.
   // un emplacement qui n'est que le local lui-même (chemin vide : « dans le local », sans place précise) n'est pas une étagère :
   // ni dessiné, ni sur le plan, seulement listé (Thomas, décembre 2026 : « une étagère qui n'existe pas qui porte le nom du local »)
-  const seul = l => !pathOf(l).some(x => String(x).trim()) && !l.meuble,
+  // de même, un emplacement au nom seul (« Sol », « Établi », « Coin ») sans code d'étagère ni meuble choisi : il aurait fini sur
+  // une fausse étagère au nom du local (Thomas, décembre 2026, après une capture d'E1.21) : listé seulement
+  const seul = l => {
+      if (l.meuble) return false;
+      const parts = lieuParts(l);
+      if (!parts.length) return true;
+      if (parts.length > 1 || CONT_RE.test(parts[0])) return false;
+      const c = etgParse(l);
+      return !(c && !c.arm && /^[A-Za-z]$/.test(c.row));
+    },
     horsEtg = l => isStatut(l) || seul(l);
   const gen = etgGen(rest.filter(l => !horsEtg(l))).filter(G => {
     const R =
@@ -1040,22 +1049,27 @@ function etgRows0(ls) {
 /** Dessin automatique des emplacements sans code d'étagère reconnu (ex. « Étagère 3 / Bac 12 », « Sol ») :
  *  regroupés par local et par première partie du chemin, puis rangés dans l'ordre sur des étagères de 4 étages,
  *  2 caisses par étage, de gauche à droite et de bas en haut (80 par dessin au plus). */
+/** Parties du chemin d'un emplacement, sans un premier morceau qui répète le local (« E1.21 / Sol » = « Sol ») */
+function lieuParts(l) {
+  const parts = pathOf(l)
+      .map(x => String(x).trim())
+      .filter(Boolean),
+    n = x => norm(x).replace(/[\s.\-_]/g, '');
+  let s = null;
+  try {
+    s = parts.length ? getSalle(l.salleId) : null;
+  } catch (e) {}
+  if (s && parts.length && [salleCode(s), s.nom].some(v => v && n(v) === n(parts[0]))) parts.shift();
+  return parts;
+}
 function etgGen(ls) {
   const by = new Map();
   for (const l of ls) {
-    const parts = pathOf(l)
-        .map(x => String(x).trim())
-        .filter(Boolean),
+    const parts = lieuParts(l),
       c = etgParse(l),
       // un container (« container analyses fumées ») : du matériel rangé dedans, c'est un meuble à lui seul
       cont = CONT_RE.test(parts[0] || ''),
-      name = cont
-        ? parts[0]
-        : c && !c.arm && /^[A-Za-z]$/.test(c.row)
-          ? c.row
-          : parts.length > 1
-            ? parts[0]
-            : salleCode(getSalle(l.salleId)) || 'Emplacements',
+      name = cont ? parts[0] : c && !c.arm && /^[A-Za-z]$/.test(c.row) ? c.row : parts[0] || 'Emplacements',
       k = l.salleId + '|~' + name;
     if (!by.has(k)) by.set(k, {name, cont, salleId: l.salleId, ls: []});
     by.get(k).ls.push({l, code: parts.join(' / ') || lieuCode(l), short: (parts.length > 1 ? parts.slice(1) : parts).join(' / ')});
@@ -1217,7 +1231,13 @@ function etgStage(R, focus, rest, cls = '', delay = 0, before = '') {
   }
   // pas d'étage vide en bas (Thomas, décembre 2026, R0.40 A : A1x sans stock, les palettes flottaient) : le dessin commence
   // au plus bas étage occupé, comme il s'arrête au plus haut ; les codes et « étage 2 » restent les vrais. L'armoire garde ses étages.
-  const lo = Math.min(...R.units.flatMap(u => Object.keys(u.lvs).filter(k => u.lvs[k].length).map(Number))),
+  const lo = Math.min(
+      ...R.units.flatMap(u =>
+        Object.keys(u.lvs)
+          .filter(k => u.lvs[k].length)
+          .map(Number)
+      )
+    ),
     b = R.arm || !isFinite(lo) ? (R.b ?? 1) : Math.max(R.b ?? 1, lo),
     rows =
       Math.max(
