@@ -2009,7 +2009,7 @@ async function loadMeteo() {
   const day = todayISO();
   if ((METEO?.day === day && Date.now() - METEO.at < 3600e3) || meteoBusy) return;
   try {
-    const c = JSON.parse(localStorage.getItem('tf-meteo') || 'null');
+    const c = JSON.parse(localStorage.getItem('tf-meteo2') || 'null');
     if (c?.day === day && Date.now() - c.at < 3600e3) {
       METEO = c;
       return headBand();
@@ -2018,7 +2018,7 @@ async function loadMeteo() {
   meteoBusy = true;
   try {
     const r = await fetch(
-      'https://api.open-meteo.com/v1/forecast?latitude=46.52&longitude=6.63&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&current=weather_code,is_day&timezone=Europe%2FZurich&forecast_days=1'
+      'https://api.open-meteo.com/v1/forecast?latitude=46.52&longitude=6.63&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&current=weather_code,is_day&timezone=Europe%2FZurich&forecast_days=1&models=meteoswiss_icon_ch2' // modèle de MétéoSuisse
     );
     const j = await r.json();
     METEO = {
@@ -2033,7 +2033,7 @@ async function loadMeteo() {
       sunset: j.daily.sunset?.[0]?.slice(11, 16)
     };
     try {
-      localStorage.setItem('tf-meteo', JSON.stringify(METEO));
+      localStorage.setItem('tf-meteo2', JSON.stringify(METEO));
     } catch (e) {}
     headBand();
   } catch (e) {

@@ -240,7 +240,7 @@ const ACT = {
     go('taches');
   },
   'plan-print'(d) {
-    if (d.f === 'a3' && !d.ok) return planCheckDialog();
+    // plus de vérification ni de « semaine prête » avant d'imprimer (retirées à la demande de Thomas, décembre 2026)
     const a3 = d.f === 'a3';
     document.body.classList.add('land');
     document.body.classList.toggle('a3', a3);

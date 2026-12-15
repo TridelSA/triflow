@@ -404,7 +404,7 @@ let PREV = null,
 async function loadPrev() {
   if (prevBusy || (PREV && Date.now() - PREV.at < 3 * 3600e3)) return;
   try {
-    const c = JSON.parse(localStorage.getItem('tf-prev') || 'null');
+    const c = JSON.parse(localStorage.getItem('tf-prev2') || 'null');
     if (c && Date.now() - c.at < 3 * 3600e3) {
       PREV = c;
       return;
@@ -428,6 +428,29 @@ async function loadPrev() {
         wind: D.wind_speed_10m_max[i]
       };
     });
+    /* Les 5 premiers jours : le modèle de MétéoSuisse (ICON-CH2, maillage de 2 km, fait pour le relief suisse), plus juste que le modèle
+       mondial (demande de Thomas, décembre 2026) ; au-delà, le modèle mondial et la tendance */
+    try {
+      const M = (
+        await (
+          await fetch(
+            'https://api.open-meteo.com/v1/forecast?latitude=46.52&longitude=6.63&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max&timezone=Europe%2FZurich&forecast_days=6&models=meteoswiss_icon_ch2'
+          )
+        ).json()
+      ).daily;
+      M.time.forEach((t, i) => {
+        if (M.weather_code[i] == null || M.temperature_2m_max[i] == null) return;
+        days[t] = {
+          code: M.weather_code[i],
+          max: M.temperature_2m_max[i],
+          min: M.temperature_2m_min[i],
+          pp: M.precipitation_probability_max[i] ?? days[t]?.pp ?? 0,
+          mm: M.precipitation_sum[i] ?? days[t]?.mm ?? 0,
+          wind: M.wind_speed_10m_max[i] ?? days[t]?.wind ?? null,
+          ms: 1
+        };
+      });
+    } catch (e) {}
     // Au-delà de 16 jours : tendance (51 calculs de la prévision saisonnière, jusqu'à 5 semaines), moins sûre, marquée t:1
     try {
       const T = (
@@ -461,7 +484,7 @@ async function loadPrev() {
     } catch (e) {}
     PREV = {at: Date.now(), days};
     try {
-      localStorage.setItem('tf-prev', JSON.stringify(PREV));
+      localStorage.setItem('tf-prev2', JSON.stringify(PREV));
     } catch (e) {}
     if (S.view === 'planning' || S.view === 'accueil') render();
   } catch (e) {
@@ -593,18 +616,18 @@ VIEWS.planning = {
         lastG = g;
         lastEq = null;
       }
-      if (eq && eq !== lastEq && lastEq !== null) rows += `<tr class="peq"><td colspan="${nd + 1}"></td></tr>`;
+      if (eq && eq !== lastEq && lastEq !== null) rows += `<tr class="peq"><th class="ppc"></th><td colspan="${nd + 1}"></td></tr>`;
       lastEq = eq || lastEq;
       const gr = gris.has(p.id);
-      rows += `<tr class="${p.id === me ? 'me' : ''} ${gr ? 'pgris' : ''} ${g1 ? 'g1' : ''}"><th class="pn" style="--gc:${xlsGrp(g)}" title="${esc(persName(p))} · ${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}${gr ? (conge.includes(p) ? ' · absent cette semaine' : ' · filtré') : ''}"><span class="pn-t">${esc(nomTC(persName(p)))}</span>${planPrBtn(p, mon)}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
+      rows += `<tr class="${p.id === me ? 'me' : ''} ${gr ? 'pgris' : ''} ${g1 ? 'g1' : ''}"><th class="ppc">${planPrBtn(p, mon)}</th><th class="pn" style="--gc:${xlsGrp(g)}" title="${esc(persName(p))} · ${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}${gr ? (conge.includes(p) ? ' · absent cette semaine' : ' · filtré') : ''}"><span class="pn-t">${esc(nomTC(persName(p)))}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
     }
     // nacelles : une seule ligne fine quand aucune n'est réservée cette semaine
     const nacVide = !db.plan.some(x => x.who === 'row:nacelle' && days.includes(x.date) && (x.tacheId || (x.text || '').trim())),
       nacLibre = `<button type="button" class="pnac0" data-act="pm-cell" data-who="row:nacelle" data-date="${days.includes(today) ? today : days[0]}">${icon('shelf')}Nacelles : toutes libres cette semaine<span>Réserver</span></button>`;
     rows += PLAN_ROWS.map(([w, t, ic], i) =>
       w === 'row:nacelle' && nacVide
-        ? `<tr class="prow2 pnac ${i ? '' : 'g1'}"><td colspan="${nd + 1}">${nacLibre}</td></tr>`
-        : `<tr class="prow2 ${i ? '' : 'g1'}"><th class="pn">${icon(ic)}${t}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(w, d, null)}</td>`).join('')}</tr>`
+        ? `<tr class="prow2 pnac ${i ? '' : 'g1'}"><th class="ppc"></th><td colspan="${nd + 1}">${nacLibre}</td></tr>`
+        : `<tr class="prow2 ${i ? '' : 'g1'}"><th class="ppc"></th><th class="pn">${icon(ic)}${t}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(w, d, null)}</td>`).join('')}</tr>`
     ).join('');
     /* Téléphone : toute la semaine en petites colonnes ; un toucher sur une case ouvre sa petite fenêtre (pm-cell) */
     const mcell = (who, d, p) => {
@@ -650,12 +673,7 @@ VIEWS.planning = {
           const n = planSideCount(days, ppl);
           return n ? ` <span class="badge">${n}</span>` : '';
         })()}</button>
-        <button class="btn primary" data-act="plan-print" data-f="a3" title="Imprimer la semaine sur une feuille A3 paysage">${icon('printer')}Imprimer A3</button>${(() => {
-          const r = db.reglages.planPret?.[mon];
-          return r
-            ? `<span class="chip ok plan-ready" title="Imprimée le ${fmtDT(r.at)}">${icon('check')}Prête${getPers(r.by) ? ' · ' + esc(getPers(r.by).nom) : ''}</span>`
-            : '';
-        })()}</div></header>
+        <button class="btn primary" data-act="plan-print" data-f="a3" title="Imprimer la semaine sur une feuille A3 paysage">${icon('printer')}Imprimer A3</button></div></header>
       ${P && !P.loading && !P.byNom.size ? '<p class="hint ptip">Présences indisponibles (Planning Tridel non joignable)</p>' : ''}
       ${(() => {
         const l = planClashes(days[0], days[nd - 1]);
@@ -666,7 +684,7 @@ VIEWS.planning = {
               .join('<br>')}${l.length > 6 ? `<br>et ${nbs(l.length - 6, 'autre', 'autres')}` : ''}</span></div></div>`
           : '';
       })()}
-      <div class="pwrap ${S.pside ? '' : 'noside'}"><div class="wkgrid-wrap"><table class="wkgrid"><thead><tr><th></th>${days.map((d, i) => `<th class="${d === today ? 'today' : ''}"><span class="pth"><span class="pth-d">${DAYN[i]}<small>${+d.slice(8)}.${d.slice(5, 7)}</small></span>${prevOf(d) ? `<span class="pth-wx" title="${prevOf(d).t ? 'Tendance, moins sûre · ' : ''}${esc(WX_L[wxKind(prevOf(d).code)])} · pluie ${prevOf(d).pp} %${prevOf(d).wind != null ? ` · vent ${Math.round(prevOf(d).wind)} km/h` : ''}"${prevOf(d).t ? ' data-t="1"' : ''}>${wxIcon(prevOf(d).code, 26)}<span class="pth-t"><span><b>${Math.round(prevOf(d).max)}°</b> ${Math.round(prevOf(d).min)}°</span><small>${prevOf(d).pp} %</small></span></span>` : ''}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${S.pside ? planSideHTML(days, ppl) : ''}</div>
+      <div class="pwrap ${S.pside ? '' : 'noside'}"><div class="wkgrid-wrap"><table class="wkgrid"><thead><tr><th class="ppc"></th><th></th>${days.map((d, i) => `<th class="${d === today ? 'today' : ''}"><span class="pth"><span class="pth-d">${DAYN[i]}<small>${+d.slice(8)}.${d.slice(5, 7)}</small></span>${prevOf(d) ? `<span class="pth-wx" title="${prevOf(d).t ? 'Tendance, moins sûre · ' : ''}${esc(WX_L[wxKind(prevOf(d).code)])} · pluie ${prevOf(d).pp} %${prevOf(d).wind != null ? ` · vent ${Math.round(prevOf(d).wind)} km/h` : ''}"${prevOf(d).t ? ' data-t="1"' : ''}>${wxIcon(prevOf(d).code, 26)}<span class="pth-t"><span><b>${Math.round(prevOf(d).max)}°</b> ${Math.round(prevOf(d).min)}°</span><small>${prevOf(d).pp} %</small></span></span>` : ''}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${S.pside ? planSideHTML(days, ppl) : ''}</div>
       <div class="pmobile">${mobile}</div>`;
   },
   list: () => '',
@@ -757,49 +775,6 @@ function myWeekHTML(me, days) {
     .join('')}</div>`;
 }
 /* Travaux pas encore placés cette semaine, pour les personnes affichées, à glisser dans une case */
-/* Avant d'imprimer : ce qui manque dans la semaine, puis « semaine prête » */
-function planCheckDialog() {
-  const mon = S.pweek || planWeek(),
-    days = Array.from({length: 5}, (_, i) => isoAdd(mon, i)),
-    ppl = planPeople(),
-    conge = planPeople.conge || [];
-  const wk = planSideTasks(days, ppl).filter(t => pKey(t, days[0], days[4]) === 'semaine');
-  const abs = planClashes(days[0], isoAdd(mon, 6));
-  const empty = ppl.filter(
-    p => days.some(d => isDispo(presOf(p, d)?.code)) && !db.plan.some(x => x.who === p.id && x.date >= days[0] && x.date <= days[4])
-  );
-  const names = l =>
-    l
-      .slice(0, 12)
-      .map(p => esc(p.nom))
-      .join(', ') + (l.length > 12 ? ` et ${nbs(l.length - 12, 'autre', 'autres')}` : '');
-  const titles = l =>
-    l
-      .slice(0, 5)
-      .map(t => `<li>${mdot(tMet(t))}${esc(t.titre)}</li>`)
-      .join('') + (l.length > 5 ? `<li class="muted">et ${nbs(l.length - 5, 'autre', 'autres')}</li>` : '');
-  const row = (ok, tone, txt, more = '') =>
-    `<div class="pc-row ${ok ? 'ok' : tone}"><span class="pc-i">${ok ? icon('check') : '!'}</span><div><b>${txt}</b>${more}</div></div>`;
-  dialog({
-    title: `Semaine ${isoWeek(mon)} : avant d’imprimer`,
-    saveLabel: `${icon('printer')}Imprimer A3`,
-    body: `<div class="pcheck">
-      ${row(!abs.length, 'bad', abs.length ? `${nbs(abs.length, 'chose prévue', 'choses prévues')} pour une personne absente` : 'Personne d’absent n’a de travail prévu', abs.length ? `<p>${abs.slice(0, 8).map(clashTxt).join('<br>')}</p>` : '')}
-      ${row(!wk.length, 'warn', wk.length ? `${wk.length} travail${wk.length > 1 ? 'x' : ''} prévu${wk.length > 1 ? 's' : ''} cette semaine, pas encore placé${wk.length > 1 ? 's' : ''}` : 'Les travaux de la semaine sont placés', wk.length ? `<ul>${titles(wk)}</ul>` : '')}
-      ${row(!empty.length, 'warn', empty.length ? `${empty.length} personne${empty.length > 1 ? 's' : ''} disponible${empty.length > 1 ? 's' : ''} sans rien de prévu` : 'Tout le monde a quelque chose de prévu', empty.length ? `<p>${names(empty)}</p>` : '')}
-      ${conge.length ? row(true, '', `Pas disponibles cette semaine : ${conge.length}`, `<p>${names(conge)}</p>`) : ''}</div>
-      <p class="hint">Vous pouvez imprimer quand même. La semaine sera notée « prête ».</p>`,
-    onSave() {
-      tx(() => {
-        db.reglages.planPret = {...(db.reglages.planPret || {}), [mon]: {at: new Date().toISOString(), by: meId() || ''}};
-      });
-      setTimeout(() => {
-        render();
-        ACT['plan-print']({f: 'a3', ok: '1'});
-      }, 60);
-    }
-  });
-}
 function planSideTasks(days, ppl) {
   const end = days[days.length - 1],
     start = days[0],
