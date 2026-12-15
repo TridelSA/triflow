@@ -653,6 +653,7 @@ async function startCloud(quiet = false) {
     CLOUD.on = true;
     CLOUD.warming = false;
     db = migrate(d);
+    prefFlush();
     if (empty) db.meta.demo = false;
     S.pside = pref('pside', S.pside);
     CLOUD.auto = true;
@@ -704,6 +705,7 @@ async function goOffline(pend) {
   db = migrate(pend?.db || base);
   CLOUD.on = true;
   CLOUD.warming = false;
+  prefFlush();
   CLOUD.offline = true;
   hideGate();
   applyHash();
@@ -1050,8 +1052,25 @@ function helpDialog(open = 0) {
    1) le lire avec pref('nom', défaut), 2) l'écrire avec setPref('nom', valeur), 3) le décrire dans PREFS (Options › Mon compte). */
 const meKey = () => String(CLOUD.user?.email || 'local').toLowerCase();
 const myPrefs = () => db.reglages.comptes?.[meKey()] || {};
-const pref = (k, def) => myPrefs()[k] ?? def;
+/* Pendant le chargement de la base (CLOUD.warming), un réglage personnel ne doit pas être refusé
+   (« Un instant : mise à jour… » en masquant les absents, décembre 2026, Thomas) : il vaut tout de suite
+   et il est enregistré dès que la base est chargée (prefFlush). */
+let PREF_WAIT = {};
+const pref = (k, def) => (k in PREF_WAIT ? PREF_WAIT[k] : myPrefs()[k]) ?? def;
+function prefFlush() {
+  const w = PREF_WAIT;
+  PREF_WAIT = {};
+  for (const k in w)
+    try {
+      setPref(k, w[k]);
+    } catch (e) {}
+}
 function setPref(k, v) {
+  if (CLOUD.warming) {
+    PREF_WAIT[k] = v;
+    return;
+  }
+  delete PREF_WAIT[k];
   if (JSON.stringify(myPrefs()[k]) === JSON.stringify(v)) return;
   tx(() => {
     const all = (db.reglages.comptes = {...(db.reglages.comptes || {})}),
