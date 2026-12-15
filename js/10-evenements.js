@@ -1032,7 +1032,14 @@ const FORMS = {
       .map(x => x.replace(/\s+/g, ' ').trim())
       .filter(Boolean);
     if (!l.length) return;
-    lsAdd(f.dataset.k, l);
+    const v = n => String(f[n]?.value || '').trim();
+    lsAdd(f.dataset.k, l, {lieu: v('lieu'), ajout: v('ajout'), pour: v('pour'), urg: !!f.urg?.checked, rem: v('rem')});
+    // on garde « Où ? » (souvent plusieurs travaux au même endroit), le reste repart à zéro
+    f.t.value = '';
+    if (f.rem) f.rem.value = '';
+    if (f.pour) f.pour.value = '';
+    if (f.urg) f.urg.checked = false;
+    if (f.ajout) f.ajout.value = todayISO();
     render();
     $('#ls-new')?.focus();
     toast(l.length > 1 ? `${l.length} travaux ajoutés` : 'Ajouté à la liste', '', true);

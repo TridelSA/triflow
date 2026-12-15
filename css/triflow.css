@@ -3784,8 +3784,15 @@ html[data-big]{font-size:115%}
 .ls-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ls-top .fbar{margin:0}
 .ls-q{flex:1 1 220px;max-width:360px}
-.ls-add{display:flex;gap:8px}
-.ls-add input{flex:1;min-width:0}
+.ls-add{display:flex;flex-direction:column;gap:8px}
+.ls-a1{display:flex;gap:8px}
+.ls-x{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
+.ls-x label{display:flex;flex-direction:column;gap:2px;font-size:.78rem;color:var(--muted);margin:0}
+.ls-x input{font-size:.88rem;padding:6px 8px}
+.ls-x input[name=lieu]{width:180px}.ls-x .ls-rq{flex:1;min-width:160px}
+.ls-x .ls-u{flex-direction:row;align-items:center;gap:6px;padding-bottom:8px;font-size:.88rem;color:inherit}
+@media (max-width:760px){.ls-x{display:none}.ls-add:focus-within .ls-x{display:grid;grid-template-columns:1fr 1fr}.ls-x input[name=lieu]{width:auto}.ls-x .ls-rq{grid-column:1/-1}}
+.ls-a1 input{flex:1;min-width:0}
 .ls-l{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .ls-r{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;padding:10px 4px;border-bottom:1px solid var(--line)}
 .ls-r.hi{box-shadow:inset 3px 0 0 var(--bad)}

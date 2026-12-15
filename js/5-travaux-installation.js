@@ -1559,13 +1559,18 @@ VIEWS.listes = {
     )}</div>`;
     return `${head}<div class="ls-page">${wtabs()}
       <div class="ls-top">${bar}<input class="ls-q search" type="search" placeholder="Rechercher dans la liste…" value="${esc(S.q.listes || '')}" data-search="listes" data-opt4="1" aria-label="Rechercher dans la liste"></div>
-      <form class="ls-add" data-form="ls-add" data-k="${esc(k)}"><input id="ls-new" name="t" placeholder="Ajouter un travail à la liste ${esc(lsName(k))}…" autocomplete="off" aria-label="Nouveau travail"><button class="btn primary">${icon('plus')}Ajouter</button></form>
+      <form class="ls-add" data-form="ls-add" data-k="${esc(k)}"><div class="ls-a1"><input id="ls-new" name="t" placeholder="Ajouter un travail à la liste ${esc(lsName(k))}…" autocomplete="off" aria-label="Nouveau travail"><button class="btn primary">${icon('plus')}Ajouter</button></div>
+        <div class="ls-x"><label>Où ?<input name="lieu" list="ls-lieux" placeholder="Étage, local…" autocomplete="off"></label><label>Noté le<input type="date" name="ajout" value="${todayISO()}"></label><label>À faire pour le<input type="date" name="pour"></label><label class="ls-u"><input type="checkbox" name="urg">Urgent</label><label class="ls-rq">Remarque<input name="rem" placeholder="Facultatif" autocomplete="off"></label></div>
+        <datalist id="ls-lieux">${[...new Set(all.map(t => t.lieu).filter(Boolean))]
+          .sort(coll.compare)
+          .map(x => `<option value="${esc(x)}">`)
+          .join('')}</datalist></form>
       ${rows.length ? `<ul class="ls-l">${rows.map(lsRowHTML).join('')}</ul>` : `<p class="muted ls-none">${v === 'fait' ? 'Rien de fait pour l’instant' : 'Rien à faire dans cette liste'}</p>`}
       <p class="hint ls-foot">${nOpen} ${plural(nOpen, 'travail à faire', 'travaux à faire')} · les lignes se placent au planning depuis le panneau « Listes de travaux »</p></div>`;
   }
 };
 /** Nouvelle ligne dans une liste (même métier, même équipe que les autres lignes). */
-function lsAdd(k, titres) {
+function lsAdd(k, titres, o = {}) {
   const met = k.startsWith('x:') ? '' : k,
     g = met ? db.listes.groupes.find(x => metOf(x) === met && db.personnes.some(p => p.groupe === x && p.actif !== false && live(p))) : '',
     ids = [];
@@ -1578,17 +1583,17 @@ function lsAdd(k, titres) {
         actif: true,
         kind: 'petit',
         titre,
-        description: '',
+        description: o.rem || '',
         points: [],
         kksId: '',
         met,
-        lieu: '',
+        lieu: o.lieu || '',
         assign: {type: 'groupe', v: g || ''},
         freq: {n: 1, unite: 'once'},
-        prochaine: '',
-        prio: 'normale',
+        prochaine: o.pour || '',
+        prio: o.urg ? 'haute' : 'normale',
         rapport: 'oui',
-        ajout: todayISO(),
+        ajout: o.ajout || todayISO(),
         src: 'xl:' + (met || k.slice(2)) + '|' + id
       });
     }
