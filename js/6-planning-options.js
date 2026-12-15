@@ -1971,30 +1971,41 @@ function planSheetHTML() {
 }
 
 /* Options rangées par groupes. '@kks' = lien vers la page Installation. Administration : cadres seulement. */
+/* Menu des options (décembre 2026, revu pour Thomas) : groupe = [titre, pages, niveau minimum] ;
+   page = [clé, libellé, icône, niveau minimum de la page] */
 const OPT_GROUPS = [
-  ['Moi', [['compte', 'Mon compte', 'person']]],
+  [
+    'Moi',
+    [
+      ['compte', 'Mon compte', 'person'],
+      ['affichage', 'Affichage', 'sliders']
+    ]
+  ],
+  [
+    'Le magasin',
+    [
+      ['lieux', 'Emplacements', 'shelf'],
+      ['rayons', 'Dessin des rayons', 'box', 1],
+      ['plans', 'Plan des locaux', 'home', 1],
+      ['etiquettes', 'Étiquettes & QR', 'qr'],
+      ['fournisseurs', 'Fournisseurs', 'truck', 1]
+    ]
+  ],
   [
     'L’usine',
     [
       ['@kks', 'Installation', 'plant'],
-      ['lieux', 'Emplacements', 'shelf'],
-      ['rayons', 'Dessin des rayons', 'shelf'],
-      ['dessins', 'Dessins des objets', 'box'],
-      ['plans', 'Plan des locaux', 'home'],
-      ['etiquettes', 'Étiquettes & QR', 'qr']
+      ['nacelles', 'Nacelles', 'calendar', 1]
     ]
   ],
   [
     'L’équipe',
     [
       ['personnes', 'Personnes', 'person'],
-      ['roles', 'Rôles', 'tag'],
-      ['fournisseurs', 'Fournisseurs', 'truck'],
-      ['nacelles', 'Nacelles', 'shelf']
+      ['roles', 'Rôles', 'tag']
     ],
     1
   ],
-  ['Réglages', [['listes', 'Listes', 'list']], 2],
   [
     'Administration',
     [
@@ -2004,9 +2015,19 @@ const OPT_GROUPS = [
     2
   ]
 ];
-const optGroups = () => OPT_GROUPS.filter(g => !g[2] || niveau() >= g[2]);
+const optGroups = () =>
+  OPT_GROUPS.filter(g => !g[2] || niveau() >= g[2])
+    .map(([t, items, n]) => [t, items.filter(x => !x[3] || niveau() >= x[3]), n])
+    .filter(g => g[1].length);
 /* Anciennes adresses de pages (liens, réglages gardés) */
-const OPT_ALIAS = {accueil: 'compte', connexion: 'compte', kks: 'historique'};
+const OPT_ALIAS = {
+  accueil: 'affichage',
+  apparence: 'affichage',
+  connexion: 'compte',
+  kks: 'historique',
+  dessins: 'rayons',
+  listes: 'personnes'
+};
 function optCur() {
   let k = OPT_ALIAS[S.opt] || S.opt;
   if (!optGroups().some(g => g[1].some(x => x[0] === k))) k = 'compte';
@@ -2039,12 +2060,10 @@ OPT.prefs = () => {
   return `<section class="opt-sec"><div class="head"><h2>Mes réglages</h2></div><div class="pad">
     <table class="tbl compact prefs-t"><tbody>${rows.map(([l, v]) => `<tr><th>${l}</th><td>${l === 'Qui je suis' ? esc(v) : v}</td></tr>`).join('')}</tbody></table></div></section>`;
 };
-/* Mon compte = qui je suis, mon accueil, connexion */
-OPT.compte = () => {
-  const c = OPT.connexion(),
-    i = c.indexOf('<section class="opt-sec"><div class="head"><h2>Connexion</h2>');
-  return (i < 0 ? OPT.accueil() + OPT.apparence() + c : c.slice(0, i) + OPT.accueil() + OPT.apparence() + c.slice(i)) + OPT.prefs();
-};
+/* Mon compte = qui je suis, connexion */
+OPT.compte = () => OPT.connexion();
+/* Affichage = apparence, taille du texte, ma page d'accueil, tous mes réglages */
+OPT.affichage = () => OPT.apparence() + OPT.accueil() + OPT.prefs();
 /* Mon accueil : réglages personnels de la page d'accueil */
 OPT.accueil = () =>
   `<section class="opt-sec"><div class="head"><h2>Ma page d’accueil</h2></div><div class="pad"><div class="acc-plan">${accPlanSelect()}</div></div></section>`;
@@ -2193,7 +2212,9 @@ function rayList() {
     (a, b) => coll.compare(salleCode(getSalle(a.salleId)), salleCode(getSalle(b.salleId))) || coll.compare(a.row, b.row)
   );
 }
-OPT.rayons = () => {
+/* Dessin des rayons : lecture des codes par rangée, puis dessins des objets (une seule page) */
+OPT.rayons = () => OPT.rayons0() + OPT.dessins();
+OPT.rayons0 = () => {
   const L = rayList(),
     edit = niveau() >= 1,
     cur = L.find(x => x.k === S.rayK) || L[0];
@@ -2291,7 +2312,8 @@ function optKksTable(rows) {
       ''
     )}</tbody></table></div>${rows.length > 300 ? `<p class="list-note" style="padding:10px 18px">${rows.length} équipements : filtrez pour affiner.</p>` : ''}`;
 }
-OPT.personnes = () => {
+OPT.personnes = () => OPT.pers0() + (canDel() ? listBlock('groupes', 'Groupes de personnes', 'Les mêmes que sur le Planning Tridel') : '');
+OPT.pers0 = () => {
   const g = S.optGrp || '';
   const rows = db.personnes.filter(p => live(p) && (!g || p.groupe === g)).sort((a, b) => b.actif - a.actif || persSort(a, b)),
     pArch = db.personnes.filter(p => p.arch).sort(persSort);
@@ -2600,18 +2622,15 @@ OPT.connexion = () => {
       : ''
   }`;
 };
-OPT.listes = () => {
-  const block = (
-    key,
-    title,
-    hint
-  ) => `<div><h3 title="${esc(hint)}">${title}</h3><div class="chips">${db.listes[key].map((v, i) => `<span class="c">${esc(v)}<button class="icon-btn" data-act="list-del" data-list="${key}" data-i="${i}" aria-label="Retirer ${esc(v)}">×</button></span>`).join('')}</div>
-    <form class="inline-form" data-form="list-add" data-list="${key}"><input name="v" placeholder="Ajouter…" aria-label="Ajouter à ${title}"><button class="btn">Ajouter</button></form></div>`;
-  return `<section class="opt-sec"><div class="head"><h2>Listes</h2></div><div class="pad"><div class="lists">
-    ${block('unites', 'Unités', 'pce, m, kg…')}
-    ${block('groupes', 'Groupes de personnes', 'Les mêmes que sur le Planning Tridel.')}</div></div></section>`;
-};
-OPT.etiquettes = () => `<section class="opt-sec"><div class="head"><h2>Étiquettes & QR codes</h2></div>
+/* Petite liste modifiable (unités, groupes) : réservée aux cadres */
+const listBlock = (key, title, hint) =>
+  `<section class="opt-sec"><div class="head"><h2>${title}</h2></div><div class="pad"><p class="hint">${esc(hint)}</p><div class="chips">${db.listes[key].map((v, i) => `<span class="c">${esc(v)}<button class="icon-btn" data-act="list-del" data-list="${key}" data-i="${i}" aria-label="Retirer ${esc(v)}">×</button></span>`).join('')}</div>
+    <form class="inline-form" data-form="list-add" data-list="${key}"><input name="v" placeholder="Ajouter…" aria-label="Ajouter à ${title}"><button class="btn">Ajouter</button></form></div></section>`;
+OPT.listes = () =>
+  listBlock('unites', 'Unités des pièces', 'pce, m, kg…') +
+  listBlock('groupes', 'Groupes de personnes', 'Les mêmes que sur le Planning Tridel');
+OPT.etiquettes = () => OPT.etiq0() + (canDel() ? listBlock('unites', 'Unités des pièces', 'pce, m, kg…') : '');
+OPT.etiq0 = () => `<section class="opt-sec"><div class="head"><h2>Étiquettes & QR codes</h2></div>
   <form class="pad" data-form="settings"><p>Chaque étiquette QR mène directement à la fiche de sa pièce. ${qrBase() ? `Adresse utilisée : <span class="mono">${esc(qrBase())}</span>` : '<strong>L’application est ouverte depuis un fichier sur ce PC</strong> : le QR contient pour l’instant la référence de la pièce, qui ouvre la fiche quand on la scanne dans la barre de recherche. Une fois l’application en ligne, le QR ouvrira la fiche depuis n’importe quel téléphone, automatiquement.'}</p>
     <div class="grid2"><label>Adresse de l’application (si différente)<input name="qrBase" type="url" placeholder="https://…" value="${esc(db.reglages.qrBase)}"></label>
     <label>Format d’étiquette par défaut<select name="labelFmt">${opt('sheet', 'Planche A4 · 21 étiquettes 63,5 × 38,1 mm', db.reglages.labelFmt)}${opt('roll', 'Étiqueteuse · 62 × 29 mm', db.reglages.labelFmt)}</select></label></div>
