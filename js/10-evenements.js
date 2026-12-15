@@ -281,7 +281,48 @@ const ACT = {
     render();
     toast(`Prochaine fois : ${fmtD(t.prochaine)}`, '', true);
   },
+  'ls-k'(d) {
+    S.lsk = d.k;
+    render();
+  },
+  'ls-v'(d) {
+    S.lsv = d.v;
+    render();
+  },
+  'ls-xl': () => lsXl(),
+  'ls-edit': d => tacheDialog(get('taches', d.id)),
+  // cocher / décocher une ligne : fait aujourd'hui, par moi (sans rapport : c'est une liste)
+  'ls-done'(d) {
+    const t = get('taches', d.id);
+    if (!t) return;
+    const open = t.actif !== false;
+    tx(() => {
+      if (open) {
+        t.actif = false;
+        t.faits = [...(t.faits || []), {date: todayISO(), who: meId() ? [meId()] : []}];
+      } else {
+        t.actif = true;
+        t.faits = (t.faits || []).slice(0, -1);
+      }
+    });
+    render();
+    toast(open ? 'Fait' : 'Remis à faire', '', true);
+  },
+  // la ligne devient un travail habituel de la GMAO (À faire, rapport à la fin) ; elle quitte la liste
+  'ls-gmao'(d) {
+    const t = get('taches', d.id);
+    if (!t || niveau() < 1) return;
+    tx(() => {
+      t.gmao = 1;
+    });
+    render();
+    toast('Passé dans la GMAO : il est maintenant dans « À faire »', '', true);
+  },
   wtab(d) {
+    if (d.w === 'listes') {
+      go('listes');
+      return;
+    }
     const q = S.q[S.view === 'taches' ? 'taches' : 'interventions'] || '';
     if (['taches', 'interventions'].includes(S.view)) S.q.taches = S.q.interventions = q;
     if (d.w === 'afaire') {
@@ -980,6 +1021,18 @@ const ACT = {
   }
 };
 const FORMS = {
+  // Travaux › Listes : une ligne par travail tapé (on peut en coller plusieurs, une par ligne)
+  'ls-add'(f) {
+    const l = String(f.t.value || '')
+      .split(/\n/)
+      .map(x => x.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    if (!l.length) return;
+    lsAdd(f.dataset.k, l);
+    render();
+    $('#ls-new')?.focus();
+    toast(l.length > 1 ? `${l.length} travaux ajoutés` : 'Ajouté à la liste', '', true);
+  },
   /* Accueil : chercher une pièce → page Pièces avec la recherche déjà faite */
   'acc-find'(f) {
     S.q.pieces = val(f, 'q');

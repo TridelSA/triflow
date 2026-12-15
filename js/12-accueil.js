@@ -450,7 +450,7 @@ function kioskPaint() {
   if (!k) return;
   const today = todayISO(),
     dt = new Date(),
-    T = db.taches.filter(t => live(t) && t.actif !== false && !openRun(t)),
+    T = db.taches.filter(t => live(t) && t.actif !== false && !openRun(t) && !isListe(t)),
     late = T.filter(t => ['retard', 'vieux'].includes(tKey(t))).sort(urgSort),
     week = T.filter(t => tKey(t) === 'semaine').sort(urgSort),
     p = KIOSK_P[HOME.kp];

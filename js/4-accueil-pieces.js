@@ -22,7 +22,7 @@ VIEWS.accueil = {
     const go = (v, t = 'Ouvrir') => `<button class="bt-go" data-act="nav" data-view="${v}">${t} ›</button>`;
     const head = (v, ic, t, cls) => `<div class="bt-h"><span class="bt-i ${cls}">${icon(ic)}</span><h2>${t}</h2>${go(v)}</div>`;
     /* Travaux */
-    const T = db.taches.filter(t => live(t) && t.actif !== false && !openRun(t));
+    const T = db.taches.filter(t => live(t) && t.actif !== false && !openRun(t) && !isListe(t));
     const ret = T.filter(t => tKey(t) === 'retard').sort(urgSort),
       sem = T.filter(t => tKey(t) === 'semaine').sort(urgSort);
     const hau = T.filter(t => isPetit(t) && prioOf(t) === 'haute' && !['retard', 'semaine'].includes(tKey(t))).sort(petitSort);

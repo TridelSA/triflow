@@ -813,7 +813,8 @@ function planSideTasks(days, ppl) {
 }
 /* Panneau « À planifier » = seulement les listes de travaux des collègues (fichiers Excel repris, clé src « xl: »), demande de Thomas,
    décembre 2026 : une section par liste (métier), travaux en entier, priorité haute d'abord, puis les plus anciens. */
-const isListe = t => /^xl:/.test(t.src || '');
+/* Une ligne d'une liste de travaux (fichier Excel repris ou ligne ajoutée dans Travaux › Listes) ; passée dans la GMAO = gmao:1 */
+const isListe = t => /^xl:/.test(t.src || '') && !t.gmao;
 const planListTasks = (days, ppl) => planSideTasks(days, ppl).filter(isListe);
 const planSideCount = (days, ppl) => planListTasks(days, ppl).length;
 const lsKey = t => t.met || 'x:' + (t.src || '').slice(3).split('|')[0];

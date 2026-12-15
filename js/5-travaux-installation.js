@@ -4,15 +4,15 @@
    À faire = les tâches (une seule fois ou qui reviennent) ; En cours = rapports pas terminés ;
    Fait = rapports terminés (+ anciens travaux cochés avant décembre 2026 : t.faits).
    Chaque travail fait = un rapport : « C'est fait » ouvre toujours le rapport. */
-const wTab = () => (S.view === 'taches' ? 'afaire' : S.statut === 'actives' ? 'encours' : 'fait');
+const wTab = () => (S.view === 'listes' ? 'listes' : S.view === 'taches' ? 'afaire' : S.statut === 'actives' ? 'encours' : 'fait');
 function wtabs() {
   if (S.arch[S.view]) return '';
-  const nT = db.taches.filter(t => live(t) && t.actif !== false && forWho(t, S.pour)).length,
+  const nT = db.taches.filter(t => live(t) && t.actif !== false && !isListe(t) && forWho(t, S.pour)).length,
     nE = db.interventions.filter(i => live(i) && i.statut !== 'terminee' && intFor(i, S.pour)).length,
     w = wTab();
   const b = (k, ic, t, n) =>
     `<button role="tab" data-act="wtab" data-w="${k}" aria-selected="${w === k}">${icon(ic)}${t}${n != null ? ` <small>${n}</small>` : ''}</button>`;
-  return `<div class="ttabs wtabs" role="tablist" aria-label="Étape">${b('afaire', 'list', 'À faire', nT)}${b('encours', 'wrench', 'Commencés', nE)}${b('fait', 'check', 'Fait', num(db.interventions.filter(i => live(i) && i.statut === 'terminee' && intFor(i, S.pour)).length + faitsSans().length))}</div>`;
+  return `<div class="ttabs wtabs" role="tablist" aria-label="Étape">${b('afaire', 'list', 'À faire', nT)}${b('encours', 'wrench', 'Commencés', nE)}${b('fait', 'check', 'Fait', num(db.interventions.filter(i => live(i) && i.statut === 'terminee' && intFor(i, S.pour)).length + faitsSans().length))}${lsAll().size ? b('listes', 'excel', 'Listes', null) : ''}</div>`;
 }
 function travauxShell() {
   const t = S.view === 'taches';
@@ -146,6 +146,7 @@ function baseTaches() {
   return db.taches.filter(
     t =>
       (S.arch.taches ? t.arch : !t.arch) &&
+      !isListe(t) &&
       (S.arch.taches || forWho(t, S.pour)) &&
       wsysOk(t.kksId) &&
       (!w.length || w.every(x => tachText(t).includes(x)))
@@ -831,9 +832,10 @@ function travImportDialog() {
       if (!ok.length) throw new Error('Choisissez un ou plusieurs fichiers de travaux.');
       lists.forEach((L, i) => f.elements['met-' + i] && (L.met = f.elements['met-' + i].value));
       const n = xlTravApply(ok, f.elements.done.checked);
-      S.view = 'taches';
-      S.tf = '';
-      S.tsort = 'met';
+      // les listes restent à part : on les montre dans Travaux › Listes
+      S.view = 'listes';
+      S.lsk = ok[0].met || 'x:' + norm(ok[0].file.replace(/\.[a-z]+$/i, ''));
+      S.lsv = 'afaire';
       render();
       toast(
         `${n.open} ${plural(n.open, 'travail à faire', 'travaux à faire')}${n.done ? `, ${n.done} ${plural(n.done, 'terminé', 'terminés')}` : ''}${n.annule ? `, ${n.annule} ${plural(n.annule, 'annulé', 'annulés')}` : ''} repris${n.deja ? ` · ${n.deja} déjà là` : ''}`,
@@ -884,7 +886,7 @@ function faitsSans() {
   const q = norm(S.q.interventions || ''),
     out = [];
   for (const t of db.taches) {
-    if (!live(t) || !(t.faits || []).length || !forWho(t, S.pour) || !wsysOk(t.kksId)) continue;
+    if (!live(t) || isListe(t) || !(t.faits || []).length || !forWho(t, S.pour) || !wsysOk(t.kksId)) continue;
     const k = getKks(t.kksId);
     for (const f of t.faits) {
       const who = (f.who || []).map(getPers).filter(Boolean);
@@ -1340,4 +1342,144 @@ function signalDialog(kksId) {
       toast('Merci, c’est signalé. Le responsable du métier va le prendre en charge.', '', true);
     }
   });
+}
+
+/* ---------- Travaux › Listes (décembre 2026, compromis entre Thomas et un collègue) ----------
+   Les listes de travaux (fichiers Excel repris, ou lignes ajoutées ici) restent à part : elles ne se mélangent plus
+   avec « À faire », se lisent comme le fichier (priorité, date, lieu, travail, fait), se cochent d'un toucher et se
+   ré-exportent en Excel. Le lien avec la GMAO : chaque ligne est un travail de la base (planning, machine facultative)
+   et « Passer dans la GMAO » (gmao:1) en fait un travail habituel, avec son rapport. */
+function lsAll() {
+  const m = new Map();
+  for (const t of db.taches) if (live(t) && isListe(t)) (m.get(lsKey(t)) || m.set(lsKey(t), []).get(lsKey(t))).push(t);
+  return m;
+}
+const lsKeys = m => [...m.keys()].sort((a, b) => (T_METS.indexOf(a) + 1 || 99) - (T_METS.indexOf(b) + 1 || 99) || a.localeCompare(b));
+const lsCur = m => (m.has(S.lsk) ? S.lsk : lsKeys(m)[0] || '');
+const lsOpen = t => t.actif !== false;
+const lsDone = t => (t.faits || []).slice(-1)[0]?.date || '';
+function lsRows(k, m = lsAll()) {
+  const w = qWords(S.q.listes),
+    l = (m.get(k) || []).filter(
+      t => (S.lsv === 'tout' ? true : S.lsv === 'fait' ? !lsOpen(t) : lsOpen(t)) && (!w.length || w.every(x => tachText(t).includes(x)))
+    );
+  const ord = t => (prioOf(t) === 'haute' ? 0 : prioOf(t) === 'basse' ? 2 : 1);
+  return l.sort(
+    (a, b) =>
+      lsOpen(b) - lsOpen(a) ||
+      (lsOpen(a) ? ord(a) - ord(b) || (a.ajout || '9').localeCompare(b.ajout || '9') : lsDone(b).localeCompare(lsDone(a))) ||
+      coll.compare(a.titre, b.titre)
+  );
+}
+function lsRowHTML(t) {
+  const open = lsOpen(t),
+    hi = prioOf(t) === 'haute',
+    k = getKks(t.kksId),
+    pl = db.plan.filter(x => x.tacheId === t.id && x.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date))[0];
+  return `<li class="ls-r ${open ? '' : 'done'} ${hi && open ? 'hi' : ''}">
+    <button class="ls-ck" data-act="ls-done" data-id="${t.id}" role="checkbox" aria-checked="${!open}" aria-label="${open ? 'Fait' : 'Pas encore fait'} : ${esc(t.titre)}" title="${open ? 'C’est fait' : 'Remettre à faire'}">${icon('check')}</button>
+    <div class="ls-m"><p class="ls-t">${hi && open ? '<span class="chip prio bad">Urgent</span> ' : ''}${esc(t.titre)}</p>
+      <p class="ls-s">${[t.lieu ? `<span>${esc(t.lieu)}</span>` : '', t.ajout ? `<span>noté le ${fmtD(t.ajout)}</span>` : '', open ? '' : `<span>fait le ${fmtD(lsDone(t))}</span>`, k ? `<span class="ls-k">${machLbl(k)}</span>` : '', pl && open ? `<span class="ls-p">au planning le ${fmtD(pl.date)}</span>` : ''].filter(Boolean).join('')}</p>
+      ${t.description ? `<p class="ls-d">${esc(t.description)}</p>` : ''}</div>
+    <span class="ls-a">${toolBtn(['ls-edit', 'Modifier (lieu, machine, urgence…)', 'edit', {id: t.id}])}${niveau() >= 1 && open ? toolBtn(['ls-gmao', 'Passer dans la GMAO (travail avec rapport)', 'arrow', {id: t.id}]) : ''}</span></li>`;
+}
+VIEWS.listes = {
+  shell() {
+    const m = lsAll(),
+      k = lsCur(m),
+      resp = niveau() >= 1,
+      tools = [
+        ['ls-xl', 'Exporter cette liste en Excel', 'excel', {}],
+        ...(resp ? [['trav-import', 'Reprendre des listes Excel', 'upload', {}]] : [])
+      ];
+    const head = `<header class="page-head"><h1>Travaux</h1><div class="tools"><span class="head-tools">${tools.map(x => toolBtn(x)).join('')}</span></div></header>`;
+    if (!k)
+      return (
+        head +
+        `<div class="ls-page">${wtabs()}${empty('Aucune liste', `<p>Les listes de travaux reprises d’Excel s’affichent ici</p>${resp ? `<button class="btn primary" data-act="trav-import">${icon('upload')}Reprendre des listes Excel</button>` : ''}`)}</div>`
+      );
+    const all = m.get(k),
+      nOpen = all.filter(lsOpen).length,
+      rows = lsRows(k, m),
+      V = {afaire: 'À faire', fait: 'Fait', tout: 'Tout'},
+      v = S.lsv || 'afaire';
+    const bar = `<div class="fbar">${fmenu(
+      'Liste',
+      esc(lsName(k)),
+      lsKeys(m).map(x => ({
+        act: 'ls-k',
+        data: {k: x},
+        l: `${mdot(x.startsWith('x:') ? '' : x)}${esc(lsName(x))}`,
+        n: m.get(x).filter(lsOpen).length,
+        on: x === k
+      }))
+    )}${fmenu(
+      'Afficher',
+      V[v],
+      Object.entries(V).map(([x, l]) => ({
+        act: 'ls-v',
+        data: {v: x},
+        l,
+        n: x === 'afaire' ? nOpen : x === 'fait' ? all.length - nOpen : all.length,
+        on: x === v,
+        base: x === 'afaire'
+      }))
+    )}</div>`;
+    return `${head}<div class="ls-page">${wtabs()}
+      <div class="ls-top">${bar}<input class="ls-q search" type="search" placeholder="Rechercher dans la liste…" value="${esc(S.q.listes || '')}" data-search="listes" data-opt4="1" aria-label="Rechercher dans la liste"></div>
+      <form class="ls-add" data-form="ls-add" data-k="${esc(k)}"><input id="ls-new" name="t" placeholder="Ajouter un travail à la liste ${esc(lsName(k))}…" autocomplete="off" aria-label="Nouveau travail"><button class="btn primary">${icon('plus')}Ajouter</button></form>
+      ${rows.length ? `<ul class="ls-l">${rows.map(lsRowHTML).join('')}</ul>` : `<p class="muted ls-none">${v === 'fait' ? 'Rien de fait pour l’instant' : 'Rien à faire dans cette liste'}</p>`}
+      <p class="hint ls-foot">${nOpen} ${plural(nOpen, 'travail à faire', 'travaux à faire')} · les lignes se placent au planning depuis le panneau « Listes de travaux »</p></div>`;
+  }
+};
+/** Nouvelle ligne dans une liste (même métier, même équipe que les autres lignes). */
+function lsAdd(k, titres) {
+  const met = k.startsWith('x:') ? '' : k,
+    g = met ? db.listes.groupes.find(x => metOf(x) === met && db.personnes.some(p => p.groupe === x && p.actif !== false && live(p))) : '',
+    ids = [];
+  tx(() => {
+    for (const titre of titres) {
+      const id = uid();
+      ids.push(id);
+      db.taches.push({
+        id,
+        actif: true,
+        kind: 'petit',
+        titre,
+        description: '',
+        points: [],
+        kksId: '',
+        met,
+        lieu: '',
+        assign: {type: 'groupe', v: g || ''},
+        freq: {n: 1, unite: 'once'},
+        prochaine: '',
+        prio: 'normale',
+        rapport: 'oui',
+        ajout: todayISO(),
+        src: 'xl:' + (met || k.slice(2)) + '|' + id
+      });
+    }
+  });
+  return ids;
+}
+function lsXl() {
+  const m = lsAll(),
+    k = lsCur(m);
+  if (!k) return;
+  const out = [['Priorité', 'Date', 'Lieu', 'Activité', 'Terminé', 'Remarques', 'Repère KKS']];
+  for (const t of lsRows(k, m)) {
+    const kk = getKks(t.kksId);
+    out.push([
+      {haute: 1, normale: 2, basse: 3}[prioOf(t)],
+      t.ajout ? fmtD(t.ajout) : '',
+      t.lieu || '',
+      t.titre,
+      lsOpen(t) ? '' : fmtD(lsDone(t)),
+      t.description || '',
+      kk ? kk.code : ''
+    ]);
+  }
+  downloadXlsx(xlName('liste-' + norm(lsName(k)).replace(/[^a-z0-9]+/g, '-')), lsName(k).slice(0, 30), out);
+  toast(`${nbs(out.length - 1, 'ligne exportée', 'lignes exportées')}`);
 }

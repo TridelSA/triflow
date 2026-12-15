@@ -1993,6 +1993,7 @@ const PAGE_L = {
   accueil: 'Accueil',
   taches: 'Travaux',
   interventions: 'Travaux',
+  listes: 'Travaux',
   pieces: 'Pièces',
   lieux: 'Emplacements',
   planning: 'Planning',
@@ -2341,7 +2342,7 @@ function headBand() {
   if (!b) return;
   const today = todayISO(),
     dt = new Date(today + 'T12:00:00');
-  const T = db.taches.filter(t => live(t) && t.actif !== false && forWho(t, S.pour)),
+  const T = db.taches.filter(t => live(t) && t.actif !== false && !isListe(t) && forWho(t, S.pour)),
     ret = T.filter(t => tKey(t) === 'retard').length,
     sem = T.filter(t => tKey(t) === 'semaine').length;
   const it = (f, tone, tag, v, l) =>
@@ -2378,7 +2379,7 @@ function render() {
     b.setAttribute(
       'aria-current',
       b.dataset.view === S.view ||
-        (b.dataset.view === 'taches' && S.view === 'interventions') ||
+        (b.dataset.view === 'taches' && (S.view === 'interventions' || S.view === 'listes')) ||
         (b.dataset.view === 'options' && (S.view === 'kks' || S.view === 'aic')) ||
         (b.classList.contains('nav-plus') && ['kks', 'options', 'planning', 'lieux'].includes(S.view))
         ? 'page'

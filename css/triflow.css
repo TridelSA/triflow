@@ -3773,3 +3773,32 @@ html[data-big]{font-size:115%}
 .dwg-r{display:grid;grid-template-columns:auto 70px 1fr 1.6fr;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line);font-size:.88rem;font-variant-numeric:tabular-nums;cursor:pointer}
 .dwg-r.off{color:var(--muted);cursor:default}
 @media (max-width:760px){.dwg-r{grid-template-columns:auto 1fr;row-gap:2px}.dwg-r > span{grid-column:2}}
+
+/* ===== TRAVAUX › LISTES (listes Excel des collègues, à part de « À faire ») ===== */
+.ls-page{display:flex;flex-direction:column;gap:12px;max-width:980px}
+.ls-page > .wtabs{align-self:flex-start}
+.ls-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ls-top .fbar{margin:0}
+.ls-q{flex:1 1 220px;max-width:360px}
+.ls-add{display:flex;gap:8px}
+.ls-add input{flex:1;min-width:0}
+.ls-l{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.ls-r{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;padding:10px 4px;border-bottom:1px solid var(--line)}
+.ls-r.hi{box-shadow:inset 3px 0 0 var(--bad)}
+.ls-ck{width:28px;height:28px;border-radius:8px;border:1.5px solid var(--muted);background:var(--surface);display:grid;place-items:center;cursor:pointer;padding:0;margin-top:1px}
+.ls-ck svg{width:16px;height:16px;stroke:transparent}
+.ls-ck:hover svg{stroke:var(--muted)}
+.ls-r.done .ls-ck{background:var(--accent);border-color:var(--accent)}
+.ls-r.done .ls-ck svg{stroke:#fff}
+.ls-m{min-width:0}
+.ls-t{margin:0;font-weight:500;line-height:1.35}
+.ls-r.done .ls-t{color:var(--muted);text-decoration:line-through;font-weight:400}
+.ls-s{margin:2px 0 0;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.ls-s:empty{display:none}
+.ls-p{color:var(--accent)}
+.ls-d{margin:4px 0 0;font-size:.85rem;color:var(--muted);white-space:pre-line}
+.ls-a{display:flex;gap:4px}
+.ls-none{margin:8px 4px}
+.ls-foot{margin:4px}
+@media (max-width:760px){.ls-ck{width:36px;height:36px}.ls-q{max-width:none}.ls-r{gap:10px}}
+@media (max-width:760px){body[data-view=listes] .page-head .tools{display:none}}
