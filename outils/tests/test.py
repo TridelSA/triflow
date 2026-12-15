@@ -126,7 +126,7 @@ async def main():
 
         print('Données de test')
         await pg.evaluate("""tx(() => {
-          db.salles.push({id:'s1', code:'E9.99', nom:'Magasin test'}); db.lieux.push({id:'l1', salleId:'s1', code:'A / 1 / 2'});
+          db.salles.push({id:'s1', code:'E9.99', nom:'Magasin test'}); db.lieux.push({id:'l1', salleId:'s1', chemin:['Étagère test', 'Bac 1']});
           db.kks.push({id:'k1', code:'0ABC10AA001', designation:'Pompe de test'});
           db.pieces.push({id:'p1', ref:'90001', designation:'Contacteur 24V', fabricant:'Marque', unite:'pce', notes:'', kks:['k1'], stock:[{lieuId:'l1', qte:5}]});
           db.taches.push({id:'t1', titre:'Graissage des paliers', kksId:'k1', assign:{type:'groupe', v:'Mécanicien'}, freq:{n:1, unite:'mois'}, prochaine:isoAdd(todayISO(), -3), actif:true, kind:'rec'});
@@ -380,6 +380,7 @@ async def main():
         ok(await pg.evaluate("S.view === 'interventions' && S.statut === 'actives'"), 'onglet « En cours »')
         await aller("go('planning')", 'planning-2')
         ok(await pg.evaluate("document.querySelectorAll('.wkgrid th.pn').length > 3"), 'planning affiché')
+        ok(await pg.evaluate("(() => { const s = db.salles[0], l = {id: 'lseul', salleId: s.id, chemin: []}, l2 = {id: 'lseul2', salleId: s.id, chemin: ['Sol']}, r = etgRows0([l, l2]); return !r.rows.some(R => R.ls ? R.ls.includes(l) : JSON.stringify(R.units.map(u => Object.values(u.lvs).flat().map(x => x.l.id))).includes('lseul\"')) && r.rest.includes(l) && !r.rest.includes(l2); })()"), 'emplacements : le local lui-même (sans place précise) n’est pas dessiné comme une étagère au nom du local')
         ok(await pg.evaluate("(() => { const p = db.personnes.find(x => presOf(x, S.pweek || planWeek())); if (!p) return false; const e = PLANS[(S.pweek || planWeek()).slice(0, 4)].byNom.get(p.nom.toUpperCase()), d = S.pweek || planWeek(), d2 = isoAdd(d, 1), o = [e.planning[d], e.planning[d2]]; e.commentaires = e.commentaires || {}; e.planning[d] = 'VA'; e.commentaires[d] = 'texte excel'; e.planning[d2] = 'FE'; e.commentaires[d2] = 'Cours SST'; const r = presOf(p, d).note === '' && presOf(p, d2).note === 'Cours SST'; e.planning[d] = o[0]; e.planning[d2] = o[1]; delete e.commentaires[d]; delete e.commentaires[d2]; return r; })()"), 'planning : commentaire Excel montré seulement pour FE (formation externe)')
         ok(await pg.evaluate("(m => m.scrollWidth <= m.clientWidth + 1)(document.querySelector('#main'))"), 'planning : pas de défilement de côté (pastilles « À planifier » à la ligne)')
         ok(await pg.evaluate("!document.querySelector('#main .tool[data-act=plan-hide]') && document.querySelectorAll('[data-act=plan-hide]').length === 1 && !!document.querySelector('.pvue > [data-act=plan-hide]') && !!document.querySelector('.page-head .tools > .pvue > [data-act=plan-abs]') && !document.querySelector('#main .fm [data-act=pvue]') && !document.querySelector('#nav [data-view=gps]')"), 'planning : boutons « Filtrer » et « Masquer les absents » dans l’en-tête, plus de menu « Afficher » (pas de doublon)')

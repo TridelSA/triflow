@@ -1007,7 +1007,11 @@ function etgRows0(ls) {
     .sort((a, b) => coll.compare(a.row, b.row));
   // tout le reste est dessiné aussi : rangées « automatiques ». Même lettre qu'une rangée = ajouté au bout de cette rangée
   // (une seule rangée par lettre et par local), en étagères supplémentaires.
-  const gen = etgGen(rest.filter(l => !isStatut(l))).filter(G => {
+  // un emplacement qui n'est que le local lui-même (chemin vide : « dans le local », sans place précise) n'est pas une étagère :
+  // ni dessiné, ni sur le plan, seulement listé (Thomas, décembre 2026 : « une étagère qui n'existe pas qui porte le nom du local »)
+  const seul = l => !pathOf(l).some(x => String(x).trim()) && !l.meuble,
+    horsEtg = l => isStatut(l) || seul(l);
+  const gen = etgGen(rest.filter(l => !horsEtg(l))).filter(G => {
     const R =
       !G.name || !/^[A-Za-z]$/.test(G.name) ? null : rows.find(R => !R.arm && R.salleId === G.salleId && R.row === G.name.toUpperCase());
     if (!R) return true;
@@ -1031,7 +1035,7 @@ function etgRows0(ls) {
     }
     return false;
   });
-  return {rows: [...rows, ...gen], rest: rest.filter(isStatut)};
+  return {rows: [...rows, ...gen], rest: rest.filter(horsEtg)};
 }
 /** Dessin automatique des emplacements sans code d'étagère reconnu (ex. « Étagère 3 / Bac 12 », « Sol ») :
  *  regroupés par local et par première partie du chemin, puis rangés dans l'ordre sur des étagères de 4 étages,
