@@ -427,9 +427,12 @@ const CLOUD = {
       }
     }
     clearTimeout(this.rt);
-    this.rt = setTimeout(() => {
-      if (!document.querySelector('dialog[open]')) render();
-      else this.dirty = true;
-    }, 250);
+    // une case du planning en cours d'écriture n'est pas effacée : on attend qu'elle soit fermée
+    const go = () => {
+      if (document.querySelector('dialog[open]')) this.dirty = true;
+      else if (document.querySelector('.pinl')) this.rt = setTimeout(go, 400);
+      else render();
+    };
+    this.rt = setTimeout(go, 100);
   }
 };

@@ -227,6 +227,34 @@ const nomTC = n =>
   String(n || '')
     .toLowerCase()
     .replace(/(^|[\s'’-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+/* Qui imprimer (Thomas, décembre 2026) : une coche par personne, réglage commun à tous, par semaine.
+   Par défaut : les présents (pas absents toute la semaine, ou à qui on a écrit quelque chose). */
+const planPrOver = mon => db.reglages.planPrint?.[mon] || {};
+function planPrints(p, mon = S.pweek || planWeek()) {
+  const o = planPrOver(mon)[p.id];
+  if (o != null) return !!o;
+  const end = isoAdd(mon, 6);
+  return (
+    !enConge(p, mon) ||
+    db.plan.some(x => live(x) && x.who === p.id && x.date >= mon && x.date <= end && (x.tacheId || (x.text || '').trim()))
+  );
+}
+const planPrBtn = (p, mon) => {
+  const on = planPrints(p, mon);
+  return `<button type="button" class="pprint ${on ? 'on' : ''}" data-act="plan-pr" data-id="${p.id}" role="checkbox" aria-checked="${on}" aria-label="Imprimer ${esc(persName(p))}" title="${on ? 'Imprimé sur la feuille : toucher pour l’enlever' : 'Pas imprimé : toucher pour l’ajouter'}">${on ? icon('check') : ''}</button>`;
+};
+function planPrSet(id, on) {
+  const mon = S.pweek || planWeek(),
+    p = getPers(id);
+  if (!p) return;
+  tx(() => {
+    const all = (db.reglages.planPrint = db.reglages.planPrint || {});
+    for (const k of Object.keys(all)) if (k < isoAdd(mon, -56)) delete all[k]; // on garde 8 semaines
+    const m = (all[mon] = {...(all[mon] || {})});
+    delete m[id];
+    if (planPrints(p, mon) !== on) m[id] = on;
+  });
+}
 function planPeople(withLeave = false) {
   const hide = planHide(),
     mon = S.pweek || planWeek();
@@ -568,7 +596,7 @@ VIEWS.planning = {
       if (eq && eq !== lastEq && lastEq !== null) rows += `<tr class="peq"><td colspan="${nd + 1}"></td></tr>`;
       lastEq = eq || lastEq;
       const gr = gris.has(p.id);
-      rows += `<tr class="${p.id === me ? 'me' : ''} ${gr ? 'pgris' : ''} ${g1 ? 'g1' : ''}"><th class="pn" style="--gc:${xlsGrp(g)}" title="${esc(persName(p))} · ${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}${gr ? (conge.includes(p) ? ' · absent cette semaine' : ' · filtré') : ''}"><span class="pn-t">${esc(nomTC(persName(p)))}</span></th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
+      rows += `<tr class="${p.id === me ? 'me' : ''} ${gr ? 'pgris' : ''} ${g1 ? 'g1' : ''}"><th class="pn" style="--gc:${xlsGrp(g)}" title="${esc(persName(p))} · ${esc(g === 'Équipe' ? 'Équipes de rotation' : g)}${gr ? (conge.includes(p) ? ' · absent cette semaine' : ' · filtré') : ''}"><span class="pn-t">${esc(nomTC(persName(p)))}</span>${planPrBtn(p, mon)}</th>${days.map(d => `<td class="${d === today ? 'today' : ''}">${planCell(p.id, d, p)}</td>`).join('')}</tr>`;
     }
     // nacelles : une seule ligne fine quand aucune n'est réservée cette semaine
     const nacVide = !db.plan.some(x => x.who === 'row:nacelle' && days.includes(x.date) && (x.tacheId || (x.text || '').trim())),
@@ -1112,7 +1140,7 @@ function planInline(pc, who, date, item, pit) {
         try {
           persist(ta.value.trim());
         } catch (e) {}
-    }, 600);
+    }, 350);
   });
   const save = () => {
     if (done) return false;
@@ -1774,7 +1802,9 @@ function planSheetHTML() {
   const mon = S.pweek,
     nd = S.pwe ? 7 : 5,
     days = Array.from({length: nd}, (_, i) => isoAdd(mon, i)),
-    ppl = planPeople();
+    gris0 = planPeople.gris,
+    ppl = planPeople(true).filter(p => planPrints(p, mon));
+  planPeople.gris = gris0;
   const items = (w, d) =>
     db.plan
       .filter(x => x.who === w && x.date === d)

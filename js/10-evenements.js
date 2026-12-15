@@ -119,6 +119,10 @@ const ACT = {
     render();
   },
   'plan-hide': () => planHideDialog(),
+  'plan-pr'(d, t) {
+    planPrSet(d.id, !t.classList.contains('on'));
+    render();
+  },
   'plan-abs'() {
     setPref('planAbs', pref('planAbs', true) === false);
     render();

@@ -738,6 +738,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') CLOUD.hiddenAt = Date.now();
   else if (Date.now() - (CLOUD.hiddenAt || Date.now()) > 20000) catchUp();
 });
+/* Planning partagé : si le direct décroche, on relit quand même la base toutes les 10 s sur la page Planning */
+setInterval(() => {
+  if (CLOUD.on && CLOUD.sb && !CLOUD.loading && !document.hidden && S.view === 'planning') catchUp();
+}, 10000);
 addEventListener('focus', () => {
   if (Date.now() - CLOUD.since > 5 * 60000) catchUp();
 });

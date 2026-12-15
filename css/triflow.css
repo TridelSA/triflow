@@ -3757,3 +3757,13 @@ html[data-big]{font-size:115%}
 }
 @media (min-width:1024px){ body[data-view=planning] .page-head .tools{flex-wrap:nowrap} }
 @media (min-width:1024px){ .wkgrid thead th:first-child{width:200px} }
+
+/* Qui imprimer : petite coche à droite de chaque nom (réglage commun, par semaine) */
+.wkgrid tr:not(.prow2) > th.pn{padding-right:34px}
+.wkgrid th.pn > .pprint .ico,.wkgrid th.pn > .pprint svg{stroke:#fff;color:#fff;fill:none}
+.wkgrid th.pn > .pprint{position:absolute;right:8px;top:50%;transform:translateY(-50%);z-index:1;width:20px;height:20px;box-sizing:border-box;padding:0;display:grid;place-items:center;border-radius:5px;border:1.5px solid var(--muted);background:var(--surface);color:#fff;cursor:pointer}
+.wkgrid th.pn > .pprint .ico{width:14px;height:14px;stroke-width:2.6}
+.wkgrid th.pn > .pprint.on{background:var(--accent);border-color:var(--accent)}
+.wkgrid th.pn > .pprint:hover{border-color:var(--accent)}
+.wkgrid th.pn > .pprint:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wkgrid tr.pgris th.pn > .pprint{width:18px;height:18px}
