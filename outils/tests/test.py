@@ -814,7 +814,9 @@ async def main():
           const p = {}; for (const o of L.rows) p[o.R.key] = {x: o.x, y: o.y, a: 180};
           tx(() => { db.reglages.plans = {...(db.reglages.plans || {}), [sid]: {w: L.w, h: L.h, p}}; }); go('pieces', 'p1'); return old; })()""")
         await pg.wait_for_timeout(5200)
-        ok(await pg.evaluate("(p => !!p && +p.dataset.yaw === 90 && p.querySelector('svg')._yv === 90 && document.querySelector('.pv-scene').classList.contains('pv-orb'))(document.querySelector('.pl-zm[data-yaw]'))"), 'fiche pièce : rangée tournée de 180° = la caméra tourne autour du local pour arriver devant')
+        ok(await pg.evaluate("(p => !!p && Math.abs(+p.dataset.yaw) === 180 && Math.abs(p.querySelector('svg')._yv) === 180 && document.querySelector('.pv-scene').classList.contains('pv-orb'))(document.querySelector('.pl-zm[data-yaw]'))"), 'fiche pièce : rangée tournée de 180° = la caméra tourne autour du local pour arriver devant')
+        ok(await pg.evaluate("[0, 15, 45, 90, 135, 180, 200, 270, -90, 330].every(a => { const y = planYaw({a}); return ((((a + y) % 360) + 360) % 360) === 0 && Math.abs(y) <= 180; })"), 'plan : quelle que soit l’orientation de la rangée, la caméra arrive dans le sens du dessin du rayon (jamais en miroir)')
+        ok(await pg.evaluate("(s => !!s && s.querySelectorAll('.pl-ghost').length >= 0 && !document.querySelector('.pl-zm .pl-row.pl-hi.pl-ghost'))(document.querySelector('.pv-scene'))"), 'plan : la rangée visée n’est jamais rendue transparente')
         await pg.evaluate("document.querySelector('.pv-loc').click()"); await pg.wait_for_timeout(2400)
         ok(await pg.evaluate("document.querySelector('.pv-scene').dataset.v === 'room' && !document.querySelector('.pl-zm svg')._own && !document.querySelector('.pv-scene').classList.contains('pv-orb')"), 'fiche pièce : retour au local = la caméra revient à sa place')
         await pg.evaluate("old => { tx(() => { db.reglages.plans = JSON.parse(old); }); go('lieux'); }", sav); await pg.wait_for_timeout(300)

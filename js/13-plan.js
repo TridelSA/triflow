@@ -210,10 +210,13 @@ const planIso = (x, y, z) => {
 };
 /** Un sens (vecteur) tourné comme la caméra. */
 const plRv = (x, y) => (PL_ROT ? [x * PL_ROT.c - y * PL_ROT.s, x * PL_ROT.s + y * PL_ROT.c] : [x, y]);
-/** Angle de la caméra pour voir l'avant d'une rangée : la rangée est vue comme une rangée droite, le moins de tour possible. */
+/** Angle de la caméra pour arriver devant une rangée (décembre 2026, Thomas : « dans tous les cas l'armoire se retrouve
+   en face de nous ») : la rangée finit vue exactement comme dans le dessin du rayon qui suit (rangée vers la droite,
+   avant = côté +y du réglage tourné vers nous). Avant : on choisissait parfois un quart de tour de plus (moins de
+   rotation), la rangée arrivait alors en miroir du dessin du rayon. */
 function planYaw(o) {
   const n = a => (((a % 360) + 540) % 360) - 180,
-    c = [n(-o.a), n(-o.a - 90)].sort((p, q) => Math.abs(p) - Math.abs(q))[0];
+    c = n(-(o.a || 0));
   return Math.abs(c) < 1 ? 0 : Math.round(c);
 }
 const ptsS = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
@@ -427,9 +430,11 @@ function planIsoSVG0(salleId, hi, cls, zoom, marks, opt) {
     hp = null,
     hb = null;
   const mk = []; // pièce rangée à plusieurs endroits : [numéro, haut de la rangée, choisie]
+  const lite = !!opt?.lite; // pendant la rotation de la caméra : détails seulement sur la rangée visée (fluide au téléphone)
   for (const o of sorted) {
     const c = planCorners(o),
-      on = o.R.key === hi;
+      on = o.R.key === hi,
+      det = on || !lite;
     let f = '';
     for (let i = 0; i < 4; i++) {
       const a = c[i],
@@ -441,7 +446,7 @@ function planIsoSVG0(salleId, hi, cls, zoom, marks, opt) {
       // les montants : un trait à chaque étagère (comme le dessin du rayon), sur les grands côtés visibles
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       // container : tôle ondulée, un trait tous les 30 cm
-      if (o.R.cont)
+      if (o.R.cont && det)
         for (let t = 0.3 / len; t < 1 - 0.01; t += 0.3 / len) {
           const x = a[0] + (b[0] - a[0]) * t,
             y = a[1] + (b[1] - a[1]) * t,
@@ -449,7 +454,7 @@ function planIsoSVG0(salleId, hi, cls, zoom, marks, opt) {
             q = planIso(x, y, o.H - 0.08);
           f += `<line class="pl-lv" x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}"/>`;
         }
-      if (!o.R.arm && !o.R.cont && len > o.D + 0.01 && (i === 0 || i === 2))
+      if (det && !o.R.arm && !o.R.cont && len > o.D + 0.01 && (i === 0 || i === 2))
         for (const cut of o.cuts) {
           const t = i === 0 ? cut / o.L : 1 - cut / o.L,
             x = a[0] + (b[0] - a[0]) * t,
@@ -459,7 +464,7 @@ function planIsoSVG0(salleId, hi, cls, zoom, marks, opt) {
           f += `<line class="pl-post" x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}"/>`;
         }
       // les étages : un trait par tablette sur les côtés visibles
-      if (!o.R.arm && !o.R.cont)
+      if (det && !o.R.arm && !o.R.cont)
         for (let z = o.LV; z < o.H - 0.1; z += o.LV) {
           const p = planIso(a[0], a[1], z),
             q = planIso(b[0], b[1], z);
@@ -469,14 +474,15 @@ function planIsoSVG0(salleId, hi, cls, zoom, marks, opt) {
     f += `<polygon class="pl-top" points="${ptsS(c.map(([x, y]) => planIso(x, y, o.H)))}"/>`;
     // une étagère = une case sur le dessus
     const r = (o.a * Math.PI) / 180;
-    for (const cut of o.cuts) {
-      const u = -o.L / 2 + cut,
-        p1 = [o.x + u * Math.cos(r) + (o.D / 2) * Math.sin(r), o.y + u * Math.sin(r) - (o.D / 2) * Math.cos(r)],
-        p2 = [o.x + u * Math.cos(r) - (o.D / 2) * Math.sin(r), o.y + u * Math.sin(r) + (o.D / 2) * Math.cos(r)],
-        a1 = planIso(p1[0], p1[1], o.H),
-        a2 = planIso(p2[0], p2[1], o.H);
-      f += `<line class="pl-div" x1="${a1[0].toFixed(1)}" y1="${a1[1].toFixed(1)}" x2="${a2[0].toFixed(1)}" y2="${a2[1].toFixed(1)}"/>`;
-    }
+    if (det)
+      for (const cut of o.cuts) {
+        const u = -o.L / 2 + cut,
+          p1 = [o.x + u * Math.cos(r) + (o.D / 2) * Math.sin(r), o.y + u * Math.sin(r) - (o.D / 2) * Math.cos(r)],
+          p2 = [o.x + u * Math.cos(r) - (o.D / 2) * Math.sin(r), o.y + u * Math.sin(r) + (o.D / 2) * Math.cos(r)],
+          a1 = planIso(p1[0], p1[1], o.H),
+          a2 = planIso(p2[0], p2[1], o.H);
+        f += `<line class="pl-div" x1="${a1[0].toFixed(1)}" y1="${a1[1].toFixed(1)}" x2="${a2[0].toFixed(1)}" y2="${a2[1].toFixed(1)}"/>`;
+      }
     const top = planIso(o.x, o.y, o.H);
     if (marks?.[o.R.key]) mk.push([marks[o.R.key], top, on]);
     if (on) {
@@ -485,7 +491,17 @@ function planIsoSVG0(salleId, hi, cls, zoom, marks, opt) {
       hb = [Math.min(...q.map(p => p[0])), Math.min(...q.map(p => p[1])), Math.max(...q.map(p => p[0])), Math.max(...q.map(p => p[1]))];
     }
     pts.push(...c.map(([x, y]) => planIso(x, y, o.H)), [top[0], top[1] - (on ? 56 : 18)]);
-    g += `<g class="pl-row${on ? ' pl-hi' : ''}" data-act="plan-row" data-k="${esc(o.R.key)}" tabindex="0" role="button" aria-label="${esc(etgName(o.R))}"><title>${esc(etgName(o.R))}</title>${f}<text class="pl-t" x="${top[0].toFixed(1)}" y="${(top[1] - (on ? 48 : 5)).toFixed(1)}">${esc(planLbl(o.R))}</text></g>`;
+    // rangée devant celle qu'on regarde (dessinée après elle) qui la cache : transparente quand la caméra s'approche
+    let gh = false;
+    if (zoom && hb && !on) {
+      const q = c.flatMap(([x, y]) => [planIso(x, y, 0), planIso(x, y, o.H)]),
+        X0 = Math.min(...q.map(p => p[0])),
+        X1 = Math.max(...q.map(p => p[0])),
+        Y0 = Math.min(...q.map(p => p[1])),
+        Y1 = Math.max(...q.map(p => p[1]));
+      gh = X0 < hb[2] - 2 && X1 > hb[0] + 2 && Y0 < hb[3] - 2 && Y1 > hb[1] + 2;
+    }
+    g += `<g class="pl-row${on ? ' pl-hi' : ''}${gh ? ' pl-ghost' : ''}" data-act="plan-row" data-k="${esc(o.R.key)}" tabindex="0" role="button" aria-label="${esc(etgName(o.R))}"><title>${esc(etgName(o.R))}</title>${f}<text class="pl-t" x="${top[0].toFixed(1)}" y="${(top[1] - (on ? 48 : 5)).toFixed(1)}">${esc(planLbl(o.R))}</text></g>`;
     if (on)
       pin = `<g class="pl-pin" style="--px:${top[0].toFixed(1)}px;--py:${top[1].toFixed(1)}px"><ellipse class="pl-shadow" cx="${top[0].toFixed(1)}" cy="${top[1].toFixed(1)}" rx="7" ry="3.5"/><g class="pl-drop"><line x1="${top[0].toFixed(1)}" y1="${(top[1] - 30).toFixed(1)}" x2="${top[0].toFixed(1)}" y2="${top[1].toFixed(1)}"/><circle cx="${top[0].toFixed(1)}" cy="${(top[1] - 36).toFixed(1)}" r="7"/><circle class="pl-dot" cx="${top[0].toFixed(1)}" cy="${(top[1] - 36).toFixed(1)}" r="2.6"/></g></g>`;
   }
@@ -546,6 +562,26 @@ const plKeep = p => p.classList.add('go');
 /* Rangée tournée vers le fond (armoire tournée de 180°…) : en s'approchant, la caméra tourne autour du local pour
    arriver devant la rangée (demande de Thomas, décembre 2026). Le plan est redessiné à chaque image (planIsoSVG, opt.yaw) ;
    pendant ce temps svg._own = clé : morph() garde ce dessin. to = vers le rayon (true) ou vers le local entier. */
+/* Pendant la rotation : au lieu de tout remplacer à chaque image (le navigateur recalculait le style de chaque trait,
+   saccades au téléphone), on change seulement les coordonnées des traits existants quand le dessin a la même forme. */
+function planPatch(g, html) {
+  const t = planPatch.t || (planPatch.t = document.createElementNS('http://www.w3.org/2000/svg', 'g'));
+  t.innerHTML = html;
+  const a = g.getElementsByTagName('*'),
+    b = t.getElementsByTagName('*');
+  let same = a.length === b.length;
+  for (let i = 0; same && i < a.length; i++)
+    same = a[i].tagName === b[i].tagName && a[i].getAttribute('class') === b[i].getAttribute('class');
+  if (!same) {
+    g.replaceChildren(...t.childNodes);
+    return;
+  }
+  for (let i = 0; i < a.length; i++) {
+    for (const at of b[i].attributes) if (a[i].getAttribute(at.name) !== at.value) a[i].setAttribute(at.name, at.value);
+    if (!b[i].children.length && a[i].textContent !== b[i].textContent) a[i].textContent = b[i].textContent;
+  }
+  t.replaceChildren();
+}
 function planOrbit(sc, to, anim) {
   const p = sc.querySelector('.plan-iso.pl-zm[data-yaw]'),
     svg = p?.querySelector('svg'),
@@ -569,22 +605,31 @@ function planOrbit(sc, to, anim) {
     cx = vb.x + vb.width / 2,
     cy = vb.y + vb.height / 2,
     ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
-    frame = (yaw, e) => {
-      const o = {yaw};
-      planIsoSVG(sid, hi, '', true, mk, o);
-      if (!o.res?.hb) return;
-      const hb = o.res.hb,
+    frame = (yaw, e, lite) => {
+      // le dessin n'est refait que si l'angle a changé (ensuite seul le cadrage bouge) ; allégé pendant le mouvement
+      if (svg._fy !== yaw || svg._fl !== lite || !svg._hb) {
+        const o = {yaw, lite};
+        planIsoSVG(sid, hi, '', true, mk, o);
+        if (!o.res?.hb) return;
+        planPatch(g, o.res.g);
+        svg._hb = o.res.hb;
+        svg._fy = yaw;
+        svg._fl = lite;
+      }
+      const hb = svg._hb,
         bw = hb[2] - hb[0],
         bh = hb[3] - hb[1],
         z = Math.min(6, Math.max(1, Math.min(vb.width / (bw * 1.4), vb.height / (bh * 1.4)))),
         s = 1 + (z - 1) * e,
         fx = cx + (hb[0] + bw / 2 - cx) * e,
         fy = cy + (hb[1] + bh / 2 - cy) * e;
-      g.innerHTML = o.res.g;
       g.setAttribute(
         'style',
         `transform-origin:0 0;transform:translate(${(cx - s * fx).toFixed(1)}px,${(cy - s * fy).toFixed(1)}px) scale(${s.toFixed(3)})`
       );
+      // rangées devant : de plus en plus transparentes (opacité posée sur elles seules : rien d'autre à recalculer)
+      const gh = (1 - 0.85 * e).toFixed(2);
+      for (const r of g.getElementsByClassName('pl-ghost')) if (r.style.opacity !== gh) r.style.opacity = gh;
       svg._yv = yaw;
     },
     done = () => {
@@ -595,20 +640,22 @@ function planOrbit(sc, to, anim) {
       svg._own = null;
       sc.classList.remove('pv-orb');
     };
+  svg._hb = null;
   if (!anim) {
-    if (goal) frame(goal, 1);
+    if (goal) frame(goal, 1, false);
     return done();
   }
   const e0 = to ? 0 : 1,
     ms = sc._user ? 1100 : 2000,
     t0 = performance.now();
-  frame(from, e0); // tout de suite : pas d'image avec l'ancien cadrage
+  frame(from, e0, true); // tout de suite : pas d'image avec l'ancien cadrage
   const step = now => {
     if (!svg.isConnected || svg._own !== svg.getAttribute('data-own')) return;
     const t = Math.min(1, (now - t0) / ms),
       ty = ease(Math.min(1, t / 0.8)), // la caméra tourne d'abord…
       tz = ease(Math.max(0, (t - 0.15) / 0.85)); // …et s'approche en même temps, un peu après
-    frame(from + (goal - from) * ty, e0 + ((to ? 1 : 0) - e0) * tz);
+    // angle arrondi au dixième de degré : quand il ne bouge plus, plus rien n'est redessiné ; à la fin, le dessin complet
+    frame(Math.round((from + (goal - from) * ty) * 10) / 10, e0 + ((to ? 1 : 0) - e0) * tz, t < 1);
     if (t < 1) svg._raf = requestAnimationFrame(step);
     else done();
   };

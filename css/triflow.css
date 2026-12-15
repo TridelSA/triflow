@@ -3857,3 +3857,6 @@ html[data-big]{font-size:115%}
   .nb-form{grid-template-columns:1fr}
   .nb-seg{width:100%}.nb-seg label{flex:1;justify-content:center}
 }
+/* Plan : les rangées devant celle qu'on regarde deviennent transparentes quand la caméra s'approche (décembre 2026) */
+.pl-zm .pl-ghost{opacity:var(--gh,1);transition:opacity .9s ease}
+.pv-scene[data-v=zoom]:not(.pv-orb) .pl-zm .pl-ghost,.pv-scene[data-v=rayon]:not(.pv-orb) .pl-zm .pl-ghost{--gh:.15}
