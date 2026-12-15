@@ -307,23 +307,46 @@ function planDoorGeo(m, t, w, h) {
   if (m === 'r') return {p: [w, t], u: [0, 1], n: [-1, 0]};
   return {p: [t, h], u: [1, 0], n: [0, -1]};
 }
-/** Une porte en 3D, au style du plan : cadre dans le mur, battant entrouvert, arc d'ouverture au sol. */
+/** Battants d'une porte : charnière H, sens du battant fermé v, sens d'ouverture n, longueur L.
+    h = charnière au bout « loin » du mur (Options : « Charnière de l'autre côté »), o: 'x' = ouvre vers l'extérieur, d = double porte. */
+function planLeaves(d) {
+  const A = [d.p[0] - (d.u[0] * d.L) / 2, d.p[1] - (d.u[1] * d.L) / 2],
+    B = [d.p[0] + (d.u[0] * d.L) / 2, d.p[1] + (d.u[1] * d.L) / 2],
+    n = d.o === 'x' ? [-d.n[0], -d.n[1]] : d.n,
+    mu = [-d.u[0], -d.u[1]];
+  if (d.d)
+    return [
+      {H: A, v: d.u, n, L: d.L / 2},
+      {H: B, v: mu, n, L: d.L / 2}
+    ];
+  return [d.h ? {H: B, v: mu, n, L: d.L} : {H: A, v: d.u, n, L: d.L}];
+}
+/** Bout d'un battant ouvert de l'angle a (0 = fermé). */
+const plLeafAt = (q, a) => [
+  q.H[0] + (q.v[0] * Math.cos(a) + q.n[0] * Math.sin(a)) * q.L,
+  q.H[1] + (q.v[1] * Math.cos(a) + q.n[1] * Math.sin(a)) * q.L
+];
+/** Une porte en 3D, au style du plan : cadre dans le mur, battant(s) entrouvert(s), arc d'ouverture au sol. */
 function planDoorSVG(d) {
   const DH = 1.05,
     A = [d.p[0] - (d.u[0] * d.L) / 2, d.p[1] - (d.u[1] * d.L) / 2],
     B = [d.p[0] + (d.u[0] * d.L) / 2, d.p[1] + (d.u[1] * d.L) / 2],
-    k = 1.05, // battant ouvert à 60°
-    T = [A[0] + (d.u[0] * Math.cos(k) + d.n[0] * Math.sin(k)) * d.L, A[1] + (d.u[1] * Math.cos(k) + d.n[1] * Math.sin(k)) * d.L],
-    arc = [];
-  for (let i = 0; i <= 8; i++) {
-    const a = (k * i) / 8;
-    arc.push(
-      planIso(A[0] + (d.u[0] * Math.cos(a) + d.n[0] * Math.sin(a)) * d.L, A[1] + (d.u[1] * Math.cos(a) + d.n[1] * Math.sin(a)) * d.L, 0)
-    );
+    k = 1.05; // battant ouvert à 60°
+  let sw = '',
+    lf = '';
+  for (const q of planLeaves(d)) {
+    const arc = [],
+      T = plLeafAt(q, k);
+    for (let i = 0; i <= 8; i++) arc.push(planIso(...plLeafAt(q, (k * i) / 8), 0));
+    sw += `<polyline class="pl-swing" points="${ptsS(arc)}"/>`;
+    lf += `<polygon class="pl-leaf" points="${ptsS([planIso(q.H[0], q.H[1], 0), planIso(q.H[0], q.H[1], DH - 0.04), planIso(T[0], T[1], DH - 0.04), planIso(T[0], T[1], 0)])}"/>`;
   }
-  return `<g class="pl-door${(d.f ?? (d.m === 'b' || d.m === 'r')) ? ' f' : ''}"><polyline class="pl-swing" points="${ptsS(arc)}"/><polyline class="pl-dframe" points="${ptsS(
-    [planIso(A[0], A[1], 0), planIso(A[0], A[1], DH), planIso(B[0], B[1], DH), planIso(B[0], B[1], 0)]
-  )}"/><polygon class="pl-leaf" points="${ptsS([planIso(A[0], A[1], 0), planIso(A[0], A[1], DH - 0.04), planIso(T[0], T[1], DH - 0.04), planIso(T[0], T[1], 0)])}"/></g>`;
+  return `<g class="pl-door${(d.f ?? (d.m === 'b' || d.m === 'r')) ? ' f' : ''}">${sw}<polyline class="pl-dframe" points="${ptsS([
+    planIso(A[0], A[1], 0),
+    planIso(A[0], A[1], DH),
+    planIso(B[0], B[1], DH),
+    planIso(B[0], B[1], 0)
+  ])}"/>${lf}</g>`;
 }
 let PL_SCAN = null; // {k: rangée, t} : ouverte par un scan il y a moins de 3 min (le plan montre le chemin depuis l'entrée)
 function planScanSet(ids) {
@@ -744,14 +767,27 @@ function planAnim() {
 function peDoor(d) {
   const A = [d.p[0] - (d.u[0] * d.L) / 2, d.p[1] - (d.u[1] * d.L) / 2],
     B = [d.p[0] + (d.u[0] * d.L) / 2, d.p[1] + (d.u[1] * d.L) / 2],
-    at = a => [A[0] + (d.u[0] * Math.cos(a) + d.n[0] * Math.sin(a)) * d.L, A[1] + (d.u[1] * Math.cos(a) + d.n[1] * Math.sin(a)) * d.L],
-    T = at(Math.PI / 2),
-    arc = [];
-  for (let i = 0; i <= 10; i++) arc.push(at((Math.PI / 2) * (i / 10)));
-  const f = q => q.map(v => v.toFixed(2)).join(',');
-  return `<circle class="pe-dhit" cx="${d.p[0] + d.n[0] * 0.3}" cy="${d.p[1] + d.n[1] * 0.3}" r="0.55"/><line class="pe-gap" x1="${A[0].toFixed(2)}" y1="${A[1].toFixed(2)}" x2="${B[0].toFixed(2)}" y2="${B[1].toFixed(2)}"/><polyline class="pe-arc" points="${arc.map(f).join(' ')}"/><line class="pe-leaf" x1="${A[0].toFixed(2)}" y1="${A[1].toFixed(2)}" x2="${T[0].toFixed(2)}" y2="${T[1].toFixed(2)}"/>`;
+    f = q => q.map(v => v.toFixed(2)).join(','),
+    hn = 0.3; // point à saisir : un peu dans le local
+  let g = '';
+  for (const q of planLeaves(d)) {
+    const arc = [],
+      T = plLeafAt(q, Math.PI / 2);
+    for (let i = 0; i <= 10; i++) arc.push(plLeafAt(q, (Math.PI / 2) * (i / 10)));
+    g += `<polyline class="pe-arc" points="${arc.map(f).join(' ')}"/><line class="pe-leaf" x1="${q.H[0].toFixed(2)}" y1="${q.H[1].toFixed(2)}" x2="${T[0].toFixed(2)}" y2="${T[1].toFixed(2)}"/>`;
+  }
+  return `<circle class="pe-dhit" cx="${d.p[0] + d.n[0] * hn}" cy="${d.p[1] + d.n[1] * hn}" r="0.55"/><line class="pe-gap" x1="${A[0].toFixed(2)}" y1="${A[1].toFixed(2)}" x2="${B[0].toFixed(2)}" y2="${B[1].toFixed(2)}"/>${g}`;
 }
 const PE_MUR = {b: 'mur de devant', t: 'mur du fond', l: 'mur de gauche', r: 'mur de droite'};
+/** Ce qu'on garde d'une porte : mur, place, largeur, charnière (h), ouverture (o), double (d). */
+const planDoorKeep = ({m, t, L, h, o, d}) => ({
+  m,
+  t: +(+t).toFixed(2),
+  L: +(+L || PL_DW).toFixed(2),
+  ...(h && !d ? {h: 1} : {}),
+  ...(o === 'x' ? {o: 'x'} : {}),
+  ...(d ? {d: 1} : {})
+});
 /** Enregistre les portes d'un local. */
 function planDoorsPut(salleId, doors) {
   const L = planLayout(salleId);
@@ -759,8 +795,242 @@ function planDoorsPut(salleId, doors) {
     const cur = db.reglages.plans?.[salleId] || {};
     db.reglages.plans = {
       ...(db.reglages.plans || {}),
-      [salleId]: {w: L.w, h: L.h, ...cur, doors: doors.map(({m, t, L}) => ({m, t: +(+t).toFixed(2), L}))}
+      [salleId]: {w: L.w, h: L.h, ...cur, doors: doors.map(planDoorKeep)}
     };
+  });
+}
+/* ---------- Taille, forme et portes d'un local d'après les plans d'architecte (collection « carte », chargée par gpsLoad ;
+   les plans ne vont jamais dans le dépôt). Le plan est tourné par quarts de tour pour garder le sens du réglage existant. ---------- */
+const plPairs = P => P.reduce((o, v, i) => (i % 2 ? o[o.length - 1].push(v / 10) : o.push([v / 10]), o), []);
+function plInPoly(q, x, y) {
+  let c = false;
+  for (let i = 0, j = q.length - 1; i < q.length; j = i++)
+    if (q[i][1] > y !== q[j][1] > y && x < ((q[j][0] - q[i][0]) * (y - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) c = !c;
+  return c;
+}
+const plArea = q => Math.abs(q.reduce((t, p, i) => t + p[0] * q[(i + 1) % q.length][1] - q[(i + 1) % q.length][0] * p[1], 0)) / 2;
+function plSegDist(p, a, b) {
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1],
+    k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p[0] - a[0] - k * dx, p[1] - a[1] - k * dy);
+}
+/** Le local tel que dessiné par l'architecte : contour (m) et portes [charnière, bout, sens d'ouverture]. */
+function planDwgRaw(code) {
+  const F = typeof GPS !== 'undefined' && GPS.f ? GPS.f[String(code).split('.')[0]] : null,
+    r = F?.rooms?.find(x => x.n === code);
+  if (!r || !(r.w >= 1.5 && r.h >= 1.5)) return null;
+  const all = (F.rm || []).map(plPairs).filter(q => q.length > 2 && plInPoly(q, r.x, r.y));
+  all.sort((a, b) => plArea(a) - plArea(b));
+  const poly = all[0] || [
+    [r.x - r.w / 2, r.y - r.h / 2],
+    [r.x + r.w / 2, r.y - r.h / 2],
+    [r.x + r.w / 2, r.y + r.h / 2],
+    [r.x - r.w / 2, r.y + r.h / 2]
+  ];
+  const dr = (F.dr || [])
+    .map(([x1, y1, x2, y2, sd]) => {
+      const a = [x1 / 10, y1 / 10],
+        b = [x2 / 10, y2 / 10],
+        l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+        u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      return {a, b, n: [u[1] * sd, -u[0] * sd]};
+    })
+    .filter(q => {
+      // sur le contour du local (le contour fait souvent un creux à l'endroit où le battant s'ouvre : 1 m de marge)
+      const m = [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2],
+        xs = poly.map(p => p[0]),
+        ys = poly.map(p => p[1]);
+      return (
+        m[0] > Math.min(...xs) - 0.5 &&
+        m[0] < Math.max(...xs) + 0.5 &&
+        m[1] > Math.min(...ys) - 0.5 &&
+        m[1] < Math.max(...ys) + 0.5 &&
+        poly.some((p, i) => plSegDist(m, p, poly[(i + 1) % poly.length]) < 1)
+      );
+    });
+  return {poly, dr};
+}
+/** Le local tourné de k quarts de tour (sens des aiguilles d'une montre, vu de dessus) : taille, coins en moins, portes. */
+function planDwgTurn(raw, k) {
+  let x0 = Math.min(...raw.poly.map(p => p[0])),
+    y0 = Math.min(...raw.poly.map(p => p[1])),
+    W = Math.max(...raw.poly.map(p => p[0])) - x0,
+    H = Math.max(...raw.poly.map(p => p[1])) - y0,
+    P = q => [q[0] - x0, q[1] - y0],
+    poly = raw.poly.map(P),
+    dr = raw.dr.map(q => ({a: P(q.a), b: P(q.b), n: q.n}));
+  for (let i = 0; i < k; i++) {
+    const R = q => [H - q[1], q[0]],
+      V = v => [-v[1], v[0]];
+    poly = poly.map(R);
+    dr = dr.map(q => ({a: R(q.a), b: R(q.b), n: V(q.n)}));
+    [W, H] = [H, W];
+  }
+  // portes : mur le plus proche, place le long du mur, charnière, sens d'ouverture
+  const IN = {t: [0, 1], b: [0, -1], l: [1, 0], r: [-1, 0]};
+  let doors = dr.map(q => {
+    const hz = Math.abs(q.b[0] - q.a[0]) >= Math.abs(q.b[1] - q.a[1]),
+      M = [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2],
+      m = hz ? (M[1] < H / 2 ? 't' : 'b') : M[0] < W / 2 ? 'l' : 'r',
+      at = p => (hz ? p[0] : p[1]),
+      o = q.n[0] * IN[m][0] + q.n[1] * IN[m][1] < 0 ? 'x' : '';
+    return {
+      m,
+      t: at(M),
+      L: Math.abs(at(q.b) - at(q.a)),
+      h: at(q.a) > at(q.b) ? 1 : 0,
+      o,
+      ha: at(q.a),
+      fb: at(q.b),
+      off: hz ? Math.min(M[1], H - M[1]) : Math.min(M[0], W - M[0])
+    };
+  });
+  doors = doors.filter(d => d.off < 0.9 && d.L >= 0.5);
+  // deux battants qui se rejoignent = une double porte
+  const out = [];
+  for (const d of doors) {
+    const e = out.find(x => !x.d && x.m === d.m && Math.abs(x.fb - d.fb) < 0.3 && x.h !== d.h && x.o === d.o);
+    if (e) Object.assign(e, {d: 1, h: 0, t: (e.ha + d.ha) / 2, L: Math.abs(e.ha - d.ha)});
+    else if (!out.some(x => x.m === d.m && Math.abs(x.t - d.t) < 0.4)) out.push({...d});
+  }
+  // coins en moins : le plus grand rectangle vide (pas de sol) dans chaque coin, 1 m au moins de chaque côté
+  const g = 0.1,
+    nx = Math.floor(W / g),
+    ny = Math.floor(H / g),
+    cuts = [];
+  for (const c of ['tl', 'tr', 'bl', 'br']) {
+    const fx = i => (c[1] === 'l' ? (i + 0.5) * g : W - (i + 0.5) * g),
+      fy = j => (c[0] === 't' ? (j + 0.5) * g : H - (j + 0.5) * g),
+      col = [];
+    for (let i = 0; i < nx; i++) {
+      let j = 0;
+      while (j < ny && !plInPoly(poly, fx(i), fy(j))) j++;
+      col.push(j);
+      if (!j) break;
+    }
+    let best = null,
+      mh = 1e9;
+    for (let i = 0; i < col.length; i++) {
+      mh = Math.min(mh, col[i]);
+      const cw = (i + 1) * g,
+        ch = mh * g;
+      if (cw >= 1 && ch >= 1 && cw <= W - 0.5 && ch <= H - 0.5 && cw * ch >= 1.5 && (!best || cw * ch > best.w * best.h))
+        best = {c, w: cw, h: ch};
+    }
+    if (best) cuts.push(best);
+  }
+  const r2 = v => +v.toFixed(2);
+  return {
+    w: r2(W),
+    h: r2(H),
+    cuts: cuts.map(x => ({c: x.c, w: r2(Math.min(x.w, W - 1)), h: r2(Math.min(x.h, H - 1))})),
+    doors: out.map(({m, t, L, h, o, d}) => planDoorKeep({m, t, L, h, o, d}))
+  };
+}
+/** Le meilleur sens : celui du réglage existant (largeur / profondeur, puis portes au même endroit), sinon la porte devant. */
+function planDwg(salleId) {
+  const s = get('salles', salleId),
+    raw = s && planDwgRaw(salleCode(s));
+  if (!raw) return null;
+  const cur = db.reglages.plans?.[salleId],
+    L0 = cur ? planLayout(salleId) : null,
+    D0 = cur?.doors?.length ? planDoors(salleId, L0.w, L0.h) : [];
+  let best = null;
+  for (let k = 0; k < 4; k++) {
+    const T = planDwgTurn(raw, k);
+    let sc = 0;
+    if (L0) {
+      const a = L0.w / L0.h,
+        b = T.w / T.h;
+      if ((a > 1.15 && b < 1 / 1.15) || (a < 1 / 1.15 && b > 1.15)) sc += 100;
+      const pos = (d, w, h) => {
+        const g = planDoorGeo(d.m, d.t, w, h).p;
+        return [g[0] / w, g[1] / h];
+      };
+      for (const d of D0) {
+        const p = pos(d, L0.w, L0.h);
+        sc += Math.min(2, ...T.doors.map(e => Math.hypot(...pos(e, T.w, T.h).map((v, i) => v - p[i]))));
+      }
+    }
+    if (!D0.length) {
+      const big = [...T.doors].sort((a, b) => b.L - a.L)[0];
+      sc += big && big.m !== 'b' ? 1 : 0;
+    }
+    if (!best || sc < best.sc - 1e-6) best = {...T, sc};
+  }
+  return best;
+}
+/** Applique le plan d'architecte à un local : taille, coins, portes ; les rangées déjà placées suivent (mise à l'échelle). */
+function planDwgPut(salleId, T) {
+  const L0 = planLayout(salleId),
+    // petite correction : les rangées suivent à l'échelle ; local bien plus grand ou plus petit : elles gardent leur place en mètres
+    near = v => v > 0.7 && v < 1.4,
+    sx = near(T.w / L0.w) && near(T.h / L0.h) ? T.w / L0.w : 1,
+    sy = sx === 1 ? 1 : T.h / L0.h,
+    K = Object.fromEntries(T.cuts.map(x => [x.c, {w: x.w, h: x.h}]));
+  const cur = db.reglages.plans?.[salleId] || {},
+    p = {};
+  for (const o of L0.rows) {
+    const q = cur.p?.[o.R.key];
+    if (!q) continue;
+    const b0 = planBox({...o, a: q.a || 0}, 0, 0),
+      x = Math.min(Math.max(q.x * sx, -b0[0]), T.w - b0[2]),
+      y = Math.min(Math.max(q.y * sy, -b0[1]), T.h - b0[3]),
+      [px, py] = planOut({...o, a: q.a || 0}, x, y, {w: T.w, h: T.h, cuts: K});
+    p[o.R.key] = {...q, x: px, y: py};
+  }
+  // portes pas dessinées sur le plan (sous-sols) : on garde celles déjà placées, à l'échelle
+  const D0 = (cur.doors || []).map(d => planDoorKeep({...d, t: d.t * (d.m === 'l' || d.m === 'r' ? T.h / L0.h : T.w / L0.w)})),
+    v = {...cur, w: T.w, h: T.h, doors: T.doors.length ? T.doors : D0, cuts: T.cuts, dwg: todayISO()};
+  if (!v.doors.length) delete v.doors;
+  if (cur.p) v.p = {...cur.p, ...p};
+  if (!T.cuts.length) delete v.cuts;
+  db.reglages.plans = {...(db.reglages.plans || {}), [salleId]: v};
+}
+/** Options › Plan des locaux › « Plans d'architecte » : chaque local du magasin, sa taille actuelle et celle du plan ; on coche, on reprend. */
+async function planDwgDialog() {
+  if (niveau() < 1) return;
+  if (typeof gpsLoad === 'function' && !GPS.f) await gpsLoad();
+  const ss = planSalles(),
+    rows = ss.map(s => {
+      const T = planDwg(s.id),
+        c = db.reglages.plans?.[s.id],
+        L = c ? planLayout(s.id) : null;
+      return {s, T, L, c};
+    }),
+    f = v =>
+      (+v)
+        .toFixed(2)
+        .replace(/\.?0+$/, '')
+        .replace('.', ','),
+    m = s =>
+      s.T
+        ? `${f(s.T.w)} × ${f(s.T.h)} m · ${s.T.doors.length ? `${s.T.doors.length} ${plural(s.T.doors.length, 'porte', 'portes')}${s.T.doors.some(d => d.d) ? ' (dont double)' : ''}` : 'portes pas dessinées'}${s.T.cuts.length ? ' · pas rectangulaire' : ''}`
+        : 'pas sur les plans';
+  if (!rows.some(r => r.T)) {
+    toast(GPS.err ? 'Plans d’architecte pas disponibles : ' + GPS.err : 'Aucun local du magasin sur les plans d’architecte', 'bad');
+    return;
+  }
+  dialog({
+    title: 'Plans d’architecte',
+    wide: true,
+    saveLabel: 'Reprendre',
+    body: `<p class="hint">Taille, forme et portes de chaque local, lues sur les plans d’architecte. Les rangées déjà placées gardent leur place, à l’échelle. On peut tout retoucher ensuite</p>
+      <div class="dwg-l">${rows
+        .map(
+          r =>
+            `<label class="dwg-r${r.T ? '' : ' off'}"><input type="checkbox" name="dwg" value="${r.s.id}" ${r.T ? '' : 'disabled'} ${r.T && !/^E1\.14$/.test(salleCode(r.s)) && !r.c?.dwg ? 'checked' : ''}><b>${esc(salleCode(r.s))}</b><span class="muted">${r.L ? `${f(r.L.w)} × ${f(r.L.h)} m` : 'pas encore réglé'}</span><span>${m(r)}</span></label>`
+        )
+        .join('')}</div>`,
+    onSave: fm => {
+      const ids = [...fm.querySelectorAll('input[name=dwg]:checked')].map(x => x.value),
+        todo = rows.filter(r => r.T && ids.includes(r.s.id));
+      if (!todo.length) throw new Error('Cochez au moins un local');
+      tx(() => todo.forEach(r => planDwgPut(r.s.id, r.T)));
+      render();
+      toast(`${todo.length} ${plural(todo.length, 'local repris', 'locaux repris')} des plans d’architecte`, '', true);
+    }
   });
 }
 function planSalles() {
@@ -778,7 +1048,9 @@ OPT.plans = () => {
     sel = rows.find(o => o.R.key === S.planSel),
     doors = planDoors(s.id, w, h),
     dsel = /^door:\d+$/.test(S.planSel || '') ? +S.planSel.slice(5) : -1,
-    door = doors[dsel];
+    door = doors[dsel],
+    // une porte qui ouvre vers l'extérieur : de la place autour du local pour son battant
+    pm = Math.max(0.3, ...doors.filter(d => d.o === 'x').map(d => (d.d ? d.L / 2 : d.L) + 0.15));
   const items = ss.map(x => ({
     act: 'plan-salle',
     data: {id: x.id},
@@ -820,8 +1092,13 @@ OPT.plans = () => {
         <label class="pe-size">Profondeur<input type="number" min="0.25" step="0.05" value="${+ck.h.toFixed(2)}" data-change="plan-cut" data-f="h" data-c="${csel}" data-id="${s.id}"> m</label>
         <span class="pe-btns"><button class="btn small" data-act="plan-cut-del" data-id="${s.id}" data-c="${csel}">${icon('repeat')}Remettre le coin</button></span></div>`
     : door
-      ? `<div class="pe-sel"><b>Porte ${dsel + 1}</b><span class="muted">${PE_MUR[door.m]}</span>
-        <span class="pe-btns">${edit && doors.length > 1 ? `<button class="btn small" data-act="plan-door-del" data-id="${s.id}" data-i="${dsel}">${icon('trash')}Enlever la porte</button>` : ''}</span></div>`
+      ? `<div class="pe-sel"><b>${door.d ? 'Double porte' : 'Porte'} ${dsel + 1}</b><span class="muted">${PE_MUR[door.m]} · ${door.o === 'x' ? 'ouvre vers l’extérieur' : 'ouvre vers l’intérieur'}</span>
+        ${
+          edit
+            ? `<label class="pe-size">Largeur<input type="number" min="0.6" max="6" step="0.05" value="${+door.L.toFixed(2)}" data-change="plan-door-w" data-id="${s.id}" data-i="${dsel}"> m</label>
+        <span class="pe-btns">${door.d ? '' : `<button class="btn small" data-act="plan-door-set" data-id="${s.id}" data-i="${dsel}" data-k="h">${icon('repeat')}Charnière de l’autre côté</button>`}<button class="btn small" data-act="plan-door-set" data-id="${s.id}" data-i="${dsel}" data-k="o">${door.o === 'x' ? 'Ouvre vers l’intérieur' : 'Ouvre vers l’extérieur'}</button><button class="btn small" data-act="plan-door-set" data-id="${s.id}" data-i="${dsel}" data-k="d">${door.d ? 'Porte simple' : 'Double porte'}</button>${doors.length > 1 ? `<button class="btn small" data-act="plan-door-del" data-id="${s.id}" data-i="${dsel}">${icon('trash')}Enlever la porte</button>` : ''}</span>`
+            : ''
+        }</div>`
       : sel
         ? `<div class="pe-sel"><b>${esc(etgName(sel.R))}</b><span class="muted">${sel.R.units.length} ${plural(sel.R.units.length, 'étagère', 'étagères')} · ${Math.round(((sel.a % 360) + 360) % 360)}°</span>
         <span class="pe-btns"><button class="btn small" data-act="plan-rot" data-d="-90" ${edit ? '' : 'disabled'}>↺ 90°</button><button class="btn small" data-act="plan-rot" data-d="-15" ${edit ? '' : 'disabled'}>↺ 15°</button><button class="btn small" data-act="plan-rot" data-d="15" ${edit ? '' : 'disabled'}>↻ 15°</button><button class="btn small" data-act="plan-rot" data-d="90" ${edit ? '' : 'disabled'}>↻ 90°</button></span></div>`
@@ -831,8 +1108,8 @@ OPT.plans = () => {
     <div class="pe-bar"><div class="fbar">${fmenu('Local', esc(salleCode(s)), items)}</div>
       <label class="pe-size">Largeur<input type="number" min="3" max="80" step="0.01" value="${w}" data-change="plan-size" data-f="w" data-id="${s.id}" ${edit ? '' : 'disabled'}> m</label>
       <label class="pe-size">Profondeur<input type="number" min="3" max="80" step="0.01" value="${h}" data-change="plan-size" data-f="h" data-id="${s.id}" ${edit ? '' : 'disabled'}> m</label>
-      ${edit ? `<button class="btn small" data-act="plan-auto" data-id="${s.id}">${icon('repeat')}Ranger tout seul</button><button class="btn small" data-act="plan-door-add" data-id="${s.id}">${icon('plus')}Une porte</button>` : ''}</div>
-    <div class="pe-g"><div class="pe-ed"><svg class="pe-svg${edit ? ' can' : ''}" ${edit ? 'tabindex="0"' : ''} data-salle="${s.id}" viewBox="-0.3 -0.3 ${w + 0.6} ${h + 0.6}" role="img" aria-label="Plan vu de dessus"><polygon class="pe-room" points="${planPoly(
+      ${edit ? `<button class="btn small" data-act="plan-auto" data-id="${s.id}">${icon('repeat')}Ranger tout seul</button><button class="btn small" data-act="plan-door-add" data-id="${s.id}">${icon('plus')}Une porte</button><button class="btn small" data-act="plan-dwg" data-id="${s.id}">${icon('gps')}Plans d’architecte</button>` : ''}</div>
+    <div class="pe-g"><div class="pe-ed"><svg class="pe-svg${edit ? ' can' : ''}" ${edit ? 'tabindex="0"' : ''} data-salle="${s.id}" viewBox="${-pm} ${-pm} ${w + 2 * pm} ${h + 2 * pm}" role="img" aria-label="Plan vu de dessus"><polygon class="pe-room" points="${planPoly(
       w,
       h,
       cuts
@@ -1094,6 +1371,29 @@ Object.assign(ACT, {
     render();
     toast('Porte ajoutée : glissez-la à sa place');
   },
+  'plan-dwg': () => planDwgDialog(),
+  // une porte : charnière de l'autre côté (h), ouvre vers l'intérieur / l'extérieur (o), simple / double (d)
+  'plan-door-set': d => {
+    if (niveau() < 1) return;
+    const {w, h} = planLayout(d.id),
+      all = planDoors(d.id, w, h),
+      q = all[+d.i];
+    if (!q) return;
+    const v = {...q};
+    if (d.k === 'h') v.h = q.h ? 0 : 1;
+    if (d.k === 'o') v.o = q.o === 'x' ? '' : 'x';
+    if (d.k === 'd') {
+      v.d = q.d ? 0 : 1;
+      // double porte : 1,6 m au moins ; redevenue simple : 1 m
+      v.L = v.d ? Math.max(q.L, 1.6) : q.L > 1.2 ? PL_DW : q.L;
+    }
+    planDoorsPut(
+      d.id,
+      all.map((x, k) => (k === +d.i ? v : x))
+    );
+    S.planSel = 'door:' + d.i;
+    render();
+  },
   'plan-door-del': d => {
     if (niveau() < 1) return;
     const {w, h} = planLayout(d.id),
@@ -1207,6 +1507,19 @@ document.addEventListener('change', e => {
   render();
 });
 document.addEventListener('change', e => {
+  if (e.target.dataset?.change === 'plan-door-w' && niveau() >= 1) {
+    const {id, i} = e.target.dataset,
+      {w, h} = planLayout(id),
+      all = planDoors(id, w, h);
+    if (!all[+i]) return;
+    planDoorsPut(
+      id,
+      all.map((x, k) => (k === +i ? {...x, L: Math.max(0.6, Math.min(6, Math.round((+e.target.value || PL_DW) * 100) / 100))} : x))
+    );
+    S.planSel = 'door:' + i;
+    render();
+    return;
+  }
   if (e.target.dataset?.change !== 'plan-size' || niveau() < 1) return;
   const {id, f} = e.target.dataset,
     v = Math.max(3, Math.min(80, Math.round((+e.target.value || 0) * 100) / 100));

@@ -896,6 +896,16 @@ async def main():
         await pg.mouse.move(d[0], d[1]); await pg.mouse.down(); await pg.mouse.move(d[2], d[3], steps=6); await pg.mouse.up(); await pg.wait_for_timeout(400)
         ok(await pg.evaluate("(x => x.m === 'l' && x.t > 1 && x.t < 3)(db.reglages.plans[db.salles[0].id].doors[1])"), 'Options › Plan : glisser une porte sur un autre mur')
         ok(await pg.evaluate("document.querySelectorAll('.pe-v .plan-iso .pl-door').length === 2"), 'plan 3D : les deux portes dessinées')
+        # Porte : charnière de l'autre côté, ouvre vers l'extérieur, double porte (deux battants)
+        await pg.click('[data-act=plan-door-set][data-k=h]'); await pg.wait_for_timeout(250)
+        await pg.click('[data-act=plan-door-set][data-k=o]'); await pg.wait_for_timeout(250)
+        ok(await pg.evaluate("(x => x.h === 1 && x.o === 'x' && !x.d)(db.reglages.plans[db.salles[0].id].doors[1]) && /extérieur/.test(document.querySelector('.pe-sel').textContent)"), 'Options › Plan : porte tournée (charnière) et ouverte vers l’extérieur')
+        await pg.click('[data-act=plan-door-set][data-k=d]'); await pg.wait_for_timeout(250)
+        ok(await pg.evaluate("(x => x.d === 1 && x.L >= 1.6 && !x.h)(db.reglages.plans[db.salles[0].id].doors[1]) && document.querySelectorAll('.pe-door[data-door=\"1\"] .pe-leaf').length === 2 && document.querySelectorAll('.pe-v .plan-iso .pl-door .pl-leaf').length === 3 && /Double porte/.test(document.querySelector('.pe-sel').textContent) && !document.querySelector('[data-act=plan-door-set][data-k=h]')"), 'Options › Plan : double porte = deux battants (vue de dessus et 3D)')
+        await pg.fill('input[data-change=plan-door-w]', '2.4'); await pg.press('input[data-change=plan-door-w]', 'Enter'); await pg.wait_for_timeout(250)
+        ok(await pg.evaluate("db.reglages.plans[db.salles[0].id].doors[1].L === 2.4"), 'Options › Plan : largeur de la porte')
+        await pg.click('[data-act=plan-door-set][data-k=d]'); await pg.wait_for_timeout(250)
+        ok(await pg.evaluate("(x => !x.d && x.L === 1)(db.reglages.plans[db.salles[0].id].doors[1])"), 'Options › Plan : redevenue porte simple')
         ok(await pg.evaluate("""(() => { const sid = db.salles[0].id, L = planLayout(sid), o = L.rows[0]; PL_SCAN = {k: o.R.key, t: Date.now()}; const box = document.createElement('div'); box.innerHTML = planIsoSVG(sid, o.R.key); PL_SCAN = null; const st = box.querySelector('.pl-walk').getAttribute('points').split(' ')[0].split(',').map(Number); const ds = planDoors(sid, L.w, L.h).map(d => planIso(d.p[0], d.p[1], 0)); return ds.some(p => Math.hypot(p[0] - st[0], p[1] - st[1]) < 0.2); })()"""), 'scan : le chemin part d’une porte du local')
         await capture('options-plans')
         await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(500)
@@ -911,6 +921,19 @@ async def main():
         await pg.click('.pe-cut[data-cut=tl] .pe-knob'); await pg.wait_for_timeout(300)
         await pg.click('[data-act=plan-cut-del]'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("!db.reglages.plans[db.salles[0].id].cuts.length && document.querySelectorAll('.pe-corner').length === 4"), 'coin remis')
+        # Plans d'architecte (inventés) : taille, coin en moins, portes (dont une double) repris pour le local, rangées gardées dans le local
+        await pg.evaluate("""(() => { window._gpsF = GPS.f; const c = salleCode(db.salles[0]); GPS.f = {[c.split('.')[0]]: {rooms: [{n: c, x: 5, y: 6, w: 9, h: 11}, {n: 'Z9.99', x: 50, y: 50, w: 4, h: 4}], rm: [[5, 5, 95, 5, 95, 75, 65, 75, 65, 115, 5, 115]], dr: [[95, 40, 95, 52, 1], [50, 115, 40, 115, -1], [30, 115, 40, 115, 1]]}}; })()""")
+        await pg.click('[data-act=plan-dwg]'); await pg.wait_for_timeout(400)
+        ok(await pg.evaluate("(() => { const d = document.querySelector('dialog[open]'); return !!d && d.querySelectorAll('.dwg-r').length >= 1 && !!d.querySelector('input[name=dwg]:checked') && /porte/.test(d.textContent); })()"), 'plans d’architecte : la liste des locaux du magasin avec leur taille')
+        await pg.click('dialog[open] button[type=submit]'); await pg.wait_for_timeout(400)
+        bad6 = await pg.evaluate("""(() => { const sid = db.salles[0].id, c = db.reglages.plans[sid], L = planLayout(sid), bad = [];
+          if (!((c.w === 9 && c.h === 11) || (c.w === 11 && c.h === 9))) bad.push('taille ' + c.w + '×' + c.h);
+          if (!c.cuts || c.cuts.length !== 1 || Math.abs(c.cuts[0].w * c.cuts[0].h - 12) > 0.6) bad.push('coin ' + JSON.stringify(c.cuts));
+          if (c.doors.length !== 2 || !c.doors.some(d => d.d === 1 && Math.abs(d.L - 2) < 0.05) || !c.doors.some(d => d.o === 'x' && !d.d)) bad.push('portes ' + JSON.stringify(c.doors));
+          if (!c.dwg) bad.push('date');
+          for (const o of L.rows) { const b = planBox(o); if (b[0] < -0.01 || b[1] < -0.01 || b[2] > L.w + 0.01 || b[3] > L.h + 0.01) bad.push('rangée hors du local'); }
+          GPS.f = window._gpsF; return bad.join(' | '); })()""")
+        ok(not bad6, 'plans d’architecte : taille, coin en moins, double porte et porte qui ouvre dehors repris ' + (bad6 or ''))
         # Étagères de 3 caisses de large (E1.21) et numérotation « lettre = niveau » (E1.13)
         bad5 = await pg.evaluate("""(() => { tx(() => { db.salles.push({id: 'sw1', code: 'E7.21', nom: 'Larges'}, {id: 'sl1', code: 'E7.13', nom: 'Palettier'}); for (const c of 'ABCDEF') db.lieux.push({id: 'ww' + c, salleId: 'sw1', chemin: ['W11' + c]}); db.lieux.push({id: 'ww1', salleId: 'sw1', chemin: ['W21A']}); for (const L of 'ABC') for (let n = 1; n <= 4; n++) db.lieux.push({id: 'll' + L + n, salleId: 'sl1', chemin: [L + n]}); db.reglages.rayons = {...(db.reglages.rayons || {}), 'sw1|W': {w: '3'}}; db.reglages.locaux = {...(db.reglages.locaux || {}), sl1: {lect: 'lettre'}}; }); _plein(/^(ww|ll)/);
           const bad = [], W = etgAllRows().find(R => R.salleId === 'sw1' && R.row === 'W'), P = etgAllRows().filter(R => R.salleId === 'sl1');
