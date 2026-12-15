@@ -551,6 +551,23 @@ function wxIcon(code, sz = 40) {
   return `<svg class="wxi" viewBox="0 0 40 40" width="${sz}" height="${sz}" aria-hidden="true">${b}</svg>`;
 }
 const DJ_L = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+/* Case de la ligne des nacelles : une ligne par réservation, pastille de la couleur de la nacelle */
+function nacCellHTML(text) {
+  const {s, rest} = nacParse(text),
+    out = [];
+  for (const n of nacNames()) {
+    const a = s[n + '|am'],
+      p = s[n + '|pm'],
+      l = (h, x) =>
+        `<span class="pnl" style="--nc:${nacColor(n)}" title="${esc(n + (h ? ' · ' + NAC_H[h] : '') + ' : ' + x.w + (x.o ? ' · ' + x.o : ''))}"><i></i>${h ? `<small>${h === 'am' ? 'matin' : 'ap.-m.'}</small> ` : ''}${esc(x.w)}</span>`;
+    if (nacSame(a, p)) out.push(l('', a));
+    else {
+      if (a) out.push(l('am', a));
+      if (p) out.push(l('pm', p));
+    }
+  }
+  return `<span class="pnls">${out.join('')}${rest.map(r => `<span class="pnl">${esc(r)}</span>`).join('')}</span>`;
+}
 function planCell(who, iso, p) {
   const items = db.plan.filter(x => x.who === who && x.date === iso),
     pr = p ? presOf(p, iso) : null,
@@ -569,7 +586,7 @@ function planCell(who, iso, p) {
         const t = x.tacheId ? get('taches', x.tacheId) : null,
           k = t ? getKks(t.kksId) : null,
           m = t ? tMet(t) : '';
-        return `<button class="pit ${t ? 'task' : ''} ${m ? 'pm' : ''} ${done(x) ? 'done' : ''} ${clash ? 'clash' : ''} ${t && pf && pf.has(t.id) ? 'pnot' : ''}" ${m ? `style="--mc:var(--m-${m})"` : ''} data-act="plan-edit" data-id="${x.id}" title="${esc(t ? t.titre : x.text)}${t && pf && pf.has(t.id) ? ' · pas fait' : ''}"><span>${esc(t ? t.titre : x.text)}</span><span class="pfill" data-fill="${x.id}" title="Tirer pour étirer sur d’autres jours ou copier vers une autre personne" aria-hidden="true"></span>${k ? `<small>${esc(k.code)}</small>` : ''}${t && x.text ? `<small>${esc(x.text)}</small>` : ''}${t ? `<span class="pdel" data-act="plan-del" data-id="${x.id}" role="button" aria-label="Retirer du planning" title="Retirer du planning">×</span>` : ''}</button>`;
+        return `<button class="pit ${t ? 'task' : ''} ${m ? 'pm' : ''} ${done(x) ? 'done' : ''} ${clash ? 'clash' : ''} ${t && pf && pf.has(t.id) ? 'pnot' : ''}" ${m ? `style="--mc:var(--m-${m})"` : ''} data-act="plan-edit" data-id="${x.id}" title="${esc(t ? t.titre : x.text)}${t && pf && pf.has(t.id) ? ' · pas fait' : ''}">${!t && who === 'row:nacelle' ? nacCellHTML(x.text) : `<span>${esc(t ? t.titre : x.text)}</span>`}<span class="pfill" data-fill="${x.id}" title="Tirer pour étirer sur d’autres jours ou copier vers une autre personne" aria-hidden="true"></span>${k ? `<small>${esc(k.code)}</small>` : ''}${t && x.text ? `<small>${esc(x.text)}</small>` : ''}${t ? `<span class="pdel" data-act="plan-del" data-id="${x.id}" role="button" aria-label="Retirer du planning" title="Retirer du planning">×</span>` : ''}</button>`;
       })
       .join('')}
     ${pr && pr.note ? `<span class="pnote">${esc(pr.note)}</span>` : ''}</div>`;
@@ -1479,38 +1496,78 @@ const planSpan = (a, b) => {
   for (let d = d0; d <= d1; d = isoAdd(d, 1)) out.push(d);
   return out;
 };
-/* Réservation des nacelles : une ligne par nacelle (nom + pour qui), rangée dans le texte de la case
-   « Nacelle 1 : Lima · Nacelle 3 : Caliqua (halle chaudière) ». Noms des nacelles : reglages.nacelles. */
+/* Réservation des nacelles, rangée dans le texte de la case de la ligne « Réservation nacelles » :
+   « Nacelle bleue : Lima (halle) » = toute la journée ; « Nacelle bleue (matin) : Lima · Nacelle bleue (après-midi) : Echo »
+   = deux réservations le même jour (décembre 2026, Thomas : « d'autres réservations le même jour »).
+   Noms des nacelles : reglages.nacelles. */
 const nacNames = () => (db.reglages.nacelles?.length ? db.reglages.nacelles : ['Nacelle bleue', 'Nacelle orange', 'Nacelle jaune']);
+const NAC_H = {am: 'matin', pm: 'après-midi'};
+/* couleur d'une nacelle d'après son nom (« Nacelle bleue » = bleu), sinon gris */
+const NAC_COL = [
+  [/bleu/, '#2f6fd0'],
+  [/orange/, '#e8862a'],
+  [/jaune/, '#e2b400'],
+  [/rouge/, '#d2453b'],
+  [/vert/, '#2e9e5b'],
+  [/blanc/, '#c9c9c9'],
+  [/gris/, '#8a8f98'],
+  [/noir/, '#333']
+];
+const nacColor = n => (NAC_COL.find(([r]) => r.test(norm(n))) || [0, 'var(--muted)'])[1];
+/* texte → {s: {"nom|am": {w, o}, "nom|pm": …}, rest} */
 function nacParse(text) {
-  const m = {},
+  const s = {},
     rest = [];
   for (const part of String(text || '').split(' · ')) {
-    const n = nacNames().find(x => part.startsWith(x + ' : '));
-    if (n) {
-      const v = part.slice(n.length + 3),
-        r = v.match(/^(.*?)\s*\((.*)\)$/);
-      m[n] = r ? {w: r[1], o: r[2]} : {w: v, o: ''};
-    } else if (part.trim()) rest.push(part.trim());
+    let ok = false;
+    for (const n of nacNames()) {
+      const r = part.startsWith(n) && part.slice(n.length).match(/^(?: \((matin|après-midi)\))? : (.*)$/);
+      if (!r) continue;
+      const v = r[2],
+        q = v.match(/^(.*?)\s*\((.*)\)$/),
+        x = q ? {w: q[1], o: q[2]} : {w: v, o: ''};
+      for (const h of r[1] === 'matin' ? ['am'] : r[1] ? ['pm'] : ['am', 'pm']) s[n + '|' + h] = {...x};
+      ok = true;
+      break;
+    }
+    if (!ok && part.trim()) rest.push(part.trim());
   }
-  return {m, rest};
+  return {s, rest};
 }
-const nacText = (m, rest) =>
-  [
-    ...nacNames()
-      .filter(n => m[n]?.w)
-      .map(n => `${n} : ${m[n].w}${m[n].o ? ` (${m[n].o})` : ''}`),
-    ...rest
-  ].join(' · ');
-/* Réserver une nacelle en 3 gestes (Thomas, décembre 2026 : « un truc plus simple à utiliser ») :
-   toucher la nacelle (libre ou déjà prise), pour qui (moi d'office), les jours ; « Libérer » sur une nacelle prise. */
-/* jours de la semaine où cette nacelle est prise pour la même personne */
-const nacDays = (days, n, w) =>
-  days.filter(d => nacParse(db.plan.find(z => z.who === 'row:nacelle' && z.date === d && !z.tacheId)?.text).m[n]?.w === w);
+const nacSame = (a, b) => !!a && !!b && a.w === b.w && (a.o || '') === (b.o || '');
+const nacTxt1 = (n, h, x) => `${n}${h ? ` (${NAC_H[h]})` : ''} : ${x.w}${x.o ? ` (${x.o})` : ''}`;
+function nacText(s, rest) {
+  const out = [];
+  for (const n of nacNames()) {
+    const a = s[n + '|am'],
+      p = s[n + '|pm'];
+    if (nacSame(a, p)) out.push(nacTxt1(n, '', a));
+    else {
+      if (a?.w) out.push(nacTxt1(n, 'am', a));
+      if (p?.w) out.push(nacTxt1(n, 'pm', p));
+    }
+  }
+  return [...out, ...rest].join(' · ');
+}
+const nacItem = d => db.plan.find(z => z.who === 'row:nacelle' && z.date === d && !z.tacheId);
+const nacSlots = d => nacParse(nacItem(d)?.text).s;
+/* jours de la semaine où cette nacelle est prise (matin ou après-midi) pour la même personne */
+const nacDays = (days, n, w) => days.filter(d => ['am', 'pm'].some(h => nacSlots(d)[n + '|' + h]?.w === w));
+function nacPut(d, f) {
+  const y = nacItem(d),
+    o = nacParse(y?.text);
+  f(o.s);
+  const txt = nacText(o.s, o.rest);
+  if (!txt) db.plan = db.plan.filter(z => z !== y);
+  else if (y) y.text = txt;
+  else db.plan.push({id: uid(), who: 'row:nacelle', date: d, text: txt});
+}
+/* Réserver une nacelle : le tableau de la semaine (une ligne par nacelle, une colonne par jour, matin en haut,
+   après-midi en bas) ; toucher les cases libres, « Pour qui », « Quand » (journée, matin, après-midi), Réserver.
+   Toucher une réservation la montre en dessous avec « Libérer » ; la fenêtre reste ouverte. */
 function nacelleDialog(date, item, pick) {
   const mon = mondayOf(date),
     days = Array.from({length: S.pwe ? 7 : 5}, (_, i) => isoAdd(mon, i)),
-    {m} = nacParse(item?.text),
     me = getPers(meId()),
     names = [
       ...new Set([
@@ -1525,85 +1582,175 @@ function nacelleDialog(date, item, pick) {
     grps = db.listes.groupes
       .filter(g => g !== 'Cadres' && db.personnes.some(x => x.groupe === g && live(x) && x.actif !== false))
       .map(g => metLbl(metOf(g)) || g),
-    first = pick || nacNames().find(n => !m[n]?.w) || nacNames()[0];
-  const put = (d, f) => {
-    const y = db.plan.find(z => z.who === 'row:nacelle' && z.date === d && !z.tacheId),
-      o = nacParse(y?.text);
-    f(o.m);
-    const txt = nacText(o.m, o.rest);
-    if (!txt) db.plan = db.plan.filter(z => z !== y);
-    else if (y) y.text = txt;
-    else db.plan.push({id: uid(), who: 'row:nacelle', date: d, text: txt});
+    N = nacNames(),
+    sel = new Set(),
+    st = {h: 'j', focus: null};
+  // au départ : la nacelle demandée, sinon la première libre ce jour-là (journée), sinon on montre celle qui est prise
+  {
+    const s0 = nacSlots(date),
+      free = n => !s0[n + '|am'] && !s0[n + '|pm'],
+      half = n => !s0[n + '|am'] || !s0[n + '|pm'],
+      n0 = (pick && N.includes(pick) && pick) || N.find(free) || N.find(half);
+    if (n0) {
+      sel.add(N.indexOf(n0) + '|' + date);
+      if (!free(n0)) st.h = s0[n0 + '|am'] ? 'pm' : 'am';
+    } else st.focus = '0|' + date;
+  }
+  const short = w => String(w || '').split(/\s+/)[0];
+  const cellHTML = (n, i, d) => {
+    const s = nacSlots(d),
+      a = s[n + '|am'],
+      p = s[n + '|pm'],
+      k = i + '|' + d,
+      cls = `nb-c${sel.has(k) ? ' sel' : ''}${st.focus === k ? ' foc' : ''}${a && p ? ' full' : a || p ? ' half' : ''}${d === todayISO() ? ' today' : ''}`,
+      lbl = `${n}, ${dayLbl(d)} : ${a || p ? (nacSame(a, p) ? a.w : `matin ${a ? a.w : 'libre'}, après-midi ${p ? p.w : 'libre'}`) : 'libre'}`;
+    const part = (x, h) =>
+      `<span class="nb-b ${x ? 'on' : ''}" data-h="${h}" title="${x ? esc(`${NAC_H[h]} : ${x.w}${x.o ? ' · ' + x.o : ''}`) : ''}">${x ? esc(short(x.w)) : ''}</span>`;
+    return `<button type="button" class="${cls}" data-k="${k}" aria-pressed="${sel.has(k)}" aria-label="${esc(lbl)}">${
+      nacSame(a, p)
+        ? `<span class="nb-b on nb-j" title="${esc(a.w + (a.o ? ' · ' + a.o : ''))}">${esc(short(a.w))}</span>`
+        : part(a, 'am') + part(p, 'pm')
+    }</button>`;
+  };
+  const boardHTML = () =>
+    `<div class="nb-h"><span></span>${days.map((d, i) => `<span class="${d === date ? 'cur' : ''}"><b>${DAYS[i]}</b> ${+d.slice(8)}</span>`).join('')}</div>${N.map(
+      (n, i) =>
+        `<div class="nb-r" style="--nc:${nacColor(n)}"><span class="nb-n">${esc(n)}</span>${days.map(d => cellHTML(n, i, d)).join('')}</div>`
+    ).join('')}`;
+  const infoHTML = () => {
+    if (!st.focus) return '';
+    const [i, d] = st.focus.split('|'),
+      n = N[+i],
+      s = nacSlots(d),
+      a = s[n + '|am'],
+      p = s[n + '|pm'],
+      lines = nacSame(a, p) ? [['j', a]] : [a && ['am', a], p && ['pm', p]].filter(Boolean);
+    if (!lines.length) return '';
+    return `<div class="nb-info"><div class="nb-it" style="--nc:${nacColor(n)}">${esc(n)} · ${dayLbl(d)}</div>${lines
+      .map(([h, x]) => {
+        const k = nacDays(days, n, x.w).length;
+        return `<div class="nac-fr"><span><b>${h === 'j' ? 'Journée' : h === 'am' ? 'Matin' : 'Après-midi'}</b> · ${esc(x.w)}${x.o ? ` <small class="muted">· ${esc(x.o)}</small>` : ''}</span><button type="button" class="btn small danger-ghost" data-nac-free="${h}">Libérer</button>${k > 1 ? `<button type="button" class="btn small danger-ghost" data-nac-free="${h}" data-all="1">Libérer les ${k} jours</button>` : ''}</div>`;
+      })
+      .join('')}</div>`;
   };
   dialog({
-    title: `Nacelles · ${dayLbl(date)}`,
+    title: `Nacelles · semaine ${isoWeek(mon)}`,
     saveLabel: 'Réserver',
+    wide: true,
+    cls: 'nacdlg',
     body: `<datalist id="dl-nac">${[...grps, ...names].map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
-      <div class="nac-t" role="radiogroup" aria-label="Quelle nacelle ?">${nacNames()
-        .map(
-          (n, i) =>
-            `<label class="nac-c${m[n]?.w ? ' pris' : ''}"><input type="radio" name="nac" value="${i}" ${n === first ? 'checked' : ''}><span class="nac-n">${esc(n)}</span><span class="nac-s">${m[n]?.w ? esc(m[n].w + (m[n].o ? ' · ' + m[n].o : '')) : 'Libre'}</span></label>`
-        )
-        .join('')}</div>
-      ${(() => {
-        // retirer une réservation : une ligne par nacelle prise, ce jour ou tous les jours de la semaine où elle est prise pour la même personne
-        const pris = nacNames()
-          .map((n, i) => [n, i])
-          .filter(([n]) => m[n]?.w);
-        if (!pris.length) return '';
-        return `<div class="nac-free">${pris
-          .map(([n, i]) => {
-            const k = nacDays(days, n, m[n].w).length;
-            return `<div class="nac-fr"><span><b>${esc(n)}</b> · ${esc(m[n].w)}</span><button type="button" class="btn small danger-ghost" data-nac-free="${i}">Libérer ce jour</button>${k > 1 ? `<button type="button" class="btn small danger-ghost" data-nac-free="${i}" data-all="1">Libérer les ${k} jours</button>` : ''}</div>`;
-          })
-          .join('')}</div>`;
-      })()}
-      <label>Pour qui<input name="w" list="dl-nac" value="${esc(m[first]?.w || (me ? persName(me) : ''))}" autocomplete="off"></label>
-      ${grps.length ? `<div class="nac-g" aria-label="Ou un groupe de travail">${grps.map(g => `<button type="button" class="ychip" data-nac-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}
-      <label>Où <small class="muted">(facultatif)</small><input name="o" value="${esc(m[first]?.o || '')}" placeholder="ex. halle chaudière, 8h–12h"></label>
-      <fieldset><legend>Jours</legend><div class="pdchk">${days
-        .map(
-          (d, i) =>
-            `<label class="chk"><input type="checkbox" name="d" value="${d}" ${d === date ? 'checked' : ''}> ${DAYS[i]} ${+d.slice(8)}</label>`
-        )
-        .join('')}</div></fieldset>`,
+      <p class="hint nb-tip">Touchez les cases libres, puis dites pour qui.</p>
+      <div class="nb" data-h="${st.h}" style="--nd:${days.length}" role="group" aria-label="Nacelles de la semaine">${boardHTML()}</div>
+      <div class="nb-infos">${infoHTML()}</div>
+      <div class="nb-form">
+        <fieldset class="seg-f"><legend>Quand</legend><div class="seg nb-seg">${[
+          ['j', 'Journée'],
+          ['am', 'Matin'],
+          ['pm', 'Après-midi']
+        ]
+          .map(
+            ([v, t]) =>
+              `<label class="btn${st.h === v ? ' on' : ''}"><input type="radio" name="h" value="${v}" ${st.h === v ? 'checked' : ''}>${t}</label>`
+          )
+          .join('')}</div></fieldset>
+        <label class="nb-w">Pour qui<input name="w" list="dl-nac" value="${esc(me ? persName(me) : '')}" autocomplete="off"></label>
+        ${grps.length ? `<div class="nac-g" aria-label="Ou un groupe de travail">${grps.map(g => `<button type="button" class="ychip" data-nac-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}
+        <label class="nb-o">Où <small class="muted">(facultatif)</small><input name="o" placeholder="ex. halle chaudière"></label>
+      </div>`,
     onOpen(f) {
-      // toucher une nacelle déjà prise : on voit pour qui, on peut changer
-      const mark = () => f.querySelectorAll('.nac-c').forEach(c => c.classList.toggle('on', c.querySelector('input').checked));
-      mark();
-      f.querySelectorAll('input[name=nac]').forEach(r =>
-        r.addEventListener('change', () => {
-          mark();
-          const n = nacNames()[+r.value];
-          f.elements.w.value = m[n]?.w || (me ? persName(me) : '');
-          f.elements.o.value = m[n]?.o || '';
-        })
-      );
+      const board = f.querySelector('.nb'),
+        infos = f.querySelector('.nb-infos'),
+        btn = f.closest('dialog')?.querySelector('[type=submit]');
+      const label = () => {
+        if (btn) btn.textContent = sel.size > 1 ? `Réserver ${sel.size} cases` : 'Réserver';
+      };
+      const setH = h => {
+        st.h = h;
+        board.dataset.h = h;
+        f.querySelectorAll('.nb-seg label').forEach(l => {
+          const r = l.querySelector('input');
+          r.checked = r.value === h;
+          l.classList.toggle('on', r.checked);
+        });
+      };
+      const draw = () => {
+        board.innerHTML = boardHTML();
+        infos.innerHTML = infoHTML();
+        label();
+      };
+      f._draw = draw;
+      label();
+      board.addEventListener('click', e => {
+        const c = e.target.closest('.nb-c');
+        if (!c) return;
+        const k = c.dataset.k,
+          [i, d] = k.split('|'),
+          s = nacSlots(d),
+          n = N[+i],
+          a = s[n + '|am'],
+          p = s[n + '|pm'];
+        st.focus = a || p ? k : null;
+        if (a && p)
+          sel.delete(k); // toute la journée prise : on la montre seulement
+        else if (sel.has(k)) sel.delete(k);
+        else {
+          sel.add(k);
+          if (a && st.h !== 'pm') setH('pm');
+          else if (p && st.h !== 'am') setH('am');
+        }
+        draw();
+      });
+      f.querySelectorAll('.nb-seg input').forEach(r => r.addEventListener('change', () => setH(r.value)));
       f.querySelectorAll('[data-nac-g]').forEach(b => b.addEventListener('click', () => (f.elements.w.value = b.dataset.nacG)));
-      f.querySelectorAll('[data-nac-free]').forEach(b =>
-        b.addEventListener('click', e => {
-          e.preventDefault();
-          const n = nacNames()[+b.dataset.nacFree],
-            ds = b.dataset.all ? nacDays(days, n, m[n].w) : [date];
-          tx(() => ds.forEach(d => put(d, mm => delete mm[n])));
-          f.closest('dialog')?.close();
-          render();
-          toast(`${n} libérée${ds.length > 1 ? ' · ' + nbs(ds.length, 'jour', 'jours') : ''}`, '', true);
-        })
-      );
+      infos.addEventListener('click', e => {
+        const b = e.target.closest('[data-nac-free]');
+        if (!b || !st.focus) return;
+        e.preventDefault();
+        const [i, d] = st.focus.split('|'),
+          n = N[+i],
+          h = b.dataset.nacFree,
+          hs = h === 'j' ? ['am', 'pm'] : [h],
+          w = nacSlots(d)[n + '|' + hs[0]]?.w,
+          ds = b.dataset.all ? nacDays(days, n, w) : [d];
+        tx(() =>
+          ds.forEach(x =>
+            nacPut(x, s => {
+              for (const hh of b.dataset.all ? ['am', 'pm'] : hs) if (s[n + '|' + hh]?.w === w) delete s[n + '|' + hh];
+            })
+          )
+        );
+        render();
+        draw();
+        toast(`${n} libérée${ds.length > 1 ? ' · ' + nbs(ds.length, 'jour', 'jours') : ''}`, '', true);
+      });
     },
     onSave(f) {
-      const n = nacNames()[+(f.querySelector('input[name=nac]:checked')?.value || 0)],
-        w = val(f, 'w'),
+      const w = val(f, 'w'),
         o = val(f, 'o'),
-        ds = [...f.querySelectorAll('input[name=d]:checked')].map(x => x.value);
+        h = f.querySelector('input[name=h]:checked')?.value || 'j',
+        hs = h === 'j' ? ['am', 'pm'] : [h],
+        cells = [...sel].map(k => {
+          const [i, d] = k.split('|');
+          return [N[+i], d];
+        });
+      if (!cells.length) throw new Error('Touchez au moins une case libre dans le tableau.');
       if (!w) throw new Error('Pour qui ?');
-      if (!ds.length) throw new Error('Choisissez au moins un jour.');
+      for (const [n, d] of cells)
+        for (const hh of hs) {
+          const x = nacSlots(d)[n + '|' + hh];
+          if (x && x.w !== w)
+            throw new Error(`${n} est déjà prise ${dayLbl(d)} ${h === 'j' ? NAC_H[hh] : ''} par ${x.w}.`.replace(/ {2}/g, ' '));
+        }
       tx(() => {
-        for (const d of ds) put(d, mm => (mm[n] = {w, o}));
+        for (const [n, d] of cells) nacPut(d, s => hs.forEach(hh => (s[n + '|' + hh] = {w, o})));
       });
       render();
-      toast(`${n} réservée pour ${w}${ds.length > 1 ? ' · ' + nbs(ds.length, 'jour', 'jours') : ''}`, '', true);
+      const ns = [...new Set(cells.map(c => c[0]))];
+      toast(
+        `${ns.join(', ')} réservée${ns.length > 1 ? 's' : ''} pour ${w}${h !== 'j' ? ' · ' + NAC_H[h] : ''}${cells.length > 1 ? ' · ' + nbs(cells.length, 'case', 'cases') : ''}`,
+        '',
+        true
+      );
     }
   });
 }
@@ -2378,7 +2525,7 @@ function nacSave(list) {
         x.text = x.text
           .split(' · ')
           .map(part => {
-            const r = ren.find(([a]) => part.startsWith(a + ' : '));
+            const r = ren.find(([a]) => part.startsWith(a + ' : ') || part.startsWith(a + ' ('));
             return r ? r[1] + part.slice(r[0].length) : part;
           })
           .join(' · ');

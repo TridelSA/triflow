@@ -2882,14 +2882,6 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
 .pwrap > .pside{min-width:0}
 .pwrap{min-width:0}
 .fm-pop .fm-x{justify-content:flex-start;gap:10px;margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 10px 10px;color:var(--muted)} .fm-pop .fm-x svg{width:16px;height:16px}
-.nac-t{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:14px}
-.nac-c{position:relative;display:flex;flex-direction:column;gap:2px;min-height:64px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer}
-.nac-c input{position:absolute;opacity:0;pointer-events:none}
-.nac-c.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.nac-n{font-weight:500}
-.nac-s{font-size:.86em;color:var(--muted)}
-.nac-c:not(.pris) .nac-s{color:var(--accent)}
-.nac-c .btn{align-self:flex-start;margin-top:6px}
 .nac-opt{display:grid;gap:8px;max-width:420px;margin-bottom:12px} .nac-o{display:flex;gap:8px;align-items:center} .nac-o input{flex:1}
 [data-hairline]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none} [data-hairline].hl-hold{outline:2px solid var(--accent-soft);outline-offset:4px;border-radius:12px}
 @media (max-width:760px){ .pv-etg{overflow:hidden} .pv-etg .hl-etagere{max-width:none;width:calc(120% + 38px);margin:-4% 0 -4% calc(-10% - 19px);justify-self:start} }
@@ -3685,7 +3677,6 @@ html[data-big]{font-size:115%}
 .p7 tbody th.q7nm{position:relative;z-index:0;font-weight:500;box-shadow:inset 3px 0 0 var(--gc,transparent);padding-left:8px}
 .p7 tbody th.q7nm::before{content:'';position:absolute;inset:1px 0;z-index:-1;background:var(--gc,transparent);opacity:.5;border-radius:0 4px 4px 0}
 /* Nacelles : retirer une réservation, une ligne par nacelle prise (ordinateur et téléphone) */
-.nac-free{display:flex;flex-direction:column;gap:6px;margin:4px 0 2px}
 .nac-fr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
 .nac-fr > span{flex:1 1 140px;min-width:0}
 .nac-fr .btn{min-height:40px}
@@ -3815,3 +3806,54 @@ html[data-big]{font-size:115%}
 .ls-foot{margin:4px}
 @media (max-width:760px){.ls-ck{width:36px;height:36px}.ls-q{max-width:none}.ls-r{gap:10px}}
 @media (max-width:760px){body[data-view=listes] .page-head .tools{display:none}}
+
+/* ---------- Réservation des nacelles : tableau de la semaine (décembre 2026, Thomas : « plus simple, plus pro ») ---------- */
+.nacdlg .nb-tip{margin:0 0 10px}
+.nb{display:grid;gap:4px;margin-bottom:12px}
+.nb-h,.nb-r{display:grid;grid-template-columns:minmax(92px,130px) repeat(var(--nd),minmax(0,1fr));gap:4px;align-items:stretch}
+.nb-h > span{font-size:var(--t-sm);color:var(--muted);text-align:center;padding:2px 0;font-variant-numeric:tabular-nums}
+.nb-h > span b{font-weight:500;color:var(--text)}
+.nb-h > span.cur b{color:var(--accent)}
+.nb-n{display:flex;align-items:center;gap:8px;font-size:var(--t-sm);font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nb-n::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--nc)}
+.nb-c{display:flex;flex-direction:column;gap:2px;min-height:56px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer;font:inherit;color:inherit;text-align:left;transition:border-color .15s,box-shadow .15s,transform .1s}
+.nb-c:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.nb-c:active{transform:scale(.97)}
+.nb-c:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nb-c.today{background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
+.nb-c.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.nb-c.foc{box-shadow:0 0 0 2px color-mix(in srgb,var(--text) 35%,transparent)}
+.nb-c.full{cursor:default}
+.nb-b{flex:1;display:flex;align-items:center;min-height:0;padding:0 6px;border-radius:6px;font-size:.78rem;line-height:1.2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.nb-b.on{background:color-mix(in srgb,var(--nc) 22%,var(--surface));color:var(--text);font-weight:500}
+.nb-c.sel .nb-b:not(.on){background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.nb[data-h=am] .nb-c.sel .nb-b[data-h=pm]:not(.on),.nb[data-h=pm] .nb-c.sel .nb-b[data-h=am]:not(.on){background:none}
+.nb-c:not(.sel):not(.full):not(.half):hover .nb-b{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.nb-b.nb-j{min-height:48px}
+.nb-infos:empty{display:none}
+.nb-info{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
+.nb-it{display:flex;align-items:center;gap:8px;font-size:var(--t-sm);color:var(--muted)}
+.nb-it::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--nc)}
+.nb-form{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:end}
+.nb-form .seg-f{margin:0;grid-row:span 1}
+.nb-form .nac-g,.nb-form .nb-o{grid-column:1 / -1}
+.nb-seg{display:flex;gap:4px;flex-wrap:nowrap}
+.nb-seg label{position:relative}
+.nb-seg input{position:absolute;opacity:0;pointer-events:none}
+.nb-seg .btn.on{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.nb-form .nac-g{margin:4px 0 0}
+/* dans la grille du planning : une ligne par réservation, pastille de couleur */
+.pit .pnls{display:flex !important;flex-direction:column;gap:2px;-webkit-line-clamp:unset !important}
+.pit .pnl{display:block !important;overflow:hidden;white-space:nowrap !important;text-overflow:ellipsis;font-size:.76rem;line-height:1.3}
+.pit .pnl i{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:var(--nc,var(--muted));vertical-align:0}
+.pit .pnl b{font-weight:500}
+.pit .pnl small{color:var(--muted);font-family:inherit}
+@media (max-width:760px){
+  .nb-h,.nb-r{grid-template-columns:64px repeat(var(--nd),minmax(0,1fr));gap:3px}
+  .nb-n{font-size:.72rem;gap:5px;white-space:normal;line-height:1.15}
+  .nb-n::before{width:8px;height:8px}
+  .nb-c{min-height:52px;padding:2px;border-radius:8px}
+  .nb-b{padding:0 3px;font-size:.66rem}
+  .nb-form{grid-template-columns:1fr}
+  .nb-seg{width:100%}.nb-seg label{flex:1;justify-content:center}
+}
