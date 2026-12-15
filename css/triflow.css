@@ -3735,3 +3735,25 @@ html[data-big]{font-size:115%}
 }
 :root[data-theme="dark"] .wkgrid .pit.task.pm::before,:root[data-theme="dark"] .pmlist .pit.task.pm::before{opacity:.2}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .wkgrid .pit.task.pm::before{opacity:.2} }
+
+/* ===== PLANNING PLUS LARGE (décembre 2026, Thomas : « mieux lire les gens ») =====
+   plus de menu « Afficher » : « Filtrer » et « Absents » dans l'en-tête, tout à gauche ; page sur toute la largeur ;
+   colonne des noms plus large, noms plus grands. */
+.page-head .tools > .pvue{margin-right:auto;padding:0;flex-wrap:nowrap}
+@media (min-width:1024px){
+  body[data-view=planning] .app{max-width:none;padding-right:20px}
+  .wkgrid th.pn{width:200px;min-width:200px;max-width:200px;font-size:.9rem}
+  .wkgrid tr.pgris th.pn{font-size:.74rem}
+  .wkgrid .pit{font-size:.84rem}
+}
+@media (max-width:760px){
+  .page-head .tools > .pvue{order:2;margin:0 0 0 auto}
+  .pmw .pn{font-size:.74rem}
+}
+@media (min-width:761px) and (max-width:1499px){
+  .page-head .tools > .pvue .pf-btn{width:40px;min-width:40px;padding:0;justify-content:center}
+  .page-head .tools > .pvue .pf-l{display:none}
+  .page-head .tools > .pvue .pf-btn .ico{margin:0}
+}
+@media (min-width:1024px){ body[data-view=planning] .page-head .tools{flex-wrap:nowrap} }
+@media (min-width:1024px){ .wkgrid thead th:first-child{width:200px} }

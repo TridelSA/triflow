@@ -114,29 +114,12 @@ const dayLbl = iso =>
 /* Qui voir dans la grille du planning : choix personnel (pastilles au-dessus de la grille), gardé avec le compte */
 const planVueKey = () => pref('planVue', 'all');
 function planVueFilter(list) {
-  const k = planVueKey();
-  if (k === 'team') {
-    const ids = new Set(myTeam().map(p => p.id));
-    return ids.size > 1 ? list.filter(p => ids.has(p.id)) : list;
-  }
-  if (k.startsWith('g:')) return list.filter(p => p.groupe === k.slice(2));
-  return list;
+  return list; // menu « Afficher » retiré (décembre 2026, Thomas) : tout le monde, sauf ce qui est filtré
 }
 function planVueChips() {
-  const k = planVueKey(),
-    gs = myGroups(),
-    hide = planHide(),
-    grps = db.listes.groupes.filter(g => !hide.g.has(g) && db.personnes.some(p => p.groupe === g && p.actif !== false && live(p)));
-  /* Menu « Afficher : … » (au lieu d'une rangée de pastilles) */
-  const items = [
-    {act: 'pvue', data: {v: 'all'}, l: 'Tout le monde', on: k === 'all', base: true},
-    ...(hasTeam() ? [{act: 'pvue', data: {v: 'team'}, l: 'Mon équipe', on: k === 'team'}] : []),
-    ...grps.map(g => ({act: 'pvue', data: {v: 'g:' + g}, l: `${mdot(metOf(g))}${esc(g)}`, on: k === 'g:' + g}))
-  ];
-  const cur = items.find(x => x.on);
   const abs = pref('planAbs', true) !== false;
   // « Filtrer » = choix durable des groupes / personnes jamais affichés ; « Absents » = les montrer en gris ou les cacher
-  return `<div class="fbar pvue">${fmenu('Afficher', cur ? cur.l : 'Tout le monde', items)}<button type="button" class="btn small pf-btn" data-act="plan-hide" title="Filtrer le planning" aria-label="Filtrer le planning">${icon('person')}<span class="pf-l">Filtrer</span></button><button type="button" class="btn small pf-btn ${abs ? '' : 'on'}" data-act="plan-abs" aria-pressed="${!abs}" title="${abs ? 'Masquer les absents' : 'Afficher les absents'}" aria-label="${abs ? 'Masquer les absents' : 'Afficher les absents'}">${icon('eyeoff')}<span class="pf-l">${abs ? 'Masquer les absents' : 'Afficher les absents'}</span></button></div>`;
+  return `<div class="fbar pvue"><button type="button" class="btn small pf-btn" data-act="plan-hide" title="Filtrer le planning" aria-label="Filtrer le planning">${icon('person')}<span class="pf-l">Filtrer</span></button><button type="button" class="btn small pf-btn ${abs ? '' : 'on'}" data-act="plan-abs" aria-pressed="${!abs}" title="${abs ? 'Masquer les absents' : 'Afficher les absents'}" aria-label="${abs ? 'Masquer les absents' : 'Afficher les absents'}">${icon('eyeoff')}<span class="pf-l">${abs ? 'Masquer les absents' : 'Afficher les absents'}</span></button></div>`;
 }
 /* Le choix est daté : chaque enregistrement vaut à partir de la semaine en cours (reglages.planHideH = [{from, g, p}]),
    les semaines passées gardent le choix d'alors. Une personne absente toute la semaine reste masquée quoi qu'il arrive (enConge). */
@@ -632,7 +615,7 @@ VIEWS.planning = {
       })()}</div>`;
     loadPrev(); // météo de la semaine, dans les titres des jours
     return `<header class="page-head"><h1>Planning</h1><div class="tools">
-        <div class="pweek"><button class="btn icon-only" data-act="pweek" data-n="-7" aria-label="Semaine précédente">${icon('chev')}</button>${mon !== planWeek() ? `<button class="pw-l pw-back" data-act="pweek" data-n="0" title="Revenir à la semaine prochaine">` : '<div class="pw-l">'}<b>Semaine ${isoWeek(mon)}</b><span>${range}</span>${mon !== planWeek() ? '</button>' : '</div>'}<button class="btn icon-only" data-act="pweek" data-n="7" aria-label="Semaine suivante">${icon('chev')}</button></div>
+        ${planVueChips()}<div class="pweek"><button class="btn icon-only" data-act="pweek" data-n="-7" aria-label="Semaine précédente">${icon('chev')}</button>${mon !== planWeek() ? `<button class="pw-l pw-back" data-act="pweek" data-n="0" title="Revenir à la semaine prochaine">` : '<div class="pw-l">'}<b>Semaine ${isoWeek(mon)}</b><span>${range}</span>${mon !== planWeek() ? '</button>' : '</div>'}<button class="btn icon-only" data-act="pweek" data-n="7" aria-label="Semaine suivante">${icon('chev')}</button></div>
         <button class="btn side-tg ${S.pside ? 'on' : ''}" data-act="plan-side" title="Liste des travaux à glisser dans le planning">${icon('list')}Listes de travaux${(() => {
           const n = planSideCount(days, ppl);
           return n ? ` <span class="badge">${n}</span>` : '';
@@ -643,7 +626,6 @@ VIEWS.planning = {
             ? `<span class="chip ok plan-ready" title="Imprimée le ${fmtDT(r.at)}">${icon('check')}Prête${getPers(r.by) ? ' · ' + esc(getPers(r.by).nom) : ''}</span>`
             : '';
         })()}</div></header>
-      <div class="pv-row">${planVueChips()}</div>
       ${P && !P.loading && !P.byNom.size ? '<p class="hint ptip">Présences indisponibles (Planning Tridel non joignable)</p>' : ''}
       ${(() => {
         const l = planClashes(days[0], days[nd - 1]);
