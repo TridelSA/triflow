@@ -305,6 +305,7 @@ async def main():
         ok(await pg.evaluate("[...document.querySelectorAll('#list tr.grp th span:first-child')].some(x => x.textContent === 'Sans équipement')"), 'Travaux : trier par installation')
         await pg.evaluate("ACT.tsort({k: ''})"); await pg.wait_for_timeout(200)
         # Choisir plusieurs : donner à un groupe, urgence, archiver
+        await pg.click('.fm-more > summary'); await pg.wait_for_timeout(100)
         await pg.click('[data-act=tpick-on]'); await pg.wait_for_timeout(300)
         ids = await pg.evaluate("db.taches.filter(t => /^Lot /.test(t.titre)).map(t => t.id)")
         for i in ids: await pg.click(f'#list tr[data-act=tpick][data-id="{i}"]'); await pg.wait_for_timeout(150)
@@ -1079,6 +1080,7 @@ async def main():
         # Travaux par installation (arborescence KKS) et recherche fluide dans les rapports
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); S.wsys = ''; S.q.taches = ''; S.tf = ''; go('taches')"); await pg.wait_for_timeout(300)
         sysk = await pg.evaluate("sysEff(getKks('k1').code)")
+        await pg.click('.fm-more > summary'); await pg.wait_for_timeout(100)
         await pg.click('[data-act=wsys]'); await pg.wait_for_timeout(200)
         for lv in (1, 2): await pg.click(f'dialog[open] [data-into="{sysk[:lv]}"]'); await pg.wait_for_timeout(100)
         await capture('dialogue-par-installation')
@@ -1132,6 +1134,21 @@ async def main():
         ok(r == 'true,true,true', 'travail : À faire → « Je commence » → Commencé (rapport ouvert, sans fenêtre), « Revient chaque mois » (' + r + ')')
         r = await pg.evaluate("""(() => { const n0 = niveau; niveau = () => 0; S.sel.taches = null; go('taches'); const a = !document.querySelector('[data-act=tpick-on]') && !document.querySelector('[data-act=wsys]') && ![...document.querySelectorAll('.fm-l')].some(x => x.textContent === 'Trier'); niveau = n0; render(); const b = !!document.querySelector('[data-act=tpick-on]'); return a && b; })()""")
         ok(r is True, 'Travaux : « Trier », « Installation » et « Choisir plusieurs » seulement pour les responsables')
+        # Travaux, décembre 2026 : recherche qui comprend, tableau, « Aujourd'hui pour moi », barre de la semaine, Demain, Plus aucun retard
+        r = await pg.evaluate("""(() => { S.pour = ''; S.tf = ''; S.wsys = ''; S.q.taches = 'retard'; const a = filteredTaches().length > 0 && filteredTaches().every(t => ['retard', 'vieux'].includes(tKey(t)));
+          const t = db.taches.find(x => live(x) && x.actif !== false && !isListe(x)); const m0 = t.met; tx(() => { t.met = 'elec'; }); S.q.taches = 'electricien'; const b = filteredTaches().includes(t); tx(() => { t.met = m0; }); S.q.taches = ''; return [a, b].join(); })()""")
+        ok(r == 'true,true', 'Travaux : la recherche comprend « retard » et le métier (« électricien ») (' + r + ')')
+        vpT = pg.viewport_size; await pg.set_viewport_size({'width': 1360, 'height': 860})
+        r = await pg.evaluate("""(() => { go('taches'); ACT.tboard({v: '1'}); const a = document.querySelectorAll('.tboard .tbcol').length === 3 && !document.querySelector('#detail .pd-title') && !document.querySelector('.wtabs');
+          const i = db.interventions.find(x => live(x) && x.statut !== 'terminee'); let b = true; if (i) { ACT['tb-int']({id: i.id}); b = !!document.querySelector('.split.tbm.has-sel') && !!document.querySelector('#detail .tb-close'); document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})); b = b && !document.querySelector('.split.tbm.has-sel'); }
+          const c = !!document.querySelector('.tboard .tbc[data-drag=t]'); ACT.tboard({v: ''}); const d = !document.querySelector('.tboard') && !!document.querySelector('.wtabs'); return [a, b, c, d].join(); })()""")
+        await pg.set_viewport_size(vpT); await pg.evaluate("render()")
+        ok(r == 'true,true,true,true', 'Travaux : tableau « À faire → Commencé → Fait » sur ordinateur, fiche en panneau, Échap la ferme (' + r + ')')
+        r = await pg.evaluate("""(() => { const me = meId(); const t = db.taches.find(x => live(x) && x.actif !== false && !isListe(x) && !openRun(x)); const a0 = t.assign, p0 = t.prochaine; tx(() => { t.assign = {type: 'personne', v: me}; t.prochaine = todayISO(); }); S.q.taches = ''; go('taches');
+          const a = !!document.querySelector(`.tday .td-c.first [data-act=start-tache][data-id="${t.id}"]`); tLater(t); const b = t.prochaine === nextWorkday(); tx(() => { t.assign = a0; t.prochaine = p0; }); render(); return [a, b].join(); })()""")
+        ok(r == 'true,true', 'Travaux : « Aujourd’hui pour moi » avec « Je commence », « Demain » repousse au prochain jour ouvrable (' + r + ')')
+        r = await pg.evaluate("""(() => { tLateWatch.w = {ret: 2, k: S.pour || '', rev: 'avant'}; tLateWatch(0); return !!document.querySelector('.nolate') || /Plus aucun retard/.test(document.body.innerText); })()""")
+        ok(r is True, 'Travaux : « Plus aucun retard » quand le dernier retard est rattrapé')
         # Étape 3 : l'équipement scanné = ses derniers rapports + deux gros boutons ; Signaler = dicter + photo, machine déjà choisie
         r = await pg.evaluate("""(() => { const k = db.kks.find(live); go('kks', k.id); const a = !!document.querySelector('#detail .kbig [data-act=signal][data-kks]') && !!document.querySelector('#detail .kbig [data-act=new-int][data-kks]') && document.querySelectorAll('#detail .pd-sec')[0].querySelectorAll('tr[data-id], tr[data-act]').length <= 3;
           document.querySelector('#detail .kbig [data-act=signal]').click(); const d = document.querySelector('dialog[open]'); const b = !!d && d.querySelector('input[name=kks]').dataset.id === k.id && !!d.querySelector('textarea[name=titre]') && !!d.querySelector('.r-photo');

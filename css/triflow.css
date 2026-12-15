@@ -3860,3 +3860,118 @@ html[data-big]{font-size:115%}
 /* Plan : les rangées devant celle qu'on regarde deviennent transparentes quand la caméra s'approche (décembre 2026) */
 .pl-zm .pl-ghost{opacity:var(--gh,1);transition:opacity .9s ease}
 .pv-scene[data-v=zoom]:not(.pv-orb) .pl-zm .pl-ghost,.pv-scene[data-v=rayon]:not(.pv-orb) .pl-zm .pl-ghost{--gh:.15}
+/* =====================================================================
+   TRAVAUX, DÉCEMBRE 2026 (« plus simple et plus fun ») : carte plus claire, Aujourd'hui pour moi, barre de la semaine,
+   tableau à glisser (ordinateur), gestes au doigt, petites animations
+   ===================================================================== */
+/* carte : titre, la machine, puis le reste en petit */
+.tbl tr.trow .mach,.tbc .mach{display:block;font-size:var(--t-md);color:var(--ink);margin-top:2px}
+.tbl tr.trow .mach .kc,.tbc .mach .kc{color:var(--muted);font-family:var(--f-mono);font-size:var(--t-xs);margin-left:4px}
+.tbl tr.trow .sub,.tbc .sub{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-size:var(--t-sm);color:var(--muted)}
+.tbl tr.trow .sub > span,.tbc .sub > span{display:inline-flex;align-items:center;gap:4px}
+.tbl tr.trow .sub .ico,.tbc .sub .ico{width:13px;height:13px}
+.tbl tr.trow .tgo{white-space:nowrap}
+/* menu « Réglages de la liste » : une seule icône */
+.fm.fm-more > summary{display:inline-flex;align-items:center;gap:6px;min-width:40px;justify-content:center}
+.fm.fm-more > summary .ico{width:18px;height:18px}
+.fm.fm-more .fm-pop{min-width:220px}
+.fm.fm-more .fm-pop .fm-h{margin:4px 10px 2px;font-size:var(--t-xs);color:var(--muted)}
+.fm.fm-more .fm-pop button span{display:inline-flex;align-items:center;gap:8px}
+.fm.fm-more .fm-pop button .ico{width:16px;height:16px}
+.fbar .tb-ls{margin-left:auto}
+/* Liste | Tableau (ordinateur seulement) */
+.tvsw{display:none;border:1px solid var(--line);border-radius:var(--r-pill);padding:3px;background:var(--surface);gap:2px}
+.tvsw button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--r-pill);font-size:var(--t-md);color:var(--muted);transition:background .15s,color .15s}
+.tvsw button .ico{width:16px;height:16px}
+.tvsw button[aria-pressed=true]{background:var(--accent-soft);color:var(--ink)}
+.tvsw button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (min-width:1024px){ .tvsw{display:inline-flex} }
+/* Aujourd'hui pour moi */
+.tday{margin:4px 0 12px;padding:12px;border:1px solid var(--accent-line);border-radius:var(--r-lg);background:var(--accent-soft)}
+.tday h2{font:600 var(--t-md)/1.2 var(--f-body);margin:0 0 8px;color:var(--ink)}
+.td-l{display:flex;flex-direction:column;gap:6px}
+.td-c{display:flex;align-items:center;gap:10px;background:var(--surface);border-radius:var(--r-md);padding:8px 8px 8px 12px;box-shadow:inset 3px 0 0 var(--tk,transparent)}
+.td-c.tk-retard{--tk:var(--bad)} .td-c.tk-semaine{--tk:var(--warn)} .td-c.tk-run{--tk:var(--info)}
+.td-t{all:unset;cursor:pointer;flex:1;min-width:0;display:flex;flex-direction:column}
+.td-t b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-t small{color:var(--muted);font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-c.first{padding:12px 12px 12px 14px}
+.td-c.first .td-t b{font-size:1.02rem}
+.td-c .btn{flex:none}
+@media (max-width:760px){ .td-c.first{flex-wrap:wrap} .td-c.first .btn{width:100%;justify-content:center;min-height:48px} }
+/* barre de la semaine (téléphone et tablette) */
+.tprog{display:none;margin:2px 0 12px}
+.tp-bar{display:flex;height:8px;border-radius:var(--r-pill);overflow:hidden;background:var(--sunk);gap:2px}
+.tp-bar i{display:block;flex-basis:0;min-width:0;transition:flex-grow .5s var(--ease-out,ease-out)}
+.tp-a{background:var(--line)} .tp-r{background:var(--info)} .tp-f{background:var(--accent)}
+.tp-l{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px}
+.tp-s{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-size:var(--t-sm);color:var(--muted);min-height:32px}
+.tp-s i{width:8px;height:8px;border-radius:50%;background:var(--line)} .tp-r i{background:var(--info)} .tp-f i{background:var(--accent)}
+.tp-s b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+@media (max-width:1023px){ .tprog{display:block} }
+/* Tableau (ordinateur) : liste sur toute la largeur, fiche en panneau à droite */
+.split.tbm{display:block}
+.split.tbm > .plpane{max-width:none;width:auto;position:static;max-height:none}
+.split.tbm > #detail{display:none}
+.split.tbm.has-sel > #detail{display:block;position:fixed;z-index:40;top:16px;right:16px;bottom:16px;width:min(560px,46vw);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 20px 60px -20px rgba(16,31,54,.35);padding:18px 20px}
+.tb-close{margin-bottom:8px}
+.tb-close .ico{transform:rotate(180deg)}
+.tboard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.tbcol{background:var(--sunk);border-radius:var(--r-lg);padding:10px;min-height:240px;border:1.5px dashed transparent;transition:background .15s,border-color .15s}
+.tbcol h2{display:flex;align-items:baseline;gap:8px;font:600 var(--t-base)/1.2 var(--f-body);margin:2px 4px 10px}
+.tbcol h2 small{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.tbcol[data-col=run] h2::before,.tbcol[data-col=fait] h2::before,.tbcol[data-col=afaire] h2::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line);align-self:center}
+.tbcol[data-col=run] h2::before{background:var(--info)} .tbcol[data-col=fait] h2::before{background:var(--accent)}
+.tbc-l{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 260px);overflow:auto;padding:2px}
+.tbc{display:block;cursor:grab;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;box-shadow:inset 3px 0 0 var(--tk,transparent);transition:border-color .15s,box-shadow .15s,transform .15s}
+.tbc:hover{border-color:var(--accent-line)}
+.tbc.sel{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--tk,transparent),0 0 0 1px var(--accent)}
+.tbc:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tbc.tk-retard,.tbc.tk-vieux{--tk:var(--bad)} .tbc.tk-semaine{--tk:var(--warn)} .tbc.tk-asap{--tk:var(--accent)} .tbc.tk-run{--tk:var(--info)}
+.tbc.tk-fait{cursor:pointer;opacity:.85}
+.tbc .des{display:block;font-weight:600;line-height:1.3}
+.tbc .ref{font-family:var(--f-mono);font-size:var(--t-xs)}
+.tbc-f{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.tbc-f .tick{width:34px;height:34px;border-width:2px;border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent)}
+.tbc-f .tick:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tb-none,.tb-more{color:var(--muted);font-size:var(--t-sm);text-align:center;padding:18px 8px;margin:0}
+.tb-all{display:block;margin:8px auto 2px;font-size:var(--t-sm)}
+.tbc.dragging{opacity:.35}
+.tbc-ghost{position:fixed;z-index:80;pointer-events:none;margin:0;box-shadow:0 18px 40px -14px rgba(16,31,54,.4);cursor:grabbing}
+body.tb-dragging,body.tb-dragging *{cursor:grabbing !important;user-select:none}
+.tbcol.tb-ok{border-color:var(--accent-line)}
+.tbcol.tb-over{background:var(--accent-soft);border-color:var(--accent)}
+/* téléphone : glisser une ligne */
+tr.trow.swiping > td{position:relative;z-index:1;background:var(--surface)}
+.sw-lab{position:fixed;z-index:0;pointer-events:none;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-radius:var(--r-md);background:var(--sunk);color:var(--muted);font-weight:600;font-size:var(--t-md)}
+.sw-lab span{display:inline-flex;align-items:center;gap:6px;opacity:0;transition:opacity .12s}
+.sw-lab.r .sw-a,.sw-lab.l .sw-b{opacity:.75}
+.sw-lab.r.arm{background:var(--accent);color:var(--accent-ink)}
+.sw-lab.l.arm{background:var(--warn-soft);color:var(--warn)}
+.sw-lab.arm span{opacity:1}
+/* une ligne faite se coche et s'en va ; un nouveau travail s'allume */
+.tk-ghost{position:fixed;z-index:30;pointer-events:none;overflow:hidden;border-radius:var(--r-md);background:var(--surface);box-shadow:0 8px 24px -14px rgba(16,31,54,.35)}
+.tk-ghost .tbl{width:100%;margin:0}
+.tk-ghost.ok::after{content:"";position:absolute;inset:0;background:var(--accent-soft);opacity:.0;animation:tk-wash .5s .05s forwards}
+.tk-gck{position:absolute;z-index:1;right:18px;top:50%;width:34px;height:34px;margin-top:-17px;border-radius:50%;background:var(--accent);padding:6px;box-sizing:border-box}
+.tk-gck path{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;animation:tk-draw .35s .1s forwards}
+@keyframes tk-draw{to{stroke-dashoffset:0}}
+@keyframes tk-wash{to{opacity:.7}}
+.tk-new > td,.tbc.tk-new,.tk-justdone > td,.tbc.tk-justdone{animation:tk-glow 1.6s var(--ease-out,ease-out)}
+@keyframes tk-glow{0%{background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent-line)}100%{}}
+/* compteurs qui roulent */
+.roll-dn,.roll-up{display:inline-block}
+.roll-dn{animation:roll-dn .42s var(--ease-out,ease-out)}
+.roll-up{animation:roll-up .42s var(--ease-out,ease-out)}
+@keyframes roll-dn{from{transform:translateY(-70%);opacity:0}}
+@keyframes roll-up{from{transform:translateY(70%);opacity:0}}
+.wtabs small.m-bump{animation:roll-dn .42s var(--ease-out,ease-out);display:inline-block}
+/* Plus aucun retard */
+.nolate{position:fixed;z-index:90;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:12px 18px 12px 12px;border-radius:var(--r-pill);background:var(--ok);color:#fff;font-weight:600;box-shadow:0 14px 34px -12px rgba(16,31,54,.45);animation:nl-in .45s var(--ease-out,ease-out)}
+.nolate svg{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.2);padding:4px;box-sizing:border-box}
+.nolate path{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;animation:tk-draw .4s .25s forwards}
+.nolate.out{opacity:0;transform:translate(-50%,10px);transition:opacity .5s,transform .5s}
+@keyframes nl-in{from{opacity:0;transform:translate(-50%,16px) scale(.96)}}
+@media (max-width:760px){ .nolate{bottom:calc(96px + env(safe-area-inset-bottom))} }
+@media (prefers-reduced-motion:reduce){ .tk-new > td,.tbc.tk-new,.tk-justdone > td,.tbc.tk-justdone,.roll-dn,.roll-up,.nolate{animation:none} .tp-bar i{transition:none} }
+#main > .split.tbm > .plpane,.split.tbm > .plpane > #list{overflow:visible}

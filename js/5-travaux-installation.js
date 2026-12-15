@@ -6,7 +6,7 @@
    Chaque travail fait = un rapport : « C'est fait » ouvre toujours le rapport. */
 const wTab = () => (S.view === 'listes' ? 'listes' : S.view === 'taches' ? 'afaire' : S.statut === 'actives' ? 'encours' : 'fait');
 function wtabs() {
-  if (S.arch[S.view]) return '';
+  if (S.arch[S.view] || tBoard()) return '';
   const nT = db.taches.filter(t => live(t) && t.actif !== false && !isListe(t) && forWho(t, S.pour)).length,
     nE = db.interventions.filter(i => live(i) && i.statut !== 'terminee' && intFor(i, S.pour)).length,
     w = wTab();
@@ -15,11 +15,12 @@ function wtabs() {
   return `<div class="ttabs wtabs" role="tablist" aria-label="Étape">${b('afaire', 'list', 'À faire', nT)}${b('encours', 'wrench', 'Commencés', nE)}${b('fait', 'check', 'Fait', num(db.interventions.filter(i => live(i) && i.statut === 'terminee' && intFor(i, S.pour)).length + faitsSans().length))}${lsAll().size ? b('listes', 'excel', 'Listes', null) : ''}</div>`;
 }
 function travauxShell() {
-  const t = S.view === 'taches';
-  return `<header class="page-head"><h1>Travaux</h1><div class="tools">
+  const t = S.view === 'taches',
+    bd = tBoard();
+  return `<header class="page-head"><h1>Travaux</h1><div class="tools">${t && !S.arch.taches ? tvSwitch() : ''}
     ${t ? `<button class="btn primary" data-act="new-tache">${icon('plus')}Nouveau travail</button>` : `<button class="btn primary" data-act="new-int">${icon('plus')}Nouveau rapport</button>`}
     <span class="head-tools">${(t ? [['signal', 'Signaler un problème', 'bell', {}], ['print-taches', 'Imprimer la liste', 'printer', {}], ...(niveau() >= 1 ? [['trav-import', 'Reprendre des listes Excel', 'upload', {}]] : []), ['xl-taches', 'Exporter en Excel', 'excel', {}], archItem('taches')] : [['xl-ints', 'Exporter en Excel', 'excel', {}], archItem('interventions')]).map(x => toolBtn(x)).join('')}</span></div></header>
-    ${listPane(t ? 'taches' : 'interventions', t ? 'Rechercher un travail…' : 'Rechercher un rapport…', wtabs())}`;
+    ${listPane(t ? 'taches' : 'interventions', t ? 'Machine, lieu, métier, personne…' : 'Rechercher un rapport…', wtabs()).replace('class="split psplit"', `class="split psplit${bd ? ' tbm' : ''}"`)}`;
 }
 /* Une fiche, trois étapes : À faire → Commencé → Fait */
 const tStepHTML = n =>
@@ -116,7 +117,7 @@ const T_GRP = [
 /* Texte de recherche d'une fiche, calculé une fois puis gardé tant que les données ne changent pas */
 const STXT = new WeakMap();
 function srchText(o, build) {
-  const key = REV + '|' + (CLOUD.ver || 0),
+  const key = REV + '|' + (CLOUD.ver || 0) + '|' + todayISO(),
     c = STXT.get(o);
   if (c && c.k === key) return c.t;
   const t = norm(build(o));
@@ -129,10 +130,35 @@ const qWords = q =>
     .trim()
     .split(/\s+/)
     .filter(Boolean);
+/* Recherche qui comprend (décembre 2026) : « électricité retard », « E1 pompe », « Lima » : le métier (et son équipe),
+   le lieu, la personne (aussi celles qui l'ont au planning), l'urgence et le moment (« retard », « semaine », « urgent ») */
+const T_WHEN = {
+  retard: 'en retard',
+  semaine: 'cette semaine',
+  asap: 'des que possible',
+  plus: 'plus tard',
+  vieux: 'en retard ancien',
+  fait: 'fait'
+};
 const tachText = t =>
-  srchText(t, x =>
-    [x.titre, x.description, x.lieu, metLbl(tMet(x)), getKks(x.kksId)?.code, getKks(x.kksId)?.designation, assignLabel(x.assign)].join(' ')
-  );
+  srchText(t, x => {
+    const m = METIERS.find(z => z[0] === tMet(x)),
+      d0 = todayISO();
+    return [
+      x.titre,
+      x.description,
+      x.lieu,
+      m ? m[1] + ' ' + m[3] : '',
+      getKks(x.kksId)?.code,
+      getKks(x.kksId)?.designation,
+      assignLabel(x.assign),
+      T_WHEN[tKey(x)],
+      prioOf(x) === 'haute' ? 'urgent' : '',
+      x.prochaine === d0 ? 'aujourd hui' : '',
+      openRun(x) ? 'commence en cours' : '',
+      ...db.plan.filter(p => p.tacheId === x.id && p.date >= d0).map(p => persName(getPers(p.who)))
+    ].join(' ');
+  });
 const intText = i =>
   srchText(i, x => [x.num, x.titre, x.constat, x.travaux, kInfo(x)?.code, kInfo(x)?.designation, ...intPers(x).map(snapLabel)].join(' '));
 /* Filtre « Par installation » : système KKS choisi dans l'arborescence (A › AG › AGA) */
@@ -287,8 +313,8 @@ function tacheRow(t, withSel = true) {
     <td><span class="tpk-box">${on ? icon('check') : ''}</span><span class="des">${mdot(tMet(t))}${esc(t.titre)}</span><span class="sub">${k ? machLbl(k) + ' · ' : ''}${esc(t.assign?.v ? assignLabel(t.assign) : 'N’importe qui')}</span></td>
     <td class="num"><span class="trow-r">${off ? '<span class="chip ok">Fait</span>' : dueInfo(t).chip}</span></td></tr>`;
   return `<tr data-act="${withSel ? 'select' : 'goto'}" ${withSel ? '' : 'data-view="taches"'} data-id="${t.id}" class="trow tk-${off ? 'fait' : run ? 'run' : tKey(t)} ${withSel && S.sel.taches === t.id ? 'sel' : ''}" tabindex="0">
-    <td><span class="des">${t.demande && !t.demande.ok ? '<span class="chip info dem">Demande</span> ' : ''}${mdot(tMet(t))}${esc(t.titre)}</span><span class="sub">${k ? machLbl(k) + ' · ' : ''}${t.lieu ? esc(t.lieu) + ' · ' : ''}${esc(t.assign?.v ? assignLabel(t.assign) : metLbl(tMet(t)) || 'N’importe qui')}${isPetit(t) ? '' : ` · <span class="rep">${icon('repeat')}${esc(revLbl(t.freq))}</span>`}</span>${!off && !run ? `<span class="mdue">${dueInfo(t).chip}</span>` : ''}</td>
-    <td class="num"><span class="trow-r">${off ? '<span class="chip ok">Fait</span>' : run ? '<span class="chip info">Commencé</span>' : dueInfo(t).chip}${!off && !run && !t.arch ? `<button class="tick" data-act="do-tache" data-id="${t.id}" title="C’est fait" aria-label="C’est fait : ${esc(t.titre)}">${icon('check')}</button>` : ''}</span></td></tr>`;
+    <td><span class="des">${t.demande && !t.demande.ok ? '<span class="chip info dem">Demande</span> ' : ''}${esc(t.titre)}</span>${k ? `<span class="mach">${machLbl(k)}</span>` : ''}<span class="sub">${tMet(t) ? `<span class="tm">${mdot(tMet(t))}${esc(metLbl(tMet(t)))}</span>` : ''}${t.lieu ? `<span>${icon('pin')}${esc(t.lieu)}</span>` : ''}<span>${esc(t.assign?.v ? assignLabel(t.assign) : 'N’importe qui')}</span>${isPetit(t) ? '' : `<span class="rep">${icon('repeat')}${esc(revLbl(t.freq))}</span>`}</span>${!off && !run ? `<span class="mdue">${dueInfo(t).chip}</span>` : ''}</td>
+    <td class="num"><span class="trow-r">${off ? '<span class="chip ok">Fait</span>' : run ? '<span class="chip info">Commencé</span>' : dueInfo(t).chip} ${run && !off && !t.arch ? `<button class="btn small tgo" data-act="edit-int" data-id="${run.id}">Continuer</button>` : ''}${!off && !run && !t.arch ? `<button class="tick" data-act="do-tache" data-id="${t.id}" title="C’est fait" aria-label="C’est fait : ${esc(t.titre)}">${icon('check')}</button>` : ''}</span></td></tr>`;
 }
 VIEWS.taches = {
   shell: travauxShell,
@@ -328,15 +354,8 @@ VIEWS.taches = {
               on: S.tf === k
             }))
           ]
-        )}${niveau() < 1 && !S.wsys ? '' : wsysChip()}${
-          niveau() < 1
-            ? ''
-            : fmenu(
-                'Trier',
-                T_SORT.find(x => x[0] === (S.tsort || ''))[1],
-                T_SORT.map(([k, l]) => ({act: 'tsort', data: {k}, l, on: (S.tsort || '') === k}))
-              )
-        }${S.tpick || niveau() < 1 ? '' : `<span class="fm fm-btn"><button type="button" class="fm-b" data-act="tpick-on"><span class="fm-l">Choisir</span><b class="fm-v">plusieurs</b></button></span>`}</div>${tpickBar(rows)}`;
+        )}${S.wsys ? wsysChip() : ''}${niveau() < 1 ? '' : tMoreMenu()}${tBoard() && lsAll().size ? `<button type="button" class="btn small tb-ls" data-act="wtab" data-w="listes">${icon('excel')}Listes</button>` : ''}</div>${tpickBar(rows)}${S.tpick ? '' : tdayHTML()}${tBoard() ? '' : tProgHTML()}`;
+    if (tBoard()) return chips + boardHTML();
     if (!rows.length)
       return (
         head +
@@ -372,6 +391,7 @@ VIEWS.taches = {
     return `${head}${chips}<div class="tbl-wrap"><table class="tbl">${T_GRP.map(([k, l]) => sec(k, l)).join('')}${sec('fait', 'Faits')}</table></div>`;
   },
   detail() {
+    if (tBoard() && S.tbint && getInt(S.tbint)) return VIEWS.interventions.detail();
     const t = get('taches', S.sel.taches);
     if (!t) return placeholder('check', 'Choisissez un travail');
     const k = getKks(t.kksId),
@@ -404,6 +424,118 @@ VIEWS.taches = {
       })()}${byLine(t)}`;
   }
 };
+/* ---------- Travaux, décembre 2026 (Thomas : « plus simple et plus fun ») ----------
+   Ordinateur : « Liste » ou « Tableau » (À faire → Commencé → Fait, cartes à glisser, fiche en panneau à droite ; pref tboard).
+   Partout : « Aujourd'hui pour moi » en tête ; téléphone et tablette : barre d'avancement de la semaine ;
+   « Trier », « Par installation » et « Choisir plusieurs » rangés derrière une seule icône (tMoreMenu). */
+const tBoard = () =>
+  S.view === 'taches' && !S.arch.taches && !S.tpick && !!pref('tboard', false) && matchMedia('(min-width: 1024px)').matches;
+const tvSwitch = () =>
+  `<div class="tvsw" role="group" aria-label="Affichage des travaux"><button type="button" data-act="tboard" data-v="" aria-pressed="${!pref('tboard', false)}">${icon('list')}Liste</button><button type="button" data-act="tboard" data-v="1" aria-pressed="${!!pref('tboard', false)}">${icon('board')}Tableau</button></div>`;
+function tMoreMenu() {
+  const so = T_SORT.find(x => x[0] === (S.tsort || '')) || T_SORT[0],
+    bd = tBoard();
+  return `<details class="fm fm-more ${S.tsort && !bd ? 'set' : ''}"><summary title="Réglages de la liste" aria-label="Réglages de la liste">${icon('sliders')}${S.tsort && !bd ? `<b class="fm-v">${esc(so[1])}</b>` : ''}</summary><div class="fm-pop" role="menu">${
+    bd
+      ? ''
+      : `<p class="fm-h">Trier</p>${T_SORT.map(([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${(S.tsort || '') === k}" data-act="tsort" data-k="${k}"><span>${l}</span></button>`).join('')}<div class="fm-sep"></div>`
+  }<button type="button" role="menuitem" data-act="wsys"><span>${icon('plant')}Par installation…</span></button>${S.tpick ? '' : `<button type="button" role="menuitem" data-act="tpick-on"><span>${icon('check')}Choisir plusieurs</span></button>`}</div></details>`;
+}
+/* « Aujourd'hui pour moi » : ce que j'ai commencé, ce qui est à mon nom au planning du jour, puis mes retards (3 au plus) */
+function tdayList() {
+  const me = meId();
+  if (!me) return [];
+  const d0 = todayISO(),
+    seen = new Set(),
+    out = [];
+  const add = t => {
+    if (!t || !live(t) || t.actif === false || isListe(t) || seen.has(t.id)) return;
+    const run = openRun(t);
+    if (!run && doneOn(t, d0)) return;
+    seen.add(t.id);
+    out.push(t);
+  };
+  for (const i of db.interventions)
+    if (live(i) && i.tacheId && i.statut !== 'terminee' && (i.intervenants || []).includes(me)) add(get('taches', i.tacheId));
+  for (const x of db.plan) if (x.who === me && x.date === d0 && x.tacheId) add(get('taches', x.tacheId));
+  db.taches
+    .filter(t => t.assign?.type === 'personne' && t.assign.v === me && t.prochaine && t.prochaine <= d0 && tKey(t) !== 'vieux')
+    .sort(petitSort)
+    .forEach(add);
+  return out.slice(0, 3);
+}
+function tdayHTML() {
+  if (S.arch.taches || S.q.taches) return '';
+  const l = tdayList();
+  if (!l.length) return '';
+  const card = (t, i) => {
+    const k = getKks(t.kksId),
+      run = openRun(t),
+      b = i ? 'btn small' : 'btn primary';
+    return `<div class="td-c ${i ? '' : 'first'} tk-${run ? 'run' : tKey(t)}" data-tid="${t.id}"><button type="button" class="td-t" data-act="select" data-id="${t.id}"><b>${esc(t.titre)}</b><small>${[k ? machLbl(k) : '', t.lieu ? esc(t.lieu) : '', run ? 'commencé' : ''].filter(Boolean).join(' · ')}</small></button>${run ? `<button class="${b}" data-act="edit-int" data-id="${run.id}">${icon('report')}Continuer</button>` : `<button class="${b}" data-act="start-tache" data-id="${t.id}">${icon('wrench')}Je commence</button>`}</div>`;
+  };
+  return `<section class="tday" aria-label="Aujourd’hui pour moi"><h2>Aujourd’hui pour moi</h2><div class="td-l">${l.map(card).join('')}</div></section>`;
+}
+/* Téléphone et tablette : où en est la semaine (à faire, commencés, faits depuis lundi) */
+function tProgHTML() {
+  if (S.arch.taches || S.tpick) return '';
+  const a = db.taches.filter(t => live(t) && t.actif !== false && !isListe(t) && forWho(t, S.pour) && !openRun(t)).length,
+    r = db.interventions.filter(i => live(i) && i.statut !== 'terminee' && intFor(i, S.pour)).length,
+    mon = mondayOf(todayISO()),
+    f = db.interventions.filter(i => live(i) && i.statut === 'terminee' && (i.date || '') >= mon && intFor(i, S.pour)).length;
+  const seg = (k, v, l, w) =>
+    `<button type="button" class="tp-s tp-${k}" data-act="wtab" data-w="${w}"><i></i><b>${num(v)}</b> ${l}</button>`;
+  return `<div class="tprog"><div class="tp-bar" aria-hidden="true"><i class="tp-a" style="flex-grow:${a}"></i><i class="tp-r" style="flex-grow:${r}"></i><i class="tp-f" style="flex-grow:${f}"></i></div><div class="tp-l">${seg('a', a, 'à faire', 'afaire')}${seg('r', r, plural(r, 'commencé', 'commencés'), 'encours')}${seg('f', f, plural(f, 'fait', 'faits') + ' depuis lundi', 'fait')}</div></div>`;
+}
+/* Tableau (ordinateur) : trois colonnes ; une carte d'« À faire » glissée sur « Commencé » = « Je commence »,
+   sur « Fait » = le rapport ; une carte de « Commencé » glissée sur « Fait » = le rapport à terminer */
+const T_GO = ['retard', 'semaine', 'asap', 'plus', 'vieux'];
+const tbMeta = t =>
+  `${tMet(t) ? `<span class="tm">${mdot(tMet(t))}${esc(metLbl(tMet(t)))}</span>` : ''}${t.lieu ? `<span>${icon('pin')}${esc(t.lieu)}</span>` : ''}<span>${esc(t.assign?.v ? assignLabel(t.assign) : 'N’importe qui')}</span>`;
+function tbTache(t) {
+  const k = getKks(t.kksId);
+  return `<article class="tbc tk-${tKey(t)} ${S.sel.taches === t.id && !S.tbint ? 'sel' : ''}" data-act="select" data-id="${t.id}" data-drag="t" tabindex="0"><span class="des">${t.demande && !t.demande.ok ? '<span class="chip info dem">Demande</span> ' : ''}${esc(t.titre)}</span>${k ? `<span class="mach">${machLbl(k)}</span>` : ''}<span class="sub">${tbMeta(t)}</span><span class="tbc-f">${dueInfo(t).chip}<button class="tick" data-act="do-tache" data-id="${t.id}" title="C’est fait" aria-label="C’est fait : ${esc(t.titre)}">${icon('check')}</button></span></article>`;
+}
+function tbInt(i) {
+  const t = i.tacheId ? get('taches', i.tacheId) : null,
+    k = kInfo(i),
+    done = i.statut === 'terminee',
+    who = intPers(i).map(persName).filter(Boolean);
+  return `<article class="tbc ${done ? 'tk-fait' : 'tk-run'} ${S.tbint === i.id ? 'sel' : ''}" data-act="tb-int" data-id="${i.id}" ${done ? '' : 'data-drag="r"'} tabindex="0"><span class="des">${esc(i.titre || t?.titre || '(sans titre)')}</span>${k?.code ? `<span class="mach">${esc(k.designation || '')} <span class="kc">${esc(k.code)}</span></span>` : ''}<span class="sub"><span class="ref">${esc(i.num || '')}</span><span>${fmtD(i.date)}</span>${who.length ? `<span>${esc(who.slice(0, 2).join(', '))}${who.length > 2 ? ' …' : ''}</span>` : ''}</span>${done ? '' : `<span class="tbc-f"><span class="chip info">Pas fini</span><button class="btn small tgo" data-act="edit-int" data-id="${i.id}">Continuer</button></span>`}</article>`;
+}
+function boardHTML() {
+  const w = qWords(S.q.taches),
+    d0 = todayISO(),
+    from = isoAdd(d0, -7);
+  const okI = i => live(i) && intFor(i, S.pour) && wsysOk(i.kksId) && (!w.length || w.every(x => intText(i).includes(x)));
+  const todo = filteredTaches()
+    .filter(t => t.actif !== false && !openRun(t))
+    .sort(
+      (a, b) => T_GO.indexOf(tKey(a)) - T_GO.indexOf(tKey(b)) || (a.prochaine || '9').localeCompare(b.prochaine || '9') || petitSort(a, b)
+    );
+  const run = db.interventions.filter(i => i.statut !== 'terminee' && okI(i)).sort((a, b) => b.date.localeCompare(a.date));
+  const done = db.interventions
+    .filter(i => i.statut === 'terminee' && (i.date || '') >= from && okI(i))
+    .sort((a, b) => b.date.localeCompare(a.date) || String(b.num).localeCompare(String(a.num)));
+  const LIM = 150;
+  const col = (k, title, n, cards, none, foot = '') =>
+    `<section class="tbcol" data-col="${k}" aria-label="${title}"><h2><span>${title}</span> <small>${num(n)}</small></h2><div class="tbc-l">${cards || `<p class="tb-none">${none}</p>`}</div>${foot}</section>`;
+  return `<div class="tboard">${col(
+    'afaire',
+    'À faire',
+    todo.length,
+    todo.slice(0, LIM).map(tbTache).join('') +
+      (todo.length > LIM ? `<p class="tb-more">Et ${num(todo.length - LIM)} autres : cherchez ou filtrez</p>` : ''),
+    'Rien à faire'
+  )}${col('run', 'Commencé', run.length, run.map(tbInt).join(''), 'Glissez un travail ici pour le commencer', `<button type="button" class="link tb-all" data-act="wtab" data-w="encours">Voir en liste</button>`)}${col(
+    'fait',
+    'Fait',
+    done.length,
+    done.slice(0, 60).map(tbInt).join(''),
+    'Rien de fait ces 7 derniers jours',
+    `<button type="button" class="link tb-all" data-act="wtab" data-w="fait">Tous les rapports faits</button>`
+  )}</div>`;
+}
 function newTacheDialog(kksId) {
   tacheDialog(null, kksId);
 }

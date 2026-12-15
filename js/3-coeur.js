@@ -2390,9 +2390,12 @@ function headBand() {
     it('retard', 'bad', 'En retard', ret, ret > 1 ? 'travaux' : 'travail') +
     it('semaine', 'warn', 'Cette semaine', sem, sem > 1 ? 'travaux' : 'travail');
   /* Barre de gauche (ordinateur) : la date et les deux compteurs y remplacent le bandeau du haut */
-  const sd = $('#sideday');
+  if (typeof tLateWatch === 'function') tLateWatch(ret);
+  const sd = $('#sideday'),
+    old = sd ? $$('.sd-i b', sd).map(b => b.textContent) : [];
   if (sd)
     sd.innerHTML = `<p class="sd-d">${DAYN[(dt.getDay() + 6) % 7]} ${dt.getDate()} ${MOIS_L[dt.getMonth()]}</p><p class="sd-w">Semaine ${isoWeek(today)}</p><div class="sd-c"><button class="sd-i ${ret ? 'bad' : ''}" data-act="hband" data-f="retard"><b>${ret}</b>en retard</button><button class="sd-i ${sem ? 'warn' : ''}" data-act="hband" data-f="semaine"><b>${sem}</b>cette semaine</button></div>`;
+  if (sd && typeof rollFx === 'function') $$('.sd-i b', sd).forEach((b, i) => rollFx(b, old[i]));
   const nb = $('#nb-taches');
   if (nb) {
     nb.hidden = !ret;
@@ -2517,7 +2520,9 @@ function fillList() {
   contIdx = null;
   const el = $('#list');
   if (el) {
+    const fx = typeof tFxSnap === 'function' ? tFxSnap() : null;
     morph(el, VIEWS[S.view].list(), '[data-hairline]');
+    if (fx) tFxPlay(fx);
     if ($('[data-hairline]', el)) hlMount();
     if (AUTOIO) $$('[data-autoload]', el).forEach(b => AUTOIO.observe(b));
     /* Pastille choisie toujours visible quand la rangée défile de côté */
@@ -2529,7 +2534,7 @@ function fillList() {
 }
 /* Sur grand écran, ouvrir le premier élément de la liste plutôt qu'un panneau vide */
 function autoSel() {
-  if (!['taches', 'interventions'].includes(S.view) || !matchMedia('(min-width: 981px)').matches) return;
+  if (!['taches', 'interventions'].includes(S.view) || !matchMedia('(min-width: 981px)').matches || tBoard()) return;
   const cur = S.sel[S.view];
   if (
     cur &&
@@ -2569,7 +2574,7 @@ function fillDetail() {
           getInt(S.sel.interventions) ||
           (String(S.sel.interventions || '').startsWith('t:') && get('taches', S.sel.interventions.slice(2)))
         )) ||
-      (S.view === 'taches' && !!get('taches', S.sel.taches)) ||
+      (S.view === 'taches' && (!!get('taches', S.sel.taches) || (tBoard() && !!getInt(S.tbint)))) ||
       (S.view === 'kks' && !!getKks(S.sel.kks)) ||
       (S.view === 'lieux' && !!getLieu(S.sel.lieux))
   );
@@ -2580,10 +2585,12 @@ function fillDetail() {
     const r = $('#detail')?.getBoundingClientRect();
     if (r) winTo(Math.max(0, winY() + r.top - 10));
   }
-  if (el && (S.view === 'interventions' || S.view === 'taches') && S.sel[S.view] && !el.querySelector('.placeholder'))
+  if (el && (S.view === 'interventions' || S.view === 'taches') && hasSel && !el.querySelector('.placeholder'))
     el.insertAdjacentHTML(
       'afterbegin',
-      `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour à la liste</button>`
+      tBoard()
+        ? `<button class="btn small tb-close" data-act="desel" title="Fermer (Échap)">${icon('chev')}Fermer</button>`
+        : `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour à la liste</button>`
     );
 }
 function go(view, id) {

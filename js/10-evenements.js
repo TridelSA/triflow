@@ -591,6 +591,7 @@ const ACT = {
   },
   desel() {
     S.sel[S.view] = null;
+    if (S.view === 'taches') S.tbint = null;
     fillList();
     fillDetail();
     winTo(0);
@@ -611,11 +612,14 @@ const ACT = {
       }
     });
   },
-  select(d) {
+  select(d, el) {
+    const r = el?.getBoundingClientRect?.();
+    if (S.view === 'taches') S.tbint = null;
     S.sel[S.view] = d.id;
     fillList();
     fillDetail();
     scrollDetail();
+    if (typeof growFx === 'function') growFx(r);
   },
   etg(d) {
     S.etg = d.k;
