@@ -603,8 +603,13 @@ async function startCloud(quiet = false) {
     if (!quiet && CLOUD.user) {
       /* Copie de l'appareil (dernière version reçue de la base) + ce qui n'était pas encore parti */
       const cached = await CLOUD.fromCacheKeep();
-      if (cached || pend?.db) {
-        db = migrate(pend?.db || cached);
+      let mini = 0;
+      try {
+        mini = (JSON.parse(localStorage.getItem(CLOUD.miniKey()) || 'null')?.d || []).length;
+      } catch (e) {}
+      if (cached || pend?.db || mini) {
+        db = migrate(pend?.db || cached || blank());
+        if (mini) CLOUD.pendMini();
         shown = true;
         CLOUD.on = true;
         CLOUD.warming = false;
@@ -614,7 +619,7 @@ async function startCloud(quiet = false) {
         render();
         spotScroll();
         CLOUD.status('sync');
-        if (pend?.db) {
+        if (pend?.db || mini) {
           CLOUD.unsent = true;
           CLOUD.schedule();
         }
@@ -762,11 +767,17 @@ async function netOk() {
 }
 /* Page fermée, rechargée ou mise en arrière-plan (téléphone) : on garde tout de suite ce qui n'est pas parti,
    et on prévient avant de fermer */
-addEventListener('pagehide', () => CLOUD.unsent && CLOUD.savePend(true));
-document.addEventListener('visibilitychange', () => document.hidden && CLOUD.unsent && CLOUD.savePend(true));
+const pendNow = () => {
+  $$('.pinl').forEach(b => b._flush && b._flush());
+  if (!CLOUD.unsent) return;
+  CLOUD.savePendSync();
+  CLOUD.savePend(true);
+};
+addEventListener('pagehide', pendNow);
+document.addEventListener('visibilitychange', () => document.hidden && pendNow());
 addEventListener('beforeunload', e => {
   if (!CLOUD.on || !CLOUD.unsent || CLOUD.state === 'ok') return;
-  CLOUD.savePend(true);
+  pendNow();
   e.preventDefault();
   e.returnValue = '';
 });

@@ -167,6 +167,40 @@ const CLOUD = {
       } catch (e) {}
     }, 8000);
   },
+  /* Page qu'on ferme : copie instantanée (synchrone, localStorage) des seules fiches pas encore envoyées,
+     au cas où la copie complète (IndexedDB, asynchrone) n'aurait pas le temps de s'écrire. Relue au démarrage (pendMini). */
+  miniKey() {
+    return 'tf-pend:' + this.cacheKey();
+  },
+  savePendSync() {
+    if (!this.unsent || !this.user) return;
+    try {
+      const out = [],
+        cur = this.docsOf(db);
+      for (const [k, v] of cur) {
+        const j = JSON.stringify(v);
+        if (this.synced.get(k) !== j) out.push([k, v]);
+      }
+      for (const k of this.synced.keys()) if (!cur.has(k) && !k.startsWith('carte|')) out.push([k, null]);
+      if (out.length) localStorage.setItem(this.miniKey(), JSON.stringify({at: Date.now(), d: out}));
+    } catch (e) {}
+  },
+  /* Au démarrage : repose les fiches de la copie instantanée sur la page (la plus récente l'emporte) */
+  pendMini() {
+    let m = null;
+    try {
+      m = JSON.parse(localStorage.getItem(this.miniKey()) || 'null');
+    } catch (e) {}
+    if (!m || !Array.isArray(m.d) || !m.d.length) return 0;
+    for (const [k, v] of m.d) {
+      const c = k.slice(0, k.indexOf('|')),
+        id = k.slice(k.indexOf('|') + 1);
+      if (v) this.putLocal(c, v);
+      else if (db[c]) db[c] = db[c].filter(x => x.id !== id);
+    }
+    this.unsent = true;
+    return m.d.length;
+  },
   /* Copie de ce qui n'est pas encore dans la base, gardée sur l'appareil à CHAQUE modification
      (0,5 s après la dernière ; tout de suite si now) : une page fermée ou rechargée pendant une panne ne perd rien */
   savePend(now = false) {
@@ -412,6 +446,9 @@ const CLOUD = {
       this.unsent = false;
       clearTimeout(this.pt);
       IDB.del(this.pendKey());
+      try {
+        localStorage.removeItem(this.miniKey());
+      } catch (e) {}
       this.saveCache();
     } catch (e) {
       this.unsent = true;

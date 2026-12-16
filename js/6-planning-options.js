@@ -1137,6 +1137,14 @@ function planInline(pc, who, date, item, pit) {
         } catch (e) {}
     }, 700);
   });
+  /* Page fermée en pleine frappe : le texte est enregistré tout de suite (pendNow, 3-coeur) */
+  box._flush = () => {
+    clearTimeout(timer);
+    if (!done)
+      try {
+        persist(ta.value.trim());
+      } catch (e) {}
+  };
   const save = () => {
     if (done) return false;
     done = true;
