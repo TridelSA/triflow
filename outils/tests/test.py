@@ -47,6 +47,7 @@ def faux_planning(annee):
                 if n == 'ECHO': code = 'VA'                       # en vacances toute l'année : masqué du planning
                 elif n == 'BRAVO' and d.weekday() == 2: code = 'MC'
                 elif n == 'DELTA' and d.weekday() < 2: code = 'RM'
+                elif n == 'FOXTROT' and d.weekday() == 4: code = 'PIQ'   # de piquet le vendredi
                 pl[d.isoformat()] = code
             emp.append({'nom': n, 'categorie': g, 'planning': pl, 'commentaires': {}})
     return json.dumps({'annee': annee, 'employes': emp})
@@ -476,6 +477,8 @@ async def main():
         ok(await pg.evaluate("[...document.querySelectorAll('.wkgrid th.pn')].some(x => x.textContent.includes('Echo')) && !!document.querySelector('.wkgrid .pc.pclash .pabs') && /personne absente/.test(document.querySelector('.pclash-bar')?.textContent || '')"), 'travail prévu pour une personne absente : signalé dans la case et en haut')
         ok(await pg.evaluate("[...document.querySelectorAll('.wkgrid tr:not(.pgris) th.pn')].some(x => x.textContent.includes('Echo'))"), 'planning : une personne grisée à qui on écrit quelque chose redevient normale')
         await pg.evaluate("tx(() => { db.plan = db.plan.filter(x => x.id !== 'pclash1'); }); render()"); await pg.wait_for_timeout(200)
+        # Piquet : présent, mais « PIQ » montré dans la case, sans alerte « absent »
+        ok(await pg.evaluate("(() => { const f = db.personnes.find(p => /FOXTROT/.test(p.nom)), d = isoAdd(S.pweek || planWeek(), 4); if (!f || presOf(f, d)?.code !== 'PIQ') return false; tx(() => db.plan.push({id: 'piq1', who: f.id, date: d, text: 'Test piquet'})); const h = planCell(f.id, d, f); tx(() => { db.plan = db.plan.filter(x => x.id !== 'piq1'); }); return /k-piq/.test(h) && />PIQ</.test(h) && !/pclash/.test(h) && !planClash({who: f.id, date: d}); })()"), 'Planning : jours de piquet montrés (PIQ), sans alerte d’absence')
         await pg.click('.pvue [data-act=plan-abs]'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("!document.querySelector('.wkgrid tr.pgris') && ![...document.querySelectorAll('.wkgrid th.pn')].some(x => /echo/i.test(x.textContent)) && /Afficher les absents/.test(document.querySelector('.pvue [data-act=plan-abs]').textContent) && pref('planAbs') === false"), 'planning : « Masquer les absents » les cache (gardé dans le compte)')
         await pg.click('.pvue [data-act=plan-abs]'); await pg.wait_for_timeout(300)

@@ -105,6 +105,7 @@ VIEWS.accueil = {
         return `<td class="q7a q7x" title="${esc(`Absent (${(PCODE[code] || [code])[0]}) mais prévu : ${txt.join(' · ') || 'noté au planning'}`)}">${esc(code)}!</td>`;
       if (code && !isDispo(code)) return `<td class="q7a${we ? ' we' : ''}" title="${esc((PCODE[code] || [code])[0])}">${esc(code)}</td>`;
       if (items.length) return `<td class="q7t" title="${esc(txt.join(' · ') || 'Noté au planning')}">${items.length}</td>`;
+      if (code === 'PIQ') return `<td class="q7p q7piq" title="Présent, de piquet">PIQ</td>`;
       if (code) return `<td class="q7p" title="Présent">✓</td>`;
       return `<td class="q7n${we ? ' we' : ''}" title="${presOk ? 'Rien d’indiqué' : 'Présences en chargement'}">·</td>`;
     };

@@ -3982,3 +3982,9 @@ tr.trow.swiping > td{position:relative;z-index:1;background:var(--surface)}
 @media (max-width:760px){ .nolate{bottom:calc(96px + env(safe-area-inset-bottom))} }
 @media (prefers-reduced-motion:reduce){ .tk-new > td,.tbc.tk-new,.tk-justdone > td,.tbc.tk-justdone,.roll-dn,.roll-up,.nolate{animation:none} .tp-bar i{transition:none} }
 #main > .split.tbm > .plpane,.split.tbm > .plpane > #list{overflow:visible}
+/* Piquet au planning (décembre 2026) : la personne est là, mais de piquet ce jour-là */
+.pc.k-piq .pcode,.pmc.k-piq .pcode,.pcode.k-piq,.mw-d h3 .pcode.k-piq{color:var(--piq-c);border:1px solid currentColor;background:transparent;font-weight:500;padding:0 4px}
+.p7 td.q7piq{color:var(--piq-c);font-family:var(--f-mono);font-size:.68rem;font-weight:500}
+:root{--piq-c:#a14e00}
+:root[data-theme="dark"]{--piq-c:#f0a35a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--piq-c:#f0a35a}}
