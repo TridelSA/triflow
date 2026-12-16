@@ -64,6 +64,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**({"executable_path": "/opt/pw-browsers/chromium"} if os.path.isfile("/opt/pw-browsers/chromium") else {}))
         pg = await b.new_page(viewport={'width': 1300, 'height': 820})
+        pg.on('dialog', lambda d: asyncio.ensure_future(d.accept() if d.type == 'beforeunload' else d.dismiss()))  # « modifications pas envoyées » : on recharge quand même
         pg.on('pageerror', lambda e: erreurs.append(str(e)))
         await pg.add_init_script(f"""(() => {{ const R = Date, base = new R('{HEURE_FIXE}').getTime(), t0 = R.now();
           class D extends R {{ constructor(...a) {{ super(...(a.length ? a : [base + Math.floor((R.now() - t0) / 1000)])); }} static now() {{ return base + Math.floor((R.now() - t0) / 1000); }} }}
@@ -1286,8 +1287,17 @@ async def main():
         await pg.evaluate("localStorage.removeItem('__slow')")
         # Base trop lente pendant la mise à jour en arrière-plan : la page (copie de l'appareil) reste, pas d'écran d'erreur
         await pg.evaluate("localStorage.setItem('__fail', '1')"); await pg.reload(); await pg.wait_for_timeout(9000)
-        ok(await pg.evaluate("document.querySelector('#gate')?.hidden !== false && db.pieces.length > 0 && /Nouvel essai/.test(document.querySelector('#toast').textContent)"), 'base lente : la page reste affichée, nouvel essai automatique')
-        await pg.evaluate("localStorage.removeItem('__fail')")
+        ok(await pg.evaluate("document.querySelector('#gate')?.hidden !== false && db.pieces.length > 0 && /ne répond pas/.test(document.querySelector('#toast').textContent)"), 'base lente : la page reste affichée, nouvel essai automatique')
+        # Panne de la base (16.12.2026, planning perdu) : on continue à écrire, c'est gardé sur l'ordinateur, envoyé au retour
+        await pg.evaluate("localStorage.setItem('__rpcfail', '1')")
+        ok(await pg.evaluate("(() => { try { tx(() => { db.plan.push({id: 'panne1', who: db.personnes[0].id, date: todayISO(), text: 'Écrit pendant la panne'}); }); return true; } catch (e) { return false; } })()"), 'panne de la base : le planning se remplit quand même (rien de bloqué)')
+        await pg.wait_for_timeout(1500)
+        ok(await pg.evaluate("IDB.get(CLOUD.pendKey()).then(x => !!x?.db?.plan?.some(p => p.id === 'panne1'))"), 'panne de la base : ce qui est tapé est gardé sur l’ordinateur')
+        await pg.reload(); await pg.wait_for_timeout(9000)
+        ok(await pg.evaluate("db.plan.some(p => p.id === 'panne1') && !__srv.rows.has('plan|panne1') && !CLOUD.warming"), 'panne de la base : page rechargée, rien de perdu')
+        await pg.evaluate("localStorage.removeItem('__fail'); localStorage.removeItem('__rpcfail'); CLOUD.pfails = 0; startCloud(true)"); await pg.wait_for_timeout(3000)
+        ok(await pg.evaluate("CLOUD.state === 'ok' && __srv.rows.get('plan|panne1')?.data?.text === 'Écrit pendant la panne' && db.plan.some(p => p.id === 'panne1')"), 'base revenue : ce qui a été tapé pendant la panne est envoyé')
+        await pg.evaluate("tx(() => { db.plan = db.plan.filter(p => p.id !== 'panne1'); })"); await pg.wait_for_timeout(400)
         for w in (1024, 1366):
             await pg.set_viewport_size({'width': w, 'height': 768}); await pg.evaluate("go('accueil')"); await pg.wait_for_timeout(300); await capture(f'ordi-{w}-accueil')
             ok(await pg.evaluate("(() => { const n = document.querySelector('#nav').getBoundingClientRect(), h = document.querySelector('.help-btn').getBoundingClientRect(), t = document.querySelector('.hero-copy').getBoundingClientRect(); return n.left < 40 && n.width > 180 && n.top > t.bottom && h.width === 0 && document.documentElement.scrollWidth <= innerWidth; })()"), f'barre latérale bien placée à {w} px de large')

@@ -587,27 +587,39 @@ async function bootCloud() {
   if (/type=signup/.test(h)) setTimeout(() => toast('Adresse confirmée : bienvenue dans TriFlow'), 800);
   startCloud();
 }
-/* quiet = retour du réseau : la page reste affichée pendant la mise à jour (pas d'écran de chargement) */
+/* quiet = retour du réseau ou nouvel essai : la page reste affichée et utilisable pendant la mise à jour.
+   Panne de la base (16.12.2026 : un collègue a perdu son planning) : on ne bloque JAMAIS la saisie une fois la page
+   affichée ; ce qui est tapé est gardé sur l'appareil (CLOUD.savePend, à chaque modification) et fusionné avec la base
+   quand elle répond (cloudMerge) ; rien n'est écrasé par la copie de l'appareil. */
 async function startCloud(quiet = false) {
   CLOUD.loading = !quiet;
   if (!quiet) showSkeleton();
   let shown = quiet;
+  if (quiet && CLOUD.unsent) await CLOUD.savePend(true);
   try {
     const {data: ss} = await CLOUD.sb.auth.getSession();
     CLOUD.user = ss?.session?.user || null;
-    const cached = CLOUD.user ? await CLOUD.fromCache() : null;
-    if (cached) {
-      db = migrate(cached);
-      shown = true;
-      CLOUD.loading = false;
-      CLOUD.warming = true;
-      hideGate();
-      if (!applyHash()) spotLoad();
-      render();
-      spotScroll();
-      CLOUD.status('sync');
-    }
     const pend = CLOUD.user ? await IDB.get(CLOUD.pendKey()) : null;
+    if (!quiet && CLOUD.user) {
+      /* Copie de l'appareil (dernière version reçue de la base) + ce qui n'était pas encore parti */
+      const cached = await CLOUD.fromCacheKeep();
+      if (cached || pend?.db) {
+        db = migrate(pend?.db || cached);
+        shown = true;
+        CLOUD.on = true;
+        CLOUD.warming = false;
+        CLOUD.loading = false;
+        hideGate();
+        if (!applyHash()) spotLoad();
+        render();
+        spotScroll();
+        CLOUD.status('sync');
+        if (pend?.db) {
+          CLOUD.unsent = true;
+          CLOUD.schedule();
+        }
+      }
+    }
     let u;
     try {
       ({data: u} = await CLOUD.sb.auth.getUser());
@@ -615,10 +627,11 @@ async function startCloud(quiet = false) {
       u = null;
     }
     /* Pas de réseau : on travaille sur la copie de l'appareil, tout partira au retour du réseau */
-    if (!u?.user && cached && (navigator.onLine === false || !(await netOk()))) return goOffline(pend);
+    if (!u?.user && shown && (navigator.onLine === false || !(await netOk()))) return goOffline();
     CLOUD.user = u?.user || null;
     if (!CLOUD.user) {
       CLOUD.warming = false;
+      CLOUD.on = false;
       return loginForm();
     }
     /* Accès autorisé ? (adresse @tridelsa.ch confirmée ou exception, voir outils/acces.sql) ; cadre ? */
@@ -632,61 +645,69 @@ async function startCloud(quiet = false) {
       await IDB.del(CLOUD.cacheKey());
       await CLOUD.sb.auth.signOut();
       CLOUD.user = null;
+      CLOUD.on = false;
       CLOUD.warming = false;
       return loginForm(
         `Cette adresse n’a pas accès à TriFlow : il faut une adresse @${TF_DOMAINE} confirmée. Sinon, demandez un accès à un cadre.`
       );
     }
     if (!cad.error && typeof cad.data === 'boolean') CLOUD.cadre = cad.data;
-    /* Des modifications faites hors ligne attendent : on les envoie d'abord */
-    if (pend?.db) {
-      await CLOUD.fromCacheKeep();
-      db = migrate(pend.db);
-      CLOUD.on = true;
-      CLOUD.warming = false;
-      await CLOUD.push();
-      if (CLOUD.state !== 'ok') return goOffline(pend);
-      toast('Modifications faites hors ligne envoyées.');
-    }
+    /* Base à jour + ce qui a été tapé sur cet appareil pendant ce temps (fusion fiche par fiche) */
+    const before = shown ? new Map(CLOUD.synced) : null;
     const {d, empty} = await CLOUD.loadAll();
     CLOUD.loading = false;
     CLOUD.on = true;
     CLOUD.warming = false;
-    db = migrate(d);
+    CLOUD.offline = false;
+    CLOUD.fails = 0;
+    const mine = before ? cloudMerge(before, d) : 0;
+    if (!shown) db = migrate(d);
     prefFlush();
     if (empty) db.meta.demo = false;
     S.pside = pref('pside', S.pside);
-    CLOUD.auto = true;
+    CLOUD.auto = !mine;
     hideGate();
-    if (!cached && !applyHash()) spotLoad();
-    if (!document.querySelector('dialog[open]')) render();
-    if (!cached) spotScroll();
+    if (!shown && !applyHash()) spotLoad();
+    if (!document.querySelector('dialog[open]') && !document.querySelector('.pinl')) render();
+    if (!shown) spotScroll();
     CLOUD.status('ok');
+    if (mine)
+      toast(
+        `Base de nouveau joignable : ${mine > 1 ? mine + ' modifications faites sur cet appareil envoyées' : 'votre modification est envoyée'}.`
+      );
     const ft = $('#foot-txt');
     if (ft) ft.textContent = `Base partagée · ${CLOUD.user.email || ''} ·`;
     CLOUD.schedule();
-    CLOUD.sb
-      .channel('docs')
-      .on('postgres_changes', {event: '*', schema: 'public', table: 'docs'}, ev => CLOUD.applyRemote(ev))
-      .subscribe(st => {
-        const was = CLOUD.live;
-        CLOUD.live = st === 'SUBSCRIBED';
-        if (CLOUD.live && was === false) catchUp(); // le direct revient : on rattrape ce qui a été manqué
-      });
-    syncPlanning();
-    setTimeout(maybeWelcome, 400);
+    if (!CLOUD.chan) {
+      CLOUD.chan = CLOUD.sb
+        .channel('docs')
+        .on('postgres_changes', {event: '*', schema: 'public', table: 'docs'}, ev => CLOUD.applyRemote(ev))
+        .subscribe(st => {
+          const was = CLOUD.live;
+          CLOUD.live = st === 'SUBSCRIBED';
+          if (CLOUD.live && was === false) catchUp(); // le direct revient : on rattrape ce qui a été manqué
+        });
+      syncPlanning();
+      setTimeout(maybeWelcome, 400);
+    }
     if (empty && localStorage.getItem(KEY))
       toast('La base est vide : vous pouvez y envoyer les données de ce navigateur depuis Options › Connexion.');
   } catch (e) {
     CLOUD.loading = false;
-    /* La page fonctionne déjà (copie de l'appareil) : on la garde, on prévient, on réessaie tout seul */
+    /* La page fonctionne déjà (copie de l'appareil) : on la garde, on continue à travailler, on réessaie tout seul
+       (30 s, puis de plus en plus espacé jusqu'à 5 min : une base saturée n'a pas besoin d'être relancée sans arrêt) */
     if (shown) {
+      CLOUD.on = true;
+      CLOUD.warming = false;
+      CLOUD.offline = true;
       CLOUD.status('offline');
-      toast(
-        'Mise à jour depuis la base impossible pour l’instant : vous travaillez sur la copie de cet appareil. Nouvel essai dans 30 secondes.'
-      );
+      const n = (CLOUD.fails = (CLOUD.fails || 0) + 1);
+      if (n === 1)
+        toast(
+          'La base ne répond pas : vous continuez sur la copie de cet appareil. Ce que vous faites est gardé et sera envoyé dès qu’elle répond.'
+        );
       clearTimeout(CLOUD.retryT);
-      CLOUD.retryT = setTimeout(() => startCloud(true), 30000);
+      CLOUD.retryT = setTimeout(() => startCloud(true), Math.min(300000, 30000 * 2 ** (n - 1)));
       return;
     }
     showGate(
@@ -694,7 +715,43 @@ async function startCloud(quiet = false) {
     );
   }
 }
-/* Mode hors ligne */
+/* Après un rechargement de la base : ce que cet appareil a modifié sans que ce soit encore dans la base
+   (différent de la dernière version connue « before ») est reposé sur la base fraîche, champ par champ
+   (mergeDoc) ; la base fraîche devient la page. Renvoie le nombre de fiches à envoyer. */
+function cloudMerge(before, d) {
+  const mine = [];
+  for (const [k, v] of CLOUD.docsOf(db)) {
+    const j = JSON.stringify(v);
+    if (before.get(k) !== j) mine.push([k, JSON.parse(j)]);
+  }
+  const now = CLOUD.docsOf(db),
+    gone = [...before.keys()].filter(k => !k.startsWith('carte|') && !now.has(k));
+  db = migrate(d);
+  const fresh = CLOUD.docsOf(db);
+  let n = 0;
+  for (const [k, v] of mine) {
+    const c = k.slice(0, k.indexOf('|')),
+      base = before.has(k) ? JSON.parse(before.get(k)) : null,
+      remote = fresh.get(k),
+      rj = remote ? JSON.stringify(remote) : null,
+      out = remote ? CLOUD.mergeDoc(base, v, JSON.parse(rj)) : v;
+    /* une différence qui ne vient que de la mise à jour automatique des données (migrate) n'est pas une modification */
+    if (JSON.stringify(out) === rj) continue;
+    CLOUD.putLocal(c, out);
+    n++;
+  }
+  for (const k of gone) {
+    const c = k.slice(0, k.indexOf('|')),
+      id = k.slice(k.indexOf('|') + 1);
+    if (db[c] && fresh.has(k)) {
+      db[c] = db[c].filter(x => x.id !== id);
+      n++;
+    }
+  }
+  if (n) CLOUD.unsent = true;
+  return n;
+}
+/* Mode hors ligne : la page reste telle quelle (copie de l'appareil + ce qui a été tapé) */
 async function netOk() {
   try {
     await fetch(CLOUD.cfg().url + '/auth/v1/health', {method: 'GET', cache: 'no-store', headers: {apikey: CLOUD.cfg().key}});
@@ -703,18 +760,27 @@ async function netOk() {
     return false;
   }
 }
-async function goOffline(pend) {
+/* Page fermée, rechargée ou mise en arrière-plan (téléphone) : on garde tout de suite ce qui n'est pas parti,
+   et on prévient avant de fermer */
+addEventListener('pagehide', () => CLOUD.unsent && CLOUD.savePend(true));
+document.addEventListener('visibilitychange', () => document.hidden && CLOUD.unsent && CLOUD.savePend(true));
+addEventListener('beforeunload', e => {
+  if (!CLOUD.on || !CLOUD.unsent || CLOUD.state === 'ok') return;
+  CLOUD.savePend(true);
+  e.preventDefault();
+  e.returnValue = '';
+});
+async function goOffline() {
   CLOUD.loading = false;
-  const base = await CLOUD.fromCacheKeep();
-  db = migrate(pend?.db || base);
   CLOUD.on = true;
   CLOUD.warming = false;
   prefFlush();
   CLOUD.offline = true;
   hideGate();
-  applyHash();
   render();
   CLOUD.status('offline');
+  clearTimeout(CLOUD.retryT);
+  CLOUD.retryT = setTimeout(() => startCloud(true), 60000);
   toast('Pas de réseau : vous travaillez sur la copie de cet appareil. Tout sera envoyé au retour du réseau.');
 }
 /* Fenêtre redimensionnée : le trait vert des onglets suit l'onglet choisi */

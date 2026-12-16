@@ -147,7 +147,41 @@ const CLOUD = {
   schedule() {
     clearTimeout(this.timer);
     this.status('saving');
+    this.unsent = true;
+    this.savePend();
     this.timer = setTimeout(() => this.push(), 120);
+  },
+  /* Copie de l'appareil tenue à jour (ce qui est parti dans la base, ce que les collègues ont changé) :
+     après une panne, une page rechargée montre la dernière version, pas celle du matin */
+  saveCache() {
+    clearTimeout(this.ct);
+    this.ct = setTimeout(() => {
+      if (!this.user || !this.synced.size) return;
+      try {
+        const rows = [];
+        for (const [k, j] of this.synced) {
+          const p = k.indexOf('|');
+          rows.push({collection: k.slice(0, p), id: k.slice(p + 1), data: JSON.parse(j), rev: this.revs.get(k) || 0});
+        }
+        IDB.set(this.cacheKey(), {rows, at: Date.now()});
+      } catch (e) {}
+    }, 8000);
+  },
+  /* Copie de ce qui n'est pas encore dans la base, gardée sur l'appareil à CHAQUE modification
+     (0,5 s après la dernière ; tout de suite si now) : une page fermée ou rechargée pendant une panne ne perd rien */
+  savePend(now = false) {
+    clearTimeout(this.pt);
+    const go = () => {
+      if (!this.unsent || !this.user) return Promise.resolve();
+      try {
+        return IDB.set(this.pendKey(), {db: JSON.parse(JSON.stringify(db)), at: Date.now()});
+      } catch (e) {
+        return Promise.resolve();
+      }
+    };
+    if (now) return go();
+    this.pt = setTimeout(go, 500);
+    return Promise.resolve();
   },
   /* Modifications faites sans réseau, gardées sur l'appareil jusqu'à leur envoi */
   pendKey() {
@@ -373,13 +407,24 @@ const CLOUD = {
         }
       } while (this.again);
       this.retry = 0;
+      this.pfails = 0;
       this.status('ok');
+      this.unsent = false;
+      clearTimeout(this.pt);
       IDB.del(this.pendKey());
+      this.saveCache();
     } catch (e) {
-      IDB.set(this.pendKey(), {db: JSON.parse(JSON.stringify(db)), at: Date.now()});
-      this.status(navigator.onLine === false || /fetch|network/i.test(String(e.message || e)) ? 'offline' : 'error');
+      this.unsent = true;
+      this.savePend(true);
+      this.status(
+        navigator.onLine === false || /fetch|network|timeout|504|503|PGRST003/i.test(String(e.message || e) + (e.code || ''))
+          ? 'offline'
+          : 'error'
+      );
       clearTimeout(this.timer);
-      this.timer = setTimeout(() => this.push(), 5000);
+      /* 5 s, puis de plus en plus espacé (1 min au plus) : une base saturée n'est pas relancée sans arrêt */
+      const n = (this.pfails = (this.pfails || 0) + 1);
+      this.timer = setTimeout(() => this.push(), Math.min(60000, 5000 * 2 ** (n - 1)));
     }
     this.pushing = false;
   },
@@ -426,6 +471,7 @@ const CLOUD = {
         else row.collection === 'mouvements' ? arr.unshift(v) : arr.push(v);
       }
     }
+    this.saveCache();
     clearTimeout(this.rt);
     // une case du planning en cours d'écriture n'est pas effacée : on attend qu'elle soit fermée
     const go = () => {

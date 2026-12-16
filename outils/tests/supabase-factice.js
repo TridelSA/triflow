@@ -29,6 +29,8 @@ window.__srv = window.__srv || {rows:new Map(), handlers:[], session:null, rpcCa
     rpc(name, args){ const p = this._rpc(name, args); return {then:(a, b) => p.then(a, b)}; },
     async _rpc(name, args){
       if (S.offline) throw new TypeError('Failed to fetch');
+      /* Base saturée (panne du 16.12.2026) : l'enregistrement échoue, même après un rechargement */
+      if (localStorage.getItem('__rpcfail') && name === 'save_docs') return {error:{code:'PGRST003', message:'Timed out acquiring connection from connection pool.'}};
       /* Accès (outils/acces.sql) : window.__noAccess = refusé ; is_cadre seulement si window.__cadre est défini */
       if (name === 'tf_ok') return {data: !window.__noAccess, error:null};
       if (name === 'is_cadre') return window.__cadre === undefined ? {data:null, error:{message:'function is_cadre() does not exist'}} : {data: window.__cadre, error:null};
