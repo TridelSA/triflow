@@ -163,7 +163,7 @@ async def main():
         await pg.evaluate("__srv.offline = false; dispatchEvent(new Event('online'))"); await pg.wait_for_timeout(900)
         ok(await pg.evaluate("CLOUD.state === 'ok' && [...__srv.rows.values()].some(r => r.data?.notes === 'hors ligne')"), 'retour du réseau : modification envoyée')
         await pg.evaluate("""(async () => { const c = document.createElement('canvas'); c.width = 20; c.height = 20; const b = await new Promise(ok => c.toBlob(ok, 'image/png'));
-          const ph = await photoUpload(new File([b], 'x.png', {type:'image/png'}), 'pieces'); tx(() => { getPiece('p1').photos = [ph]; }); go('pieces', 'p1'); })()"""); await pg.wait_for_timeout(600)
+          const ph = await photoUpload(new File([b], 'x.png', {type:'image/png'}), 'pieces'); tx(() => { getPiece('p1').photos = [ph]; }); S.pall = true; go('pieces', 'p1'); })()"""); await pg.wait_for_timeout(600)
         ok(await pg.evaluate("!!document.querySelector('#detail .ph-th img[src^=\"data:\"]') && !!document.querySelector('#list .ph-row')"), 'photo d’une pièce : envoyée, affichée dans la fiche et la liste')
         # Métier : demande, points à contrôler, cause de panne, pièces de l'équipement
         await pg.evaluate("signalDialog()"); await pg.wait_for_timeout(200)
@@ -1129,7 +1129,7 @@ async def main():
         await pg.evaluate("tx(() => { db.pieces.push({id:'p7', ref:'90007', designation:'Fusible test', fabricant:'', unite:'pce', notes:'', aic:'21HL C1', kks:[], stock:[]}); getKks('k1').aic = '21 HL C1'; }); go('pieces','p1')"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("/1 autre pièce/.test($('#detail').textContent) && !!$('#detail .aic-row .kks, #detail .aic-row [data-act]')"), 'fiche pièce : code AIC cliquable, autres pièces et équipement du même code')
         await pg.click('#detail .aic-b'); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("S.paic === '21HLC1' && filteredPieces().map(p => p.id).sort().join() === 'p1,p7' && !!document.querySelector('.fm.set [data-act=paic]')"), 'pièces rassemblées par code AIC (espaces ignorés)')
+        ok(await pg.evaluate("S.paic === '21HLC1' && filteredPieces().map(p => p.id).sort().join() === 'p1,p7' && /Code AIC/.test(document.querySelector('.pcrumb')?.textContent || '')"), 'pièces rassemblées par code AIC (espaces ignorés)')
         ok(await pg.evaluate("(S.paic = '', fillList(), !document.querySelector('[data-act=paic]')) && (S.paic = '21HLC1', fillList(), true)"), 'Pièces : pas de menu « Code AIC » tant qu’aucun code n’est choisi')
         await pg.click('[data-act=paic]'); await pg.wait_for_timeout(300); await capture('dialogue-aic')
         ok(await pg.evaluate("document.querySelectorAll('dialog[open] [data-aicpick]').length === 1"), 'liste des codes AIC avec leurs pièces')
