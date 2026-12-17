@@ -420,6 +420,153 @@ function aicDialog() {
     onSave() {}
   });
 }
+/* Pièces rangées par installation : système KKS (H, HL, HLA) et équipement → pièces liées. Gardé tant que rien ne change. */
+function pkIndex() {
+  if (pkIndex.c && pkIndex.c.rev === REV && pkIndex.c.db === db) return pkIndex.c;
+  const bySys = new Map(),
+    byK = new Map(),
+    add = (m, k, id) => (m.get(k) || m.set(k, new Set()).get(k)).add(id);
+  for (const p of db.pieces) {
+    if (p.arch) continue;
+    for (const id of p.kks || []) {
+      const k = getKks(id);
+      if (!k || !live(k)) continue;
+      const s = sysEff(k.code) || '?';
+      add(byK, id, p.id);
+      for (const pre of s === '?' ? ['?'] : [s[0], s.slice(0, 2), s]) add(bySys, pre, p.id);
+    }
+  }
+  return (pkIndex.c = {rev: REV, db, bySys, byK});
+}
+/* « Parcourir » (ordinateur et tablette) : une seule arborescence pour trouver une pièce, à la place des menus.
+   Par installation = la même arborescence KKS que la page Installation (système › sous-système › équipement) ;
+   Par emplacement = local › rayon… ; chaque branche ouverte propose d'abord « Tout … ». */
+function pTreeHTML(total) {
+  const ix = pkIndex(),
+    E = S.pexp,
+    {under, kids, salleName} = locIndex();
+  const row = (d, inner, n, attrs, cls = '') =>
+    `<button class="tnode ${cls}" style="--d:${d}" ${attrs}>${inner}<span class="cnt">${num(n)}</span></button>`;
+  const fold = (d, key, code, label, n) =>
+    row(
+      d,
+      `<span class="chev ${E.has(key) ? 'open' : ''}">${icon('chev')}</span><span class="t">${code ? `<b class="code">${esc(code)}</b>` : ''}${label}</span>`,
+      n,
+      `data-act="pt-tog" data-k="${esc(key)}" aria-expanded="${E.has(key)}"`
+    );
+  const leaf = (d, code, label, n, attrs, cls) =>
+    row(
+      d,
+      `<span class="tdot"></span><span class="t">${code ? `<b class="code">${esc(code)}</b>` : ''}${label}</span>`,
+      n,
+      `data-act="pt-sel" ${attrs}`,
+      cls
+    );
+  const tout = (d, what, n, attrs) => leaf(d, '', `Tout ${esc(what)}`, n, attrs, 'tall');
+  let h = `<div class="ptree tree">${leaf(0, '', 'Toutes les pièces', total, 'data-all="1"', 'l1')}`;
+  /* Par installation */
+  const s3 = [...ix.bySys.keys()].filter(c => c.length === 3).sort();
+  if (s3.length || ix.bySys.has('?')) {
+    h += `<p class="pt-h">${icon('plant')}Par installation</p>`;
+    for (const L of [...new Set(s3.map(c => c[0]))]) {
+      h += fold(0, 's:' + L, L, esc(sysName(L)), ix.bySys.get(L).size);
+      if (!E.has('s:' + L)) continue;
+      h += tout(1, L, ix.bySys.get(L).size, `data-nav="s:${L}"`);
+      for (const L2 of [...new Set(s3.filter(c => c[0] === L).map(c => c.slice(0, 2)))]) {
+        h += fold(1, 's:' + L2, L2, esc(sysName(L2)), ix.bySys.get(L2).size);
+        if (!E.has('s:' + L2)) continue;
+        h += tout(2, L2, ix.bySys.get(L2).size, `data-nav="s:${L2}"`);
+        for (const c of s3.filter(c => c.startsWith(L2))) {
+          h += fold(2, 's:' + c, c, esc(sysName(c)), ix.bySys.get(c).size);
+          if (!E.has('s:' + c)) continue;
+          h += tout(3, c, ix.bySys.get(c).size, `data-nav="s:${c}"`);
+          const ks = [...ix.byK.keys()]
+            .map(getKks)
+            .filter(k => k && sysEff(k.code) === c)
+            .sort(kksSort);
+          for (const k of ks) h += leaf(3, k.code, esc(k.designation), ix.byK.get(k.id).size, `data-nav="k:${k.id}"`, 'tk');
+        }
+      }
+    }
+    if (ix.bySys.has('?')) h += leaf(0, '', 'Équipements sans système', ix.bySys.get('?').size, 'data-nav="s:?"');
+  }
+  /* Par emplacement */
+  const locs = kids('');
+  if (locs.length) {
+    h += `<p class="pt-h">${icon('shelf')}Par emplacement</p>`;
+    const walk = (k, seg, d, name) => {
+      const n = under(k);
+      if (!n) return '';
+      let sub = kids(k).filter(([c]) => under(c));
+      /* beaucoup de places (A10A, A20D, B11B…) : regroupées par rangée, « Rangée A », « Rangée B »… */
+      const rg = c => (c.match(/^([A-Za-z]{1,2})\d/) || [])[1];
+      if (sub.length > 10 && sub.filter(([, c]) => rg(c)).length > sub.length / 2) {
+        const groups = new Map();
+        for (const x of sub) {
+          const g = rg(x[1]) ? rg(x[1]).toUpperCase() : '';
+          (groups.get(g) || groups.set(g, []).get(g)).push(x);
+        }
+        let o = fold(d, 'l:' + k, seg, name ? esc(name) : '', n);
+        if (!E.has('l:' + k)) return o;
+        o += tout(d + 1, seg, n, `data-loc="${esc(k)}"`);
+        for (const [g, xs] of [...groups].sort((a, b) => coll.compare(a[0] || '~', b[0] || '~'))) {
+          if (!g) {
+            for (const [c, s2] of xs) o += walk(c, s2, d + 1, '');
+            continue;
+          }
+          const gk = k + ' / ' + g + '*',
+            gn = plocCount(gk);
+          o += fold(d + 1, 'l:' + gk, '', `Rangée ${esc(g)}`, gn);
+          if (E.has('l:' + gk)) {
+            o += tout(d + 2, 'la rangée ' + g, gn, `data-loc="${esc(gk)}"`);
+            for (const [c, s2] of xs) o += walk(c, s2, d + 2, '');
+          }
+        }
+        return o;
+      }
+      if (!sub.length) return leaf(d, seg, name ? esc(name) : '', n, `data-loc="${esc(k)}"`, 'tl');
+      let o = fold(d, 'l:' + k, seg, name ? esc(name) : '', n);
+      if (E.has('l:' + k)) {
+        o += tout(d + 1, seg, n, `data-loc="${esc(k)}"`);
+        for (const [c, s] of sub) o += walk(c, s, d + 1, '');
+      }
+      return o;
+    };
+    for (const [k, seg] of locs) h += walk(k, seg, 0, salleName(seg));
+  }
+  return h + '</div>';
+}
+/* Au-dessus de la liste : ce qu'on regarde (installation, emplacement, code AIC, tout) et « ‹ Parcourir » pour revenir */
+function pCrumbHTML() {
+  let t = '';
+  if (S.pnav.startsWith('k:')) {
+    const k = getKks(S.pnav.slice(2));
+    t = k ? `<b class="code">${esc(k.code)}</b>${esc(k.designation)}` : '';
+  } else if (S.pnav === 's:?') t = 'Équipements sans système';
+  else if (S.pnav) t = `<b class="code">${esc(S.pnav.slice(2))}</b>${esc(sysName(S.pnav.slice(2)))}`;
+  else if (S.ploc)
+    t = S.ploc.endsWith('*')
+      ? `<b class="code">${esc(S.ploc.slice(0, S.ploc.lastIndexOf(' / ')))}</b>Rangée ${esc(S.ploc.slice(S.ploc.lastIndexOf(' / ') + 3, -1))}`
+      : `<b class="code">${esc(S.ploc)}</b>${(n => (n && n !== S.ploc ? esc(n) : ''))(S.ploc.includes(' / ') ? '' : locIndex().salleName(S.ploc))}`;
+  else if (S.paic) t = `Code AIC <b class="code">${esc(S.paicL || S.paic)}</b>`;
+  else if (S.pall) t = 'Toutes les pièces';
+  else return '';
+  return `<div class="pcrumb"><button class="link" data-act="pt-home">${icon('chev')}Parcourir</button><span class="t">${t}</span></div>`;
+}
+/* Filtre par emplacement : « E1.21 » = tout le local, « E1.21 / A* » = toute la rangée A (A10A, A21B…) */
+function plocHas(p, P) {
+  const star = P.endsWith('*'),
+    b = star ? P.slice(0, -1) : P;
+  return p.stock.some(x => {
+    const c = lieuCode(getLieu(x.lieuId));
+    return star ? c.startsWith(b) && /^\d/.test(c.slice(b.length)) : c === P || c.startsWith(P + ' / ');
+  });
+}
+function plocCount(P) {
+  const m = plocCount.m && plocCount.m.rev === REV && plocCount.m.db === db ? plocCount.m : (plocCount.m = {rev: REV, db, c: new Map()});
+  if (!m.c.has(P)) m.c.set(P, db.pieces.filter(p => !p.arch && plocHas(p, P)).length);
+  return m.c.get(P);
+}
 function filteredPieces() {
   const q = norm(S.q.pieces).trim();
   /* plusieurs mots : chacun doit se trouver quelque part (« bekomat 13 » trouve « Kit Bekomat 13-13 ») */
@@ -432,15 +579,12 @@ function filteredPieces() {
       return words.every(w => t.includes(w));
     });
   if (S.paic) rows = rows.filter(p => aicList(p).some(c => aicNorm(c) === S.paic));
-  if (S.ploc) {
-    const P = S.ploc;
-    rows = rows.filter(p =>
-      p.stock.some(x => {
-        const c = lieuCode(getLieu(x.lieuId));
-        return c === P || c.startsWith(P + ' / ');
-      })
-    );
+  if (S.pnav) {
+    const ix = pkIndex(),
+      set = S.pnav.startsWith('k:') ? ix.byK.get(S.pnav.slice(2)) : ix.bySys.get(S.pnav.slice(2));
+    rows = rows.filter(p => !!set && set.has(p.id));
   }
+  if (S.ploc) rows = rows.filter(p => plocHas(p, S.ploc));
   const idn = p => (/^\d+$/.test(p.ref) ? +p.ref : Infinity);
   if (S.psort === 'alpha') return rows.sort((a, b) => coll.compare(a.designation, b.designation));
   if (S.psort === 'recent' || S.psort === 'old') {
@@ -468,9 +612,10 @@ VIEWS.pieces = {
     const rows = filteredPieces();
     if (!db.pieces.length) return empty('Aucune pièce', '<p>Créez la première avec « Nouvelle pièce »</p>');
 
-    const chips = S.arch.pieces
-      ? ''
-      : `<div class="fbar">${plocMenu()}${S.paic ? fbtn('Code AIC', esc(S.paicL || S.paic), 'paic', 'paic-clear') : ''}</div>`;
+    const phone = matchMedia('(max-width: 760px)').matches;
+    /* Ordinateur et tablette : sans recherche ni choix, la liste devient « Parcourir » (installation puis emplacements) */
+    if (!S.arch.pieces && !phone && !S.pall && !S.q.pieces && !S.paic && !S.ploc && !S.pnav) return pTreeHTML(rows.length);
+    const chips = S.arch.pieces ? '' : pCrumbHTML();
     if (!rows.length)
       return (
         chips +
@@ -491,7 +636,7 @@ VIEWS.pieces = {
       .map(([v, t]) => `<option value="${v}" ${S.psort === v ? 'selected' : ''}>${t}</option>`)
       .join('')}</select></label></span></div>`;
     /* Téléphone : l'onglet Pièces ouvre l'accueil « Le magasin » ; la liste vient avec une recherche, un filtre ou « Toutes les pièces » */
-    if (!S.arch.pieces && !S.pall && !S.q.pieces && !S.paic && !S.ploc && matchMedia('(max-width: 760px)').matches) {
+    if (!S.arch.pieces && !S.pall && !S.q.pieces && !S.paic && !S.ploc && !S.pnav && phone) {
       /* une pièce ouverte : la liste est cachée, on ne dessine pas l'accueil derrière (le film du rayon saccadait) */
       if (S.sel.pieces && getPiece(S.sel.pieces)) return '';
       return `<button class="btn ph-all" data-act="pall">${icon('box')}Toutes les pièces <span class="muted">${num(rows.length)}</span></button>${piecesHome(true)}`;

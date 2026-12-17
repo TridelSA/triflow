@@ -581,7 +581,35 @@ const ACT = {
     /* « Pièces » quand on y est déjà = retour à l'accueil du magasin */
     if (d.view === 'pieces' && S.view === 'pieces') S.sel.pieces = null;
     if (d.view === 'pieces') S.pall = false;
+    if (d.view === 'pieces' && S.view === 'pieces') S.pnav = S.ploc = S.paic = '';
     go(d.view);
+  },
+  /* Pièces, « Parcourir » : ouvrir / fermer une branche, choisir (installation, équipement, emplacement, tout), revenir */
+  'pt-tog'(d) {
+    if (S.pexp.has(d.k)) for (const x of [...S.pexp]) x.startsWith(d.k) && S.pexp.delete(x);
+    else S.pexp.add(d.k);
+    fillList();
+  },
+  'pt-sel'(d) {
+    S.pnav = d.nav || '';
+    S.ploc = d.loc || '';
+    S.pall = !!d.all;
+    S.paic = '';
+    S.plimit = 200;
+    S.sel.pieces = null;
+    fillList();
+    fillDetail();
+    $('#list')?.scrollTo?.(0, 0);
+  },
+  'pt-home'() {
+    S.pnav = S.ploc = S.paic = '';
+    S.pall = false;
+    S.q.pieces = '';
+    const i = $('#q-pieces');
+    if (i) i.value = '';
+    S.sel.pieces = null;
+    fillList();
+    fillDetail();
   },
   /* Téléphone : de l'accueil « Le magasin » à la liste complète des pièces */
   pall() {
@@ -1526,30 +1554,6 @@ document.addEventListener(
   },
   true
 );
-/* Filtre « Emplacement » (Pièces) : liste dessinée à l'ouverture, filtrée en tapant ; › descend d'un niveau sans fermer */
-document.addEventListener(
-  'toggle',
-  e => {
-    const d = e.target;
-    if (d.matches?.('details[data-ploc]') && d.open) {
-      d.dataset.cur = S.ploc && !S.ploc.includes(' / ') ? '' : S.ploc ? S.ploc.slice(0, S.ploc.lastIndexOf(' / ')) : '';
-      plocDraw(d);
-      setTimeout(() => $('[data-plq]', d)?.focus(), 30);
-    }
-  },
-  true
-);
-document.addEventListener('input', e => {
-  if (e.target.matches?.('[data-plq]')) plocDraw(e.target.closest('details'));
-});
-document.addEventListener('click', e => {
-  const b = e.target.closest?.('[data-plgo]');
-  if (!b) return;
-  const d = b.closest('details');
-  d.dataset.cur = b.dataset.plgo;
-  $('[data-plq]', d).value = '';
-  plocDraw(d);
-});
 document.addEventListener('change', e => {
   const m = e.target.closest?.('details.fm');
   if (m && e.target.matches('select')) m.open = false;

@@ -1998,6 +1998,8 @@ const S = {
   psort: 'iddesc',
   plimit: 200,
   pall: false,
+  pnav: '',
+  pexp: new Set(),
   rlimit: 300,
   back: [],
   statut: 'toutes',
