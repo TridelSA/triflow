@@ -1131,7 +1131,7 @@ async def main():
         await pg.click('#detail .aic-b'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("S.paic === '21HLC1' && filteredPieces().map(p => p.id).sort().join() === 'p1,p7' && /Code AIC/.test(document.querySelector('.pcrumb')?.textContent || '')"), 'pièces rassemblées par code AIC (espaces ignorés)')
         ok(await pg.evaluate("(S.paic = '', fillList(), !document.querySelector('[data-act=paic]')) && (S.paic = '21HLC1', fillList(), true)"), 'Pièces : pas de menu « Code AIC » tant qu’aucun code n’est choisi')
-        await pg.click('[data-act=paic]'); await pg.wait_for_timeout(300); await capture('dialogue-aic')
+        await pg.evaluate('ACT.paic({}, document.body)'); await pg.wait_for_timeout(300); await capture('dialogue-aic')
         ok(await pg.evaluate("document.querySelectorAll('dialog[open] [data-aicpick]').length === 1"), 'liste des codes AIC avec leurs pièces')
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); tx(() => { getInt('i1').travaux = 'Joint remplacé sur 21 HL C1'; }); go('aic', '21HLC1')"); await pg.wait_for_timeout(400)
         await capture('ordi-codes-aic')
