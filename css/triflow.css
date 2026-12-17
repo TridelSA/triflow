@@ -3988,3 +3988,9 @@ tr.trow.swiping > td{position:relative;z-index:1;background:var(--surface)}
 :root{--piq-c:#a14e00}
 :root[data-theme="dark"]{--piq-c:#f0a35a}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--piq-c:#f0a35a}}
+/* Chauffeurs : poste du jour (CA, PO, EN) montré comme le piquet */
+.pc.k-job .pcode,.pmc.k-job .pcode,.pcode.k-job,.mw-d h3 .pcode.k-job{color:var(--job-c);border:1px solid currentColor;background:transparent;font-weight:500;padding:0 4px}
+.p7 td.q7job{color:var(--job-c);font-family:var(--f-mono);font-size:.68rem;font-weight:500}
+:root{--job-c:#5b4590}
+:root[data-theme="dark"]{--job-c:#c4b2ef}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--job-c:#c4b2ef}}

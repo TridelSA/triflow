@@ -106,6 +106,7 @@ VIEWS.accueil = {
       if (code && !isDispo(code)) return `<td class="q7a${we ? ' we' : ''}" title="${esc((PCODE[code] || [code])[0])}">${esc(code)}</td>`;
       if (items.length) return `<td class="q7t" title="${esc(txt.join(' · ') || 'Noté au planning')}">${items.length}</td>`;
       if (code === 'PIQ') return `<td class="q7p q7piq" title="Présent, de piquet">PIQ</td>`;
+      if (CHAUF_CODES.has(code) && isChauf(p)) return `<td class="q7p q7job" title="Présent : ${esc(PCODE[code][0])}">${code}</td>`;
       if (code) return `<td class="q7p" title="Présent">✓</td>`;
       return `<td class="q7n${we ? ' we' : ''}" title="${presOk ? 'Rien d’indiqué' : 'Présences en chargement'}">·</td>`;
     };

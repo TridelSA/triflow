@@ -381,6 +381,12 @@ function accPlanSelect() {
 /* Disponible ce jour-là (R, PIQ, EN, PI, CA, PO…) : case blanche, sans code */
 /* Code montré dans la case : les absences, et le piquet (présent, mais de piquet ce jour-là) */
 const showCode = c => !!c && (c === 'PIQ' || !isDispo(c));
+/* Chauffeurs : leur poste du jour est montré à droite de la case, comme le piquet (Camion, Portes, Entretien ; demande de Thomas, décembre 2026) */
+const CHAUF_CODES = new Set(['CA', 'PO', 'EN']);
+const isChauf = p => /^chauff/.test(norm(p?.groupe || ''));
+const pcOf = (c, p) =>
+  !c ? null : CHAUF_CODES.has(c) && isChauf(p) ? [(PCODE[c] || [c])[0], 'job'] : showCode(c) ? PCODE[c] || [c, 'on'] : null;
+const pcPresent = pc => !!pc && ['piq', 'job'].includes(pc[1]);
 const isDispo = code => !!code && (DISPO.has(code) || ['on', 'piq'].includes((PCODE[code] || [])[1]));
 /* Prévu au planning mais la personne est absente ce jour-là (vacances, rotation, congé… même un seul jour) :
    renvoie le code d'absence, sinon '' */
@@ -573,12 +579,12 @@ function nacCellHTML(text) {
 function planCell(who, iso, p) {
   const items = db.plan.filter(x => x.who === who && x.date === iso),
     pr = p ? presOf(p, iso) : null,
-    pc = pr && showCode(pr.code) ? PCODE[pr.code] || [pr.code, 'on'] : null;
+    pc = pr ? pcOf(pr.code, p) : null;
   const done = x => {
     const t = x.tacheId && get('taches', x.tacheId);
     return !!t && doneOn(t, iso);
   };
-  const clash = !!pc && pc[1] !== 'piq' && items.length > 0,
+  const clash = !!pc && !pcPresent(pc) && items.length > 0,
     pf = iso < todayISO() ? planCell.pf || (planCell.pf = new Set(planPasFait().map(o => o.t.id))) : null;
   return `<div class="pc ${pc ? 'k-' + pc[1] : p && pr && !pr.code ? 'k-none' : ''} ${clash ? 'pclash' : ''} ${S.pdrop === who + '|' + iso ? 'drop' : ''}" data-act="plan-add" data-who="${esc(who)}" data-date="${iso}" ${items.length ? '' : `aria-label="${esc((p ? persName(p) : who) + ' · ' + fmtD(iso))}"`}>
     ${clash ? `<span class="pabs" title="Prévu, mais absent ce jour-là : ${esc(pc[0])}">${icon('alert')}Absent</span>` : ''}
@@ -652,14 +658,14 @@ VIEWS.planning = {
     const mcell = (who, d, p) => {
       const items = db.plan.filter(x => x.who === who && x.date === d),
         pr = p ? presOf(p, d) : null,
-        pc = pr && showCode(pr.code) ? PCODE[pr.code] || [pr.code, 'on'] : null,
+        pc = pr ? pcOf(pr.code, p) : null,
         txt = items.map(x => {
           const t = x.tacheId ? get('taches', x.tacheId) : null;
           return t ? t.titre : x.text || '';
         }),
         t1 = items[0]?.tacheId ? get('taches', items[0].tacheId) : null,
         m = t1 ? tMet(t1) : '';
-      return `<button class="pmc ${pc ? 'k-' + pc[1] : ''} ${pc && pc[1] !== 'piq' && items.length ? 'pclash' : ''} ${d === today ? 'today' : ''} ${items.length ? 'has' : ''} ${m ? 'pm' : ''} ${S.ppick ? 'pick' : ''}" ${m ? `style="--mc:var(--m-${m})"` : ''} data-act="pm-cell" data-who="${esc(who)}" data-date="${d}" aria-label="${esc(dayLbl(d))}${txt.length ? ' : ' + esc(txt.join(', ')) : ''}">${pc ? `<span class="pcode">${esc(pr.code)}</span>` : ''}${txt.length ? `<span class="pmt">${esc(txt[0])}</span>${txt.length > 1 ? `<small>+${txt.length - 1}</small>` : ''}` : ''}</button>`;
+      return `<button class="pmc ${pc ? 'k-' + pc[1] : ''} ${pc && !pcPresent(pc) && items.length ? 'pclash' : ''} ${d === today ? 'today' : ''} ${items.length ? 'has' : ''} ${m ? 'pm' : ''} ${S.ppick ? 'pick' : ''}" ${m ? `style="--mc:var(--m-${m})"` : ''} data-act="pm-cell" data-who="${esc(who)}" data-date="${d}" aria-label="${esc(dayLbl(d))}${txt.length ? ' : ' + esc(txt.join(', ')) : ''}">${pc ? `<span class="pcode">${esc(pr.code)}</span>` : ''}${txt.length ? `<span class="pmt">${esc(txt[0])}</span>${txt.length > 1 ? `<small>+${txt.length - 1}</small>` : ''}` : ''}</button>`;
     };
     planCell.pf = null;
     const myWk = me && getPers(me) && (niveau() < 1 ? !S.pallw : S.pmine);
@@ -775,7 +781,7 @@ function myWeekHTML(me, days) {
     .map(d => {
       const items = db.plan.filter(x => x.who === me && x.date === d),
         c = p ? presOf(p, d)?.code : '',
-        pc = showCode(c) ? PCODE[c] || [c, 'on'] : null;
+        pc = pcOf(c, p);
       return `<section class="mw-d ${d === today ? 'today' : ''} ${d < today ? 'past' : ''}"><h3>${DAYN[days.indexOf(d)] || dayLbl(d)} <span>${+d.slice(8)}.${d.slice(5, 7)}</span>${pc ? `<em class="pcode k-${pc[1]}">${esc(pc[0])}</em>` : ''}</h3>${
         items.length
           ? items

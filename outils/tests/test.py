@@ -48,6 +48,7 @@ def faux_planning(annee):
                 elif n == 'BRAVO' and d.weekday() == 2: code = 'MC'
                 elif n == 'DELTA' and d.weekday() < 2: code = 'RM'
                 elif n == 'FOXTROT' and d.weekday() == 4: code = 'PIQ'   # de piquet le vendredi
+                elif n == 'INDIA': code = ['CA', 'PO', 'EN', 'R', 'CA'][d.weekday()]   # chauffeur : camion, portes, entretien
                 pl[d.isoformat()] = code
             emp.append({'nom': n, 'categorie': g, 'planning': pl, 'commentaires': {}})
     return json.dumps({'annee': annee, 'employes': emp})
@@ -480,6 +481,7 @@ async def main():
         await pg.evaluate("tx(() => { db.plan = db.plan.filter(x => x.id !== 'pclash1'); }); render()"); await pg.wait_for_timeout(200)
         # Piquet : présent, mais « PIQ » montré dans la case, sans alerte « absent »
         ok(await pg.evaluate("(() => { const f = db.personnes.find(p => /FOXTROT/.test(p.nom)), d = isoAdd(S.pweek || planWeek(), 4); if (!f || presOf(f, d)?.code !== 'PIQ') return false; tx(() => db.plan.push({id: 'piq1', who: f.id, date: d, text: 'Test piquet'})); const h = planCell(f.id, d, f); tx(() => { db.plan = db.plan.filter(x => x.id !== 'piq1'); }); return /k-piq/.test(h) && />PIQ</.test(h) && !/pclash/.test(h) && !planClash({who: f.id, date: d}); })()"), 'Planning : jours de piquet montrés (PIQ), sans alerte d’absence')
+        ok(await pg.evaluate("(() => { const c = db.personnes.find(p => /INDIA/.test(p.nom)), f = db.personnes.find(p => /FOXTROT/.test(p.nom)), d = S.pweek || planWeek(), d2 = isoAdd(d, 1); if (!c || presOf(c, d)?.code !== 'CA') return false; tx(() => db.plan.push({id: 'job1', who: c.id, date: d, text: 'Test chauffeur'})); const h = planCell(c.id, d, c), h2 = planCell(c.id, d2, c), h3 = planCell(f.id, d, f); tx(() => { db.plan = db.plan.filter(x => x.id !== 'job1'); }); return /k-job/.test(h) && />CA</.test(h) && /Test chauffeur/.test(h) && !/pclash/.test(h) && />PO</.test(h2) && !/pcode/.test(h3); })()"), 'Planning : poste des chauffeurs montré (CA, PO, EN), le texte écrit reste')
         await pg.click('.pvue [data-act=plan-abs]'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("!document.querySelector('.wkgrid tr.pgris') && ![...document.querySelectorAll('.wkgrid th.pn')].some(x => /echo/i.test(x.textContent)) && /Afficher les absents/.test(document.querySelector('.pvue [data-act=plan-abs]').textContent) && pref('planAbs') === false"), 'planning : « Masquer les absents » les cache (gardé dans le compte)')
         await pg.click('.pvue [data-act=plan-abs]'); await pg.wait_for_timeout(300)
