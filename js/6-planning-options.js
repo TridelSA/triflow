@@ -147,7 +147,7 @@ function planHideDialog() {
   const now = mondayOf(todayISO()),
     h = planHide((S.pweek || planWeek()) < now ? now : S.pweek || planWeek()),
     ppl = db.personnes.filter(p => live(p) && p.actif !== false).sort(persSort),
-    grps = db.listes.groupes.filter(g => ppl.some(p => p.groupe === g));
+    grps = db.listes.groupes.filter(g => ppl.some(p => p.groupe === g)).sort((a, b) => planGrp(a) - planGrp(b));
   planPeople();
   const auto = new Set((planPeople.conge || []).map(p => p.id)),
     mon = S.pweek || planWeek();
@@ -271,12 +271,7 @@ function planPeople(withLeave = false) {
   planPeople.gris = withLeave || pref('planAbs', true) === false ? [] : planPeople.conge;
   return all
     .filter(p => withLeave || !planPeople.conge.includes(p))
-    .sort(
-      (a, b) =>
-        (a.groupe === 'Équipe' ? -1 : grpIdx(a.groupe)) - (b.groupe === 'Équipe' ? -1 : grpIdx(b.groupe)) ||
-        ord(a.nom) - ord(b.nom) ||
-        coll.compare(a.nom, b.nom)
-    );
+    .sort((a, b) => planGrp(a.groupe) - planGrp(b.groupe) || ord(a.nom) - ord(b.nom) || coll.compare(a.nom, b.nom));
 }
 /* Case Planning de l'accueil : qui afficher (choix personnel, Options › Connexion).
    '' = comme le planning ; 'me' = moi ; 'team' = mon équipe ; 'g:Groupe' = un corps de métier */
@@ -624,14 +619,13 @@ VIEWS.planning = {
       lastG = null,
       lastEq = null;
     // la grille : les personnes affichées, plus les cachées et les absentes grisées à la fin de leur groupe
-    const gOrd = p => (p.groupe === 'Équipe' ? -1 : grpIdx(p.groupe)),
-      rowsP = [...ppl, ...planPeople.gris].sort(
-        (a, b) =>
-          gOrd(a) - gOrd(b) ||
-          gris.has(a.id) - gris.has(b.id) ||
-          (P?.order.get(String(a.nom).toUpperCase()) ?? 999) - (P?.order.get(String(b.nom).toUpperCase()) ?? 999) ||
-          coll.compare(a.nom, b.nom)
-      );
+    const rowsP = [...ppl, ...planPeople.gris].sort(
+      (a, b) =>
+        planGrp(a.groupe) - planGrp(b.groupe) ||
+        gris.has(a.id) - gris.has(b.id) ||
+        (P?.order.get(String(a.nom).toUpperCase()) ?? 999) - (P?.order.get(String(b.nom).toUpperCase()) ?? 999) ||
+        coll.compare(a.nom, b.nom)
+    );
     for (const p of rowsP) {
       const g = p.groupe || 'Sans groupe',
         eq = g === 'Équipe' ? EQUIPE_NO[String(p.nom).toUpperCase()] || '' : '';

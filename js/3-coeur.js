@@ -1312,6 +1312,8 @@ const grpIdx = g => {
   const i = db.listes.groupes.indexOf(g);
   return i < 0 ? 999 : i;
 };
+/* Ordre du planning = celui du fichier Excel : équipes de rotation en tête, puis les groupes dans l'ordre de la liste */
+const planGrp = g => (g === 'Équipe' ? -1 : grpIdx(g));
 const persSort = (a, b) =>
   grpIdx(a.groupe) - grpIdx(b.groupe) || coll.compare(a.nom, b.nom) || coll.compare(a.prenom || '', b.prenom || '');
 const grpChip = g => (g ? `<span class="chip off">${esc(g)}</span>` : '');

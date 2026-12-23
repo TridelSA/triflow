@@ -895,7 +895,8 @@ function blank() {
       unites: ['pce', 'jeu', 'm', 'l', 'kg', 'rouleau', 'boîte'],
       types: ['Corrective', 'Préventive', 'Contrôle', 'Amélioration'],
       pannes: PANNES_DEF.slice(),
-      groupes: ['Électricien', 'Automaticien', 'Mécanicien', 'Intendance', 'Chauffeurs-grutiers', 'Cadres', 'Équipe', 'Administration'],
+      // même ordre que le fichier Excel du planning (administration avant-dernière, cadres tout en bas) ; `migrate` le remet à chaque chargement
+      groupes: ['Électricien', 'Automaticien', 'Mécanicien', 'Intendance', 'Chauffeurs-grutiers', 'Équipe', 'Administration', 'Cadres'],
       systemes: {}
     },
     salles: [],
