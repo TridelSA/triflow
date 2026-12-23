@@ -1562,3 +1562,10 @@ document.addEventListener('change', e => {
   const m = e.target.closest?.('details.fm');
   if (m && e.target.matches('select')) m.open = false;
 });
+/* Fenêtre qui passe à la taille téléphone, ou l'inverse (tablette tournée) : la fiche pièce n'a pas la même disposition */
+matchMedia('(max-width: 760px)').addEventListener?.('change', () => {
+  if (S.view === 'pieces') {
+    fillList();
+    fillDetail();
+  }
+});
