@@ -250,6 +250,10 @@ const ACT = {
   },
   me: () => meDialog(),
   help: () => helpDialog(),
+  'pv-tab'(d) {
+    S.pvtab = d.v;
+    fillDetail();
+  },
   'p-all'(d) {
     S.pAll = S.pAll === d.id ? null : d.id;
     fillDetail();

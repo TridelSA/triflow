@@ -11,7 +11,8 @@ Le script lance un petit serveur local, ouvre index.html avec une fausse base Su
 fait le tour des pages sur ordinateur et sur téléphone, vérifie quelques parcours
 et s'arrête en erreur à la moindre erreur JavaScript.
 """
-import asyncio, datetime, functools, http.server, json, os, sys, threading
+import asyncio, datetime, functools, http.server, json, os, sys, threading, time
+T0 = time.time()
 
 RACINE = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -60,7 +61,7 @@ async def main():
     erreurs, echecs = [], []
     if CAPTURES: os.makedirs(os.path.join(ICI, 'captures'), exist_ok=True)
     def ok(cond, msg):
-        print(('  ✓ ' if cond else '  ✗ ') + msg)
+        print((f'{time.time() - T0:6.0f}s' if os.environ.get('TEMPS') else '') + ('  ✓ ' if cond else '  ✗ ') + msg, flush=True)
         if not cond: echecs.append(msg)
     async with async_playwright() as p:
         b = await p.chromium.launch(**({"executable_path": "/opt/pw-browsers/chromium"} if os.path.isfile("/opt/pw-browsers/chromium") else {}))
@@ -1020,7 +1021,7 @@ async def main():
         await pg.evaluate("tx(() => { db.pieces[0].stock.find(x => x.lieuId === 'et3').qte += 3; }); render()"); await pg.wait_for_timeout(400)
         ok(await pg.evaluate("/C34C · \\+3 rangés/.test(document.querySelector('.hl-read').textContent)"), 'stock changé : la caisse sort et dit +3 rangés')
         await pg.evaluate("go('pieces'); S.sel.pieces = db.pieces[0].id; render()"); await pg.wait_for_timeout(500)
-        ok(await pg.evaluate("!!document.querySelector('.pv-etg [data-hairline=etagere] svg') && JSON.parse(document.querySelector('.pv-etg [data-hairline]').dataset.focus).includes('et3') && /étagère 4 · étage 3 · caisse C/.test(document.querySelector('.pv-etg').textContent)"), 'fiche pièce : sur l’étagère, sa caisse sortie et sa position en mots')
+        ok(await pg.evaluate("!!document.querySelector('.pv-etg [data-hairline=etagere] svg') && JSON.parse(document.querySelector('.pv-etg [data-hairline]').dataset.focus).includes('et3') && /étagère 4 · étage 3 · caisse C/.test(document.querySelector('.pv-etg').textContent.replace(/\u00a0/g, ' '))"), 'fiche pièce : sur l’étagère, sa caisse sortie et sa position en mots')
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-piece-etagere.png'))
         await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(300)
         await pg.evaluate("window.scrollTo(0, 0); document.querySelectorAll('*').forEach(e => { if (e.scrollTop) e.scrollTop = 0; })"); await pg.wait_for_timeout(4500)
@@ -1124,7 +1125,13 @@ async def main():
         ok(await pg.evaluate("""(() => { const d = {meta: {}, listes: {unites: [], groupes: [], fournisseurs: []}, reglages: {}, pieces: [{id: 'a1', ref: '5', designation: 'Moteur ventilateur 21 HL C1', notes: 'N° / repère : 10 PU 1\\nAttribut 1 : 400 V\\nRemarques : à garder', stock: [], kks: []}], salles: [], lieux: [], kks: [], taches: [], interventions: [], mouvements: [], histo: [], personnes: [], plan: []};
           try { migrate(d); } catch (e) {} const p = d.pieces[0]; return p.aic === '10 PU 1, 21 HL C1' && p.designation === 'Moteur ventilateur' && !/10 PU 1/.test(p.notes) && /Attribut 1 : 400 V/.test(p.notes); })()"""), 'codes AIC extraits des notes et de la désignation, rangés dans « Code AIC »')
         await pg.evaluate("tx(() => { getPiece('p1').notes = 'Attribut 1 : 24 V\\nAttribut 2 : 3 pôles\\nApplication : armoire'; getPiece('p1').aic = '21 HL C1'; }); go('pieces','p1')"); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("/Caractéristiques/.test($('#detail').textContent) && /24 V · 3 pôles/.test($('#detail').textContent) && /Ancien code AIC/.test($('#detail').textContent) && /Utilisation/.test($('#detail').textContent) && !/Attribut 1/.test($('#detail').textContent)"), 'fiche pièce : notes CareOffice regroupées en quelques lignes claires')
+        ok(await pg.evaluate("/Autre remarque/.test($('#detail').textContent) && /24 V\n3 pôles/.test($('#detail').textContent) && /Ancien code AIC/.test($('#detail').textContent) && /Utilisation/.test($('#detail').textContent) && !/Attribut 1/.test($('#detail').textContent)"), 'fiche pièce : notes CareOffice regroupées en quelques lignes claires')
+        # Fiche pièce : chaque information une seule fois, le mot « Attribut » retiré sous toutes ses formes
+        ok(await pg.evaluate("""(() => { const p = getPiece('p1'), av = JSON.stringify(p); Object.assign(p, {fabricant: 'ABB', refFab: 'ZX-4410', fours: ['ABB', 'Grossiste Test'], notes: 'Attribut 1 : 24 V\\nattribut 12: 3 pôles\\nAttribut libre 3 : largeur 45 mm\\nAttribut 2 IP55\\nAttribut 4 :\\nAutre fournisseur : Grossiste Test\\nZX-4410\\nABB\\nRemarques : à garder'});
+          VIEWS.pieces.detail(); const d = document.createElement('div'); d.innerHTML = VIEWS.pieces.detail(); const t = d.textContent, n = w => t.split(w).length - 1;
+          const rem = [...d.querySelectorAll('.pd-fiche dt')].find(x => x.textContent === 'Autre remarque').nextElementSibling.textContent;
+          const r = [rem === '24 V\\n3 pôles\\nlargeur 45 mm\\nIP55\\nà garder', !/attribut/i.test(t), n('ZX-4410') === 1, n('ABB') === 1, n('Grossiste Test') === 1, d.querySelectorAll('.pv-card').length === 1, !d.querySelector('.pv-key')];
+          Object.assign(p, JSON.parse(av)); return r.every(Boolean) || r; })()""") is True, 'fiche pièce : aucun doublon, attributs regroupés dans « Autre remarque », une ligne chacun')
         # Pièces rassemblées par code AIC
         await pg.evaluate("tx(() => { db.pieces.push({id:'p7', ref:'90007', designation:'Fusible test', fabricant:'', unite:'pce', notes:'', aic:'21HL C1', kks:[], stock:[]}); getKks('k1').aic = '21 HL C1'; }); go('pieces','p1')"); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("/1 autre pièce/.test($('#detail').textContent) && !!$('#detail .aic-row .kks, #detail .aic-row [data-act]')"), 'fiche pièce : code AIC cliquable, autres pièces et équipement du même code')

@@ -1331,23 +1331,33 @@ const etgWords = x =>
           : `${x.arm ? '' : `étagère ${x.sw ? x.sh / 10 : x.sh} · `}étage ${x.lv}${x.cr != null ? ' · caisse ' + ('ABCDEFGH'[x.cr] || '') : x.pal != null ? ' · palette ' + x.pal : x.nm ? ' · ' + x.nm : ''}`;
 /** Fiche pièce : « Sur l'étagère » = la rangée où elle est rangée, sa caisse sortie, et la position en mots.
  *  Plusieurs emplacements sur étagère : un bouton par rangée (S.petg). Rien si aucun emplacement n'a de code d'étagère. */
-function etgPieceHTML(p) {
+/** Les rangées où se trouve la pièce, celle qui est montrée (S.petg) et son dessin : {rows, R, at, here, marks, stage}. */
+function etgPieceParts(p) {
   const full = p.stock.filter(s => s.qte > 0).map(s => s.lieuId),
     mine = full.length ? full : usualPlaces(p);
-  if (!mine.length) return '';
-  const rows = etgAllRows().filter(R =>
-    R.units.some(u =>
-      Object.values(u.lvs)
-        .flat()
-        .some(x => mine.includes(x.l.id))
-    )
-  );
-  if (!rows.length) return '';
+  if (!mine.length) return null;
+  const at = r => r.units.flatMap(u => Object.values(u.lvs).flat()).filter(x => mine.includes(x.l.id)),
+    rows = etgAllRows().filter(r => at(r).length);
+  if (!rows.length) return null;
   const R = rows.find(r => r.key === S.petg) || rows[0],
-    at = r => r.units.flatMap(u => Object.values(u.lvs).flat()).filter(x => mine.includes(x.l.id)),
-    here = at(R);
-  // rangée à plusieurs endroits : un parcours numéroté (1, 2, 3…) ; les mêmes numéros sur le plan, reliés par un chemin
-  const marks = rows.length > 1 ? Object.fromEntries(rows.map((r, i) => [r.key, i + 1])) : null;
+    here = at(R),
+    // rangée à plusieurs endroits : un parcours numéroté (1, 2, 3…) ; les mêmes numéros sur le plan, reliés par un chemin
+    marks = rows.length > 1 ? Object.fromEntries(rows.map((r, i) => [r.key, i + 1])) : null,
+    stage = (rest, extra = '') =>
+      etgStage(
+        R,
+        here.map(x => x.l.id),
+        rest,
+        'small',
+        4900,
+        etgSceneHTML(R, marks) + extra
+      );
+  return {rows, R, at, here, marks, stage};
+}
+function etgPieceHTML(p) {
+  const e = etgPieceParts(p);
+  if (!e) return '';
+  const {rows, R, at, here} = e;
   const tabs =
     rows.length > 1
       ? `<ol class="pv-stops" aria-label="Rangée à ${rows.length} endroits">${rows
@@ -1363,14 +1373,7 @@ function etgPieceHTML(p) {
     size = `<button type="button" class="pv-size" data-act="pv-big" aria-label="${big ? 'Réduire le rayon' : 'Agrandir le rayon'}" title="${big ? 'Réduire' : 'Agrandir'}">${icon(big ? 'shrink' : 'expand')}</button>`;
   return `<section class="pv-etg${rows.length > 1 ? ' multi' : ''}${big ? '' : ' pv-small'}"><div class="pv-etg-t"><div><span class="pv-kl">${rows.length > 1 ? `Rangée à ${rows.length} endroits` : R.rat ? 'Au râtelier' : R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span>${rows.length > 1 ? '' : `<b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span>`}</div>${tabs}</div>
     <ul class="pv-etg-w">${here.map(x => `<li>${icon('box')}<span>${esc(etgWords(x))}</span></li>`).join('')}</ul>
-    ${etgStage(
-      R,
-      here.map(x => x.l.id),
-      `${etgName(R)} · ${here.map(etgCode).join(', ')}`,
-      'small',
-      4900,
-      etgSceneHTML(R, marks) + size
-    )}</section>`;
+    ${e.stage(`${etgName(R)} · ${here.map(etgCode).join(', ')}`, size)}</section>`;
 }
 /** Rapport « Pas fini » : où prendre les pièces réservées. Un arrêt par rangée (1, 2, 3…, les mêmes numéros sur le plan),
  *  la rangée choisie dessinée avec ses caisses sorties (S.ipick ; même film que la fiche pièce). */

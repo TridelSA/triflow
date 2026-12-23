@@ -650,7 +650,7 @@ function pieceSheetHTML(p) {
         : '<p>Rangée nulle part</p>'
     }
     <h2>Repères KKS (montée sur)</h2>${ks.length ? `<table class="rpt-tbl"><thead><tr><th>Code KKS</th><th>Équipement</th></tr></thead><tbody>${ks.map(k => `<tr><td class="mono"><strong>${esc(k.code)}</strong></td><td>${esc(k.designation)}</td></tr>`).join('')}</tbody></table>` : '<p>Aucun repère lié</p>'}
-    ${p.notes ? `<h2>Notes</h2><div class="rpt-box" style="min-height:0">${esc(p.notes)}</div>` : ''}
+    ${noAttr(p.notes) ? `<h2>Notes</h2><div class="rpt-box" style="min-height:0">${esc(noAttr(p.notes))}</div>` : ''}
     ${
       ints.length
         ? `<h2>Dernières interventions</h2><table class="rpt-tbl"><thead><tr><th>N°</th><th>Date</th><th>Objet</th><th class="n">Qté</th></tr></thead><tbody>${ints
@@ -1046,7 +1046,7 @@ function xlPieces() {
         .map(id => getKks(id)?.code)
         .filter(Boolean)
         .join(', '),
-      p.notes || ''
+      noAttr(p.notes)
     ]);
   }
   downloadXlsx(xlName(S.arch.pieces ? 'pieces-archivees' : 'pieces'), 'Pièces', out);

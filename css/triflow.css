@@ -4018,3 +4018,42 @@ tr.trow.swiping > td{position:relative;z-index:1;background:var(--surface)}
   .pv-etg{padding:12px 16px;grid-template-columns:minmax(0,1fr) minmax(180px,250px)}
   .pv-etg .pv-scene{max-width:230px;min-height:150px}
 }
+
+/* Fiche pièce (décembre 2026) : un seul cadre combien + où + dessin, chaque information une seule fois */
+.pv-id > .ph-strip{margin:0;flex:none}
+.pd-fiche{column-gap:0}
+.pd-fiche dt{padding-right:20px}
+.pv-card.pv-etg{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,250px);grid-template-rows:none;gap:0;padding:0;margin:4px 0 8px;align-items:stretch}
+.pv-card.nofig{grid-template-columns:1fr}
+.pv-c1{padding:20px;min-width:0}
+.pv-c2{padding:12px;border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;min-width:0}
+.pv-c2 .hl-read{min-height:1.4em;text-align:center;visibility:hidden}
+.pv-c2:hover .hl-read{visibility:visible}
+.pv-c2 .pv-scene .hl-etagere{margin-top:36px}
+.pv-card .pv-kq{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;border:0;padding:0}
+.pv-card .pv-kq .pv-q{display:block}
+.pv-card .pv-kq .btn.primary{margin:0}
+.pv-card .pv-kw{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.pv-places{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.pv-places li{display:flex;align-items:center;gap:4px;min-width:0}
+.pv-line,.pv-places .pv-stop{flex:1;min-width:0}
+.pv-line{display:flex;align-items:center;gap:10px;min-height:44px}
+.pv-places .pv-sw small{white-space:normal}
+.pv-places .pl-go{flex:none;color:var(--muted);border-color:transparent;background:none;width:32px;min-width:32px;padding:0}
+.pv-places .pl-go:hover{color:var(--accent);background:var(--sunk)}
+.pv-places .sfig{width:36px;max-width:36px;flex:none}
+.pi-k{display:flex;align-items:center;gap:10px}
+.pi-k + .pi-k{margin-top:6px}
+.pi-k .kks{flex:none}
+.pv-tabs{display:flex;gap:20px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.pv-tabs button{all:unset;cursor:pointer;padding:6px 0 10px;font-size:var(--t-base);font-weight:500;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.pv-tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--accent)}
+.pv-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pv-tabs .n{font-weight:400;font-size:var(--t-sm);font-variant-numeric:tabular-nums}
+.pmv{display:grid;grid-template-columns:5.8em 2.6em minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:var(--t-md)}
+.pmv:last-child{border-bottom:0}
+.pmv .d,.pmv .lw{font-size:var(--t-sm);color:var(--muted);font-variant-numeric:tabular-nums}
+.pmv .lw{font-family:var(--f-mono)}
+.pmv .q{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.pmv .q.neg{color:var(--bad)}.pmv .q.pos{color:var(--ok)}
+@media (max-width:760px){.pmv .lw{grid-column:3}.pmv .lw:empty{display:none}}

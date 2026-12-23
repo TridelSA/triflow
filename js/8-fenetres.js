@@ -161,7 +161,7 @@ function pieceDialog(p, kksId) {
       <details class="more"><summary>${icon('chev')}Fournisseur, notes et ancienne référence</summary>
         <label class="toggle"><input type="checkbox" name="fsame" ${!v.fournisseur || v.fournisseur === v.fabricant ? 'checked' : ''}> Fournisseur identique au fabricant</label>
         <div class="grid2" data-four><label>Fournisseur<input name="fournisseur" list="dl-marques" value="${esc(v.fournisseur && v.fournisseur !== v.fabricant ? v.fournisseur : '')}" autocomplete="off" placeholder="ex. distributeur, grossiste"></label></div>
-        <label>Notes<textarea name="notes" rows="3">${esc(v.notes)}</textarea></label>
+        <label>Autre remarque<textarea name="notes" rows="3">${esc(noAttr(v.notes))}</textarea></label>
         <label class="pe-aic">Ancien code AIC <span class="muted">(anciennes pièces, aide certains fournisseurs)</span><input name="aic" value="${esc(v.aic || '')}" autocomplete="off"></label></details>`,
     onOpen(f, d) {
       combo($('[data-kin]', d), {
