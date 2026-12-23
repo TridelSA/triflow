@@ -671,7 +671,7 @@ function reportHTML(i) {
     <header class="rpt-head"><div><div class="rpt-org">Tridel · Maintenance</div><h1>Rapport d’intervention</h1></div><div class="rpt-num"><div>${esc(i.num)}</div><div>${fmtD(i.date)}</div></div></header>
     <table class="rpt-grid"><tr><th>Statut</th><td colspan="3">${STATUTS[i.statut]?.[0] || ''}</td></tr>
       <tr><th>Objet</th><td colspan="3"><strong>${esc(i.titre)}</strong></td></tr>
-      <tr><th>Équipement</th><td colspan="3">${k ? `<span class="mono">${esc(k.code)}</span> — ${esc(k.designation)} <span style="color:#555">${k.aic ? `AIC ${esc(k.aic)} · ` : ''}${esc(sysLabel(k.code))}</span>` : '—'}</td></tr>
+      <tr><th>Équipement</th><td colspan="3">${k ? `<span class="mono">${esc(k.code)}</span> — ${esc(k.designation)} <span style="color:#555">${esc(sysLabel(k.code))}</span>` : '—'}</td></tr>
       ${T ? `<tr><th>Tâche</th><td colspan="3">${esc(T.titre)} <span style="color:#555">· ${esc(T.freq)}</span></td></tr>` : ''}
       <tr><th>Intervenants</th><td colspan="3">${esc(intPers(i).map(snapLabel).join(', ')) || '—'}</td></tr>
       <tr><th>Date</th><td colspan="3">${fmtD(i.date)}</td></tr></table>
@@ -695,11 +695,10 @@ function reportHTML(i) {
 /* ---------- KKS ---------- */
 function kksDialog(k) {
   const isNew = !k,
-    v = k || {code: '', designation: '', aic: ''};
+    v = k || {code: '', designation: ''};
   dialog({
     title: isNew ? 'Nouvel équipement' : 'Modifier l’équipement',
     body: `<label>Code KKS<input name="code" value="${esc(v.code)}" required placeholder="ex. 1LCF10AA710" style="font-family:var(--f-mono)"></label><label>Désignation<input name="designation" value="${esc(v.designation)}" required placeholder="ex. Vanne condensats EC1 fumées"></label>
-      <label>Code AIC <span class="muted">(facultatif)</span><input name="aic" value="${esc(v.aic || '')}" placeholder="ex. 14 DF J1" style="font-family:var(--f-mono)"></label>
       <p class="preview-code">Système : <span data-zone></span></p>`,
     onOpen(f, d) {
       const u = () => ($('[data-zone]', d).textContent = sysLabel(val(f, 'code')) || '—');
@@ -720,17 +719,16 @@ function kksDialog(k) {
         }),
     onSave(f) {
       const code = normCode(val(f, 'code')),
-        designation = val(f, 'designation'),
-        aic = val(f, 'aic');
+        designation = val(f, 'designation');
       if (!code) throw new Error('Indiquez le code KKS.');
       if (!designation) throw new Error('Indiquez une désignation.');
       if (db.kks.some(x => x !== k && x.code.toUpperCase() === code)) throw new Error(`Le code ${code} existe déjà.`);
       tx(() => {
         if (isNew) {
-          const n = {id: uid(), code, designation, aic};
+          const n = {id: uid(), code, designation};
           db.kks.push(n);
           S.sel.kks = n.id;
-        } else Object.assign(k, {code, designation, aic});
+        } else Object.assign(k, {code, designation});
       });
       render();
       toast(isNew ? 'Équipement ajouté' : 'Équipement enregistré');
@@ -742,8 +740,8 @@ function importKksDialog() {
     title: 'Coller une liste d’équipements',
     saveLabel: 'Importer',
     wide: true,
-    body: `<p>Une ligne par équipement : code KKS, désignation, puis le code AIC s’il existe, séparés par une tabulation (copier-coller depuis Excel) ou un point-virgule. Un code déjà connu est mis à jour. Une ligne avec seulement des lettres (ex. « HAC;Economiseurs ») donne le nom d’un système.</p>
-      <label>Liste<textarea name="txt" rows="10" style="font-family:var(--f-mono);font-size:.85rem" placeholder="1LCF10AA710;Vman condens EC1 Fumées;14 DF J1&#10;1HNC10AN001;Ventilateur de tirage, ligne 1"></textarea></label>`,
+    body: `<p>Une ligne par équipement : code KKS puis désignation, séparés par une tabulation (copier-coller depuis Excel) ou un point-virgule. Un code déjà connu est mis à jour. Une ligne avec seulement des lettres (ex. « HAC;Economiseurs ») donne le nom d’un système.</p>
+      <label>Liste<textarea name="txt" rows="10" style="font-family:var(--f-mono);font-size:.85rem" placeholder="1LCF10AA710;Vman condens EC1 Fumées&#10;1HNC10AN001;Ventilateur de tirage, ligne 1"></textarea></label>`,
     onSave(f) {
       const lines = val(f, 'txt')
         .split(/\r?\n/)
@@ -756,7 +754,7 @@ function importKksDialog() {
       const byCode = new Map(db.kks.map(x => [x.code.toUpperCase(), x]));
       tx(() => {
         for (const ln of lines) {
-          const [c, designation = '', aic = ''] = ln.split(/\t|;/).map(x => x.trim());
+          const [c, designation = ''] = ln.split(/\t|;/).map(x => x.trim());
           const code = normCode(c);
           if (!code || /^code/i.test(code) || /^\W*#/.test(code)) continue;
           if (/^[A-Z]{1,3}$/.test(code)) {
@@ -773,13 +771,9 @@ function importKksDialog() {
               ex.designation = designation;
               ch = true;
             }
-            if (aic && ex.aic !== aic) {
-              ex.aic = aic;
-              ch = true;
-            }
             if (ch) upd++;
           } else {
-            const n = {id: uid(), code, designation: designation || code, aic};
+            const n = {id: uid(), code, designation: designation || code};
             db.kks.push(n);
             byCode.set(code, n);
             add++;
@@ -1119,14 +1113,14 @@ function xlKks() {
     cur = S.sys && S.sys !== '?' ? S.sys : '';
   const rows = db.kks
     .filter(k => (S.arch.kks ? k.arch : live(k)))
-    .filter(k => (q ? norm(`${k.code} ${k.designation} ${k.aic || ''}`).includes(q) : !cur || (sysEff(k.code) || '').startsWith(cur)))
+    .filter(k => (q ? norm(`${k.code} ${k.designation}`).includes(q) : !cur || (sysEff(k.code) || '').startsWith(cur)))
     .sort(kksSort);
-  const out = [['Code KKS', 'Désignation', 'AIC', 'Système', 'Pièces liées', 'Rapports']];
+  const out = [['Code KKS', 'Désignation', 'Système', 'Pièces liées', 'Rapports']];
   const np = new Map(),
     ni = new Map();
   for (const p of db.pieces) if (live(p)) for (const id of p.kks) np.set(id, (np.get(id) || 0) + 1);
   for (const i of db.interventions) if (live(i) && i.kksId) ni.set(i.kksId, (ni.get(i.kksId) || 0) + 1);
-  for (const k of rows) out.push([k.code, k.designation, k.aic || '', sysLabel(k.code) || '', np.get(k.id) || 0, ni.get(k.id) || 0]);
+  for (const k of rows) out.push([k.code, k.designation, sysLabel(k.code) || '', np.get(k.id) || 0, ni.get(k.id) || 0]);
   downloadXlsx(xlName(cur ? 'installation-' + cur : 'installation'), cur ? 'Installation ' + cur : 'Installation', out);
   toast(`${nbs(rows.length, 'équipement exporté', 'équipements exportés')}`);
 }

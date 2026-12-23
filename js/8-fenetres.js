@@ -129,7 +129,7 @@ const kksItems = () =>
     id: x.id,
     key: x.code,
     label: kksLabel(x),
-    search: x.code + ' ' + (x.designation || '') + ' ' + (x.aic || ''),
+    search: x.code + ' ' + (x.designation || ''),
     html: `<span class="kks">${esc(x.code)}</span> ${esc(x.designation || '')}`
   }));
 function pieceDialog(p, kksId) {
@@ -158,11 +158,10 @@ function pieceDialog(p, kksId) {
         <div data-fabs>${(v.fabs || []).map(x => fabRowHTML(x)).join('')}</div>
         <button type="button" class="btn ghost small" data-fabadd>${icon('plus')}Autre fabricant</button></div>
       ${isNew ? `<div class="fgrp"><span class="fl">${icon('shelf')}Où la ranger</span><div class="grid2"><label>Emplacement<input name="lieu" list="dl-lieux" placeholder="ex. E1.11 C45 A" autocomplete="off"></label><label>Quantité<input name="qte" type="number" min="0" step="any"></label></div></div>` : ''}
-      <details class="more"><summary>${icon('chev')}Fournisseur, notes et ancienne référence</summary>
+      <details class="more"><summary>${icon('chev')}Fournisseur et autre remarque</summary>
         <label class="toggle"><input type="checkbox" name="fsame" ${!v.fournisseur || v.fournisseur === v.fabricant ? 'checked' : ''}> Fournisseur identique au fabricant</label>
         <div class="grid2" data-four><label>Fournisseur<input name="fournisseur" list="dl-marques" value="${esc(v.fournisseur && v.fournisseur !== v.fabricant ? v.fournisseur : '')}" autocomplete="off" placeholder="ex. distributeur, grossiste"></label></div>
-        <label>Autre remarque<textarea name="notes" rows="3">${esc(noAttr(v.notes))}</textarea></label>
-        <label class="pe-aic">Ancien code AIC <span class="muted">(anciennes pièces, aide certains fournisseurs)</span><input name="aic" value="${esc(v.aic || '')}" autocomplete="off"></label></details>`,
+        <label>Autre remarque<textarea name="notes" rows="3">${esc(noAttr(v.notes))}</textarea></label></details>`,
     onOpen(f, d) {
       combo($('[data-kin]', d), {
         items: kksItems,
@@ -250,7 +249,6 @@ function pieceDialog(p, kksId) {
         ref,
         designation,
         fabricant: val(f, 'fabricant'),
-        aic: val(f, 'aic'),
         unite: val(f, 'unite') || 'pce',
         fabs: $$('.fab-row', d)
           .map(r => ({m: $('[name=fabM]', r).value.trim(), r: $('[name=fabR]', r).value.trim()}))

@@ -1418,12 +1418,11 @@ function etgPickHTML(lines) {
 const etgSceneHTML = (R, marks = null) =>
   `${planIsoSVG(R.salleId, R.key, 'pl-pv', true, marks)}<button type="button" class="pv-loc" data-act="plan-replay" title="Molette ou deux doigts : du rayon au local entier">${icon('home')}<span class="l-room">Le local</span><span class="l-ray">Le rayon</span></button>`;
 /** Fiche d'un emplacement : le dessin de sa rangée, lui sorti. */
-function etgLieuHTML(l) {
+function etgLieuParts(l) {
   const R = etgAllRows().find(R => R.units.some(u => Object.values(u.lvs).some(a => a.some(x => x.l.id === l.id))));
-  if (!R) return '';
+  if (!R) return null;
   const x = R.units.flatMap(u => Object.values(u.lvs).flat()).find(x => x.l.id === l.id);
-  return `<section class="block pv-etg lieu-etg"><div class="pv-etg-t"><div><span class="pv-kl">${R.rat ? 'Au râtelier' : R.arm ? 'Dans l’armoire' : 'Sur l’étagère'}</span><b>${esc(etgName(R))}</b><span class="muted">${esc(R.salle)}</span></div></div>
-    <ul class="pv-etg-w"><li>${icon('box')}<span>${esc(etgWords(x))}</span></li></ul>${etgStage(R, [l.id], `${etgName(R)} · ${etgCode(x)}`, 'small', 4900, etgSceneHTML(R))}</section>`;
+  return {R, x, stage: etgStage(R, [l.id], ' ', 'small', 4900, etgSceneHTML(R))};
 }
 /** Liste de gauche, en texte : une ligne par rangée (cliquer = l'ouvrir et la voir dessinée à droite) ;
  *  ouverte, une ligne par étagère et par étage (du haut vers le bas), avec ses emplacements en pastilles. Rend {html, rest}. */

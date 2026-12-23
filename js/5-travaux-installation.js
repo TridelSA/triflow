@@ -1192,7 +1192,7 @@ VIEWS.interventions = {
 };
 
 const kksRows = rows =>
-  `<div class="tbl-wrap"><table class="tbl"><tbody>${rows.map(k => `<tr data-act="select" data-id="${k.id}" class="${S.sel.kks === k.id ? 'sel' : ''}" tabindex="0"><td style="width:1%"><span class="kks">${esc(k.code)}</span></td><td>${esc(k.designation)}</td><td class="num">${k.aic ? `<span class="aic">${esc(k.aic)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  `<div class="tbl-wrap"><table class="tbl"><tbody>${rows.map(k => `<tr data-act="select" data-id="${k.id}" class="${S.sel.kks === k.id ? 'sel' : ''}" tabindex="0"><td style="width:1%"><span class="kks">${esc(k.code)}</span></td><td>${esc(k.designation)}</td></tr>`).join('')}</tbody></table></div>`;
 /* Regroupement des équipements d'un système : 1HHX10… (n° de sous-ensemble), puis par type (AA vannes, AP pompes…) */
 const KKS_TYPES = {
   AA: 'Vannes et robinetterie',
@@ -1280,7 +1280,7 @@ VIEWS.kks = {
       'plus',
       'primary'
     )}<span class="head-tools">${toolBtn(['xl-kks', 'Exporter en Excel', 'excel', {}])}${toolBtn(archItem('kks'))}</span></div></header>
-    ${listPane('kks', 'KKS, AIC ou équipement…', instTabs())}`,
+    ${listPane('kks', 'KKS ou équipement…')}`,
   list() {
     if (!db.kks.length) return empty('Aucun équipement', '<p>Ajoutez-les avec « Coller une liste »</p>');
     if (S.arch.kks) {
@@ -1293,11 +1293,7 @@ VIEWS.kks = {
     if (q) {
       const rows = db.kks
         .filter(live)
-        .filter(
-          k =>
-            norm(`${k.code} ${k.designation} ${k.aic || ''}`).includes(q) ||
-            norm(k.code.replace(/\s+/g, '')).includes(q.replace(/\s+/g, ''))
-        )
+        .filter(k => norm(`${k.code} ${k.designation}`).includes(q) || norm(k.code.replace(/\s+/g, '')).includes(q.replace(/\s+/g, '')))
         .sort(kksSort);
       if (!rows.length) return empty('Rien ne correspond', '');
       return `<p class="list-note">${nbs(rows.length, 'équipement', 'équipements')}${rows.length > 300 ? ', les 300 premiers affichés' : ''}</p>${kksRows(rows.slice(0, 300))}`;
@@ -1373,7 +1369,7 @@ VIEWS.kks = {
     return `${S.q.kks || S.arch.kks ? `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour</button>` : `<button class="btn small back" data-act="kks-back">${icon('chev')}${sysEff(k.code) ? `${sysEff(k.code)} ${esc(sysName(sysEff(k.code)))}` : 'Retour'}</button>`}${archBanner('kks', k)}
       <div class="pd-head"><span class="kks big">${esc(k.code)}</span><div class="pd-tools"><button class="btn small" data-act="edit-kks" data-id="${k.id}">${icon('edit')}Modifier</button>${niveau() >= 1 ? `<button class="btn small k-newt" data-act="new-tache" data-kks="${k.id}">${icon('plus')}Travail</button>` : ''}${toolBtn(k.arch ? ['unarch', 'Restaurer l’équipement', 'archive', {col: 'kks', id: k.id}] : ['arch', 'Archiver l’équipement', 'archive', {col: 'kks', id: k.id}])}</div></div>
       <h2 class="pd-title">${esc(k.designation)}</h2>
-      <p class="pd-sub">${sysEff(k.code) ? `<button class="link" data-act="sys-sel" data-sys="${sysEff(k.code)}">${esc(sysLabel(k.code))}</button>` : '<span class="muted">Sans système</span>'}${k.aic ? ` · AIC <span class="aic">${esc(k.aic)}</span>` : ''}</p>
+      <p class="pd-sub">${sysEff(k.code) ? `<button class="link" data-act="sys-sel" data-sys="${sysEff(k.code)}">${esc(sysLabel(k.code))}</button>` : '<span class="muted">Sans système</span>'}</p>
       <div class="kstats">${stat(ps.length, plural(ps.length, 'pièce de rechange', 'pièces de rechange'), ps.length ? `${inStock} en stock` : '', ps.length && !inStock ? 'bad' : '')}${stat(ints.length, plural(ints.length, 'rapport', 'rapports'), ints[0] ? `dernier le ${fmtD(ints[0].date)}` : '')}${stat(ts.length, plural(ts.length, 'travail', 'travaux'), nxt ? `prochaine le ${fmtD(nxt.prochaine)}` : '', nxt && daysTo(nxt.prochaine) < 0 ? 'bad' : '')}</div>
       <div class="kacts kbig"><button class="btn kb-sig" data-act="signal" data-kks="${k.id}">${icon('bell')}<span>Signaler un problème</span></button><button class="btn primary kb-fait" data-act="new-int" data-kks="${k.id}">${icon('report')}<span>J’ai fait un travail</span></button></div>
       <section class="pd-sec"><h3>${icon('report')}${allI ? 'Rapports' : 'Les derniers rapports'} <span class="muted">${ints.length || ''}</span></h3>${ints.length ? intTable(allI ? ints : ints.slice(0, 3), true) + (ints.length > 3 ? `<button class="link" data-act="k-all" data-id="${k.id}">${allI ? 'Réduire' : `Voir les ${ints.length} rapports`}</button>` : '') : '<p class="empty-line">Aucun rapport sur cet équipement</p>'}</section>

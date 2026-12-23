@@ -23,7 +23,7 @@ function searchAll(raw) {
       .filter(l => liveLieu(l) && has(lieuCode(l) + ' ' + (getSalle(l.salleId)?.nom || '')))
       .sort(lieuSort)
       .slice(0, 5),
-    kks: db.kks.filter(k => live(k) && has(`${k.code} ${k.designation} ${k.aic || ''}`)).slice(0, 5),
+    kks: db.kks.filter(k => live(k) && has(`${k.code} ${k.designation}`)).slice(0, 5),
     ints: db.interventions.filter(i => live(i) && has(i.num + ' ' + i.titre)).slice(0, 4),
     q
   };

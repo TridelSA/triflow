@@ -12,7 +12,6 @@ const J_FIELDS = {
     fabricant: 'marque',
     refFab: 'réf. fabricant',
     fournisseur: 'fournisseur',
-    aic: 'code AIC',
     unite: 'unité',
     notes: 'notes',
     kks: 'équipements (KKS)'
@@ -44,7 +43,7 @@ const J_FIELDS = {
     photos: 'photos',
     arret: 'pendant l’arrêt'
   },
-  kks: {code: 'code', designation: 'désignation', aic: 'AIC'},
+  kks: {code: 'code', designation: 'désignation'},
   personnes: {nom: 'nom', prenom: 'prénom', groupe: 'groupe', fonction: 'fonction', actif: 'actif'},
   lieux: {note: 'note'},
   salles: {nom: 'nom'}
@@ -341,7 +340,7 @@ const JRN = {
     if (error) throw error;
     let rows = (data || [])
       .map(x => x.data)
-      .map(e => (/stock minimum|catégorie/.test(e.txt || '') ? {...e, txt: jNoMin(e.txt)} : e))
+      .map(e => (/stock minimum|catégorie|AIC/.test(e.txt || '') ? {...e, txt: jNoMin(e.txt)} : e))
       .filter(e => e.txt)
       .sort((a, b) => (b.at || '').localeCompare(a.at || '') || (a.txt || '').localeCompare(b.txt || ''));
     if (col === 'autre') rows = rows.filter(x => !['interventions', 'taches', 'pieces', 'plan'].includes(x.col));
@@ -357,7 +356,7 @@ const JRN = {
 function jNoMin(t) {
   const m = String(t).match(/^(.*? : )(.*)$/);
   if (!m) return t;
-  const parts = m[2].split(' · ').filter(x => !/^(stock minimum|catégorie)( :|$)/.test(x));
+  const parts = m[2].split(' · ').filter(x => !/^(stock minimum|catégorie|code AIC|AIC)( :|$)/.test(x));
   return parts.length ? m[1] + parts.join(' · ') : '';
 }
 const jIcon = a =>
@@ -387,14 +386,15 @@ const jCtxLine = e => {
   const [tt, dd] = jCtx(e);
   return `<li class="jc j-${e.act}"><time>${fmtDT(e.at)}</time><div class="jc-b"><div class="jc-t"><b>${esc(tt)}</b><span class="jc-w">${icon('person')}${esc(e.nom || e.by || '?')}</span></div>${dd ? `<div class="jc-x">${esc(dd).replace(/ · /g, '<span class="jsep"> · </span>').replace(/ → /g, ' <span class="jar">→</span> ')}</div>` : ''}</div></li>`;
 };
-/* Bloc « Historique » en bas d'une fiche : chargé à la demande */
+/* Bloc « Modifications » en bas d'une fiche, replié : le serveur n'est interrogé que si on l'ouvre (S.jopen = resté ouvert) */
 /* Réservé aux cadres (les techniciens voient seulement « Modifié par ») */
 const jrnBlock = ref =>
   CLOUD.on && canDel()
-    ? `<section class="pd-sec"><h3>${icon('list')}Modifications</h3><div data-jrn="${esc(ref)}"><p class="empty-line">Chargement…</p></div></section>`
+    ? `<details class="pd-sec jrn-d"${S.jopen ? ' open' : ''}><summary>${icon('chev')}Modifications</summary><div data-jrn="${esc(ref)}"><p class="empty-line">Chargement…</p></div></details>`
     : '';
 async function jrnRefresh() {
   for (const el of $$('[data-jrn]')) {
+    if (el.closest('details:not([open])')) continue;
     const ref = el.dataset.jrn,
       full = el.dataset.full === '1';
     try {
@@ -1367,7 +1367,7 @@ const lineInfo = (x, i) =>
     ? pSnap(getPiece(x.pieceId), getLieu(x.lieuId))
     : {ref: '', designation: '(pièce supprimée)', unite: '', lieu: getLieu(x.lieuId) ? lieuCode(getLieu(x.lieuId)) : ''});
 /* Équipement et tâche figés dans un rapport validé */
-const kSnap = k => ({code: k.code, designation: k.designation, aic: k.aic || ''});
+const kSnap = k => ({code: k.code, designation: k.designation});
 const kInfo = i =>
   (i.statut !== 'terminee' && getKks(i.kksId) ? kSnap(getKks(i.kksId)) : null) || i.ks || (getKks(i.kksId) ? kSnap(getKks(i.kksId)) : null);
 const tSnap = t => ({titre: t.titre, description: t.description || '', freq: freqLabel(t.freq), assign: assignLabel(t.assign)});
@@ -1994,7 +1994,7 @@ const S = {
   view: 'accueil',
   sel: {},
   tab: {},
-  q: {pieces: '', lieux: '', interventions: '', kks: '', aic: '', optkks: '', optpers: '', optfour: ''},
+  q: {pieces: '', lieux: '', interventions: '', kks: '', optkks: '', optpers: '', optfour: ''},
   psort: 'iddesc',
   plimit: 200,
   pall: false,
@@ -2115,8 +2115,7 @@ const PAGE_L = {
   lieux: 'Emplacements',
   planning: 'Planning',
   options: 'Options',
-  kks: 'Installation',
-  aic: 'Codes AIC'
+  kks: 'Installation'
 };
 /* Météo du jour à Lausanne (Open-Meteo, gratuit, sans clé) : une icône dans la bande de la date, min / max au survol.
    Gardée quelques heures sur l'appareil (simple copie, pas un réglage). */
@@ -2500,7 +2499,7 @@ function render() {
       'aria-current',
       b.dataset.view === S.view ||
         (b.dataset.view === 'taches' && (S.view === 'interventions' || S.view === 'listes')) ||
-        (b.dataset.view === 'options' && (S.view === 'kks' || S.view === 'aic')) ||
+        (b.dataset.view === 'options' && S.view === 'kks') ||
         (b.classList.contains('nav-plus') && ['kks', 'options', 'planning', 'lieux'].includes(S.view))
         ? 'page'
         : 'false'

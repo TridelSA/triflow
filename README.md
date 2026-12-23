@@ -30,7 +30,7 @@ Chaque ligne a une `collection`, un `id`, le contenu `data` (JSON) et un numéro
 |---|---|
 | `pieces` | Pièces : ID CareOffice, désignation, fournisseur, stock par emplacement, repères KKS liés, notes |
 | `salles`, `lieux` | Locaux et emplacements de rangement |
-| `kks` | Repères de l'installation (code KKS, désignation, AIC) |
+| `kks` | Repères de l'installation (code KKS, désignation) |
 | `taches` | Tâches récurrentes ou ponctuelles (fréquence, prochaine échéance, attribution) |
 | `interventions` | Rapports d'intervention (figés quand ils sont terminés) |
 | `mouvements` | Entrées et sorties de stock faites dans TriFlow |

@@ -426,19 +426,6 @@ const ACT = {
     S.plimit += 300;
     fillList();
   },
-  paic: () => aicDialog(),
-  'paic-set'(d) {
-    S.paic = d.v;
-    S.paicL = d.label;
-    S.q.pieces = '';
-    go('pieces');
-  },
-  'paic-clear'() {
-    S.paic = '';
-    S.sel.pieces = null;
-    fillList();
-    fillDetail();
-  },
   'ploc-set'(d) {
     S.ploc = d.v;
     S.plimit = 200;
@@ -585,7 +572,7 @@ const ACT = {
     /* « Pièces » quand on y est déjà = retour à l'accueil du magasin */
     if (d.view === 'pieces' && S.view === 'pieces') S.sel.pieces = null;
     if (d.view === 'pieces') S.pall = false;
-    if (d.view === 'pieces' && S.view === 'pieces') S.pnav = S.ploc = S.paic = '';
+    if (d.view === 'pieces' && S.view === 'pieces') S.pnav = S.ploc = '';
     go(d.view);
   },
   /* Pièces, « Parcourir » : ouvrir / fermer une branche, choisir (installation, équipement, emplacement, tout), revenir */
@@ -598,7 +585,6 @@ const ACT = {
     S.pnav = d.nav || '';
     S.ploc = d.loc || '';
     S.pall = !!d.all;
-    S.paic = '';
     S.plimit = 200;
     S.sel.pieces = null;
     fillList();
@@ -606,7 +592,7 @@ const ACT = {
     $('#list')?.scrollTo?.(0, 0);
   },
   'pt-home'() {
-    S.pnav = S.ploc = S.paic = '';
+    S.pnav = S.ploc = '';
     S.pall = false;
     S.q.pieces = '';
     const i = $('#q-pieces');
@@ -1235,7 +1221,7 @@ document.addEventListener('input', e => {
   if (e.target.dataset.opt) {
     const q = norm(S.q.optkks);
     $('#opt-list').innerHTML = optKksTable(
-      db.kks.filter(x => live(x) && (!q || norm(`${x.code} ${x.designation} ${x.aic || ''}`).includes(q))).sort(kksSort)
+      db.kks.filter(x => live(x) && (!q || norm(`${x.code} ${x.designation}`).includes(q))).sort(kksSort)
     );
   } else if (k === 'pieces' || k === 'interventions' || k === 'taches') {
     /* frappe rapide : on attend la fin d'une rafale de lettres avant de refaire la liste */
@@ -1569,3 +1555,13 @@ matchMedia('(max-width: 760px)').addEventListener?.('change', () => {
     fillDetail();
   }
 });
+/* « Modifications » (repli en bas des fiches) : l'historique est demandé au serveur seulement à l'ouverture */
+document.addEventListener(
+  'toggle',
+  e => {
+    if (!e.target.matches?.('details.jrn-d') || S.jopen === e.target.open) return;
+    S.jopen = e.target.open;
+    if (S.jopen) jrnRefresh();
+  },
+  true
+);

@@ -1023,7 +1023,7 @@ function linkPartialKks(d) {
           }
           const app = (String(p.notes || '').match(/Application\s*:\s*([^\n]+)/) || [])[1];
           const des = (c.length === 6 ? grpName(c) : '') || (app ? app.trim() : '') || SYS[sys] || c;
-          k = {id: uid(), code: c, designation: des, aic: ''};
+          k = {id: uid(), code: c, designation: des};
           d.kks.push(k);
           byCode.set(c, k);
           codes.push(c);
@@ -1160,6 +1160,47 @@ function noteSansRef(p) {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
+/* Anciens codes AIC : supprimés partout (décembre 2026, demande de Thomas et de son responsable). Le champ est effacé à chaque
+   chargement (une ancienne sauvegarde ou un poste pas à jour peut le ramener) ; les textes ne sont nettoyés qu'une fois. */
+function aicDrop(d) {
+  const w = d.meta,
+    END = /^(.*\S)\s+\d{2}\s?[A-Z]{2,3}\s?[A-Z]?\d{1,2}$/,
+    AIC = /(?<![\w])\d{2}\s?[A-Z]{2,3}\s?[A-Z]?\d{1,2}(?![\w])/g,
+    KEYS = /^(N° \/ repère|Attribut \d+|Application|Désignation libre)\s:\s/;
+  for (const x of [...(d.pieces || []), ...(d.kks || [])]) delete x.aic;
+  for (const i of d.interventions || []) if (i.ks) delete i.ks.aic;
+  if (w.noAicV) return;
+  for (const k of d.kks || []) k.designation = String(k.designation || '').replace(END, '$1');
+  for (const p of d.pieces || []) {
+    if (!w.aicV) {
+      p.designation = String(p.designation || '').replace(END, '$1');
+      if (p.notes)
+        p.notes = p.notes
+          .split('\n')
+          .map(ln => {
+            const m = ln.match(KEYS);
+            if (!m) return ln;
+            const v = ln.slice(m[0].length),
+              c = v.replace(AIC, ' ');
+            if (c === v) return ln;
+            const t = c.replace(/\s{2,}/g, ' ').replace(/^[\s,;/+-]+|[\s,;/+-]+$/g, '');
+            return t ? m[0] + t : null;
+          })
+          .filter(ln => ln != null)
+          .join('\n');
+    }
+    if (!w.aic2V) {
+      if (p.notes)
+        p.notes = p.notes
+          .split('\n')
+          .filter(ln => !/^\s*(?:code\s*)?a\.?i\.?c\.?\s*[:=]\s*\S/i.test(ln))
+          .join('\n');
+      const des = String(p.designation || '').replace(/[\s(,;-]*\b(?:code\s*)?AIC\s*[:=]?\s*[0-9A-Z][0-9A-Z .-]{1,14}[0-9A-Z]\)?/i, '');
+      p.designation = des.trim() || p.designation;
+    }
+  }
+  w.aicV = w.aic2V = w.noAicV = 1;
+}
 function migrate(d) {
   const b = blank();
   for (const k in b) if (d[k] == null) d[k] = b[k];
@@ -1238,85 +1279,7 @@ function migrate(d) {
         if (n !== p.notes) p.notes = n;
       }
   }
-  for (const k of d.kks)
-    if (!k.aic) {
-      const m = String(k.designation || '').match(/^(.*\S)\s+(\d{2}\s?[A-Z]{2,3}\s?[A-Z]?\d)$/);
-      if (m) {
-        k.designation = m[1];
-        k.aic = m[2];
-      }
-    }
-  /* Décembre 2026 : les codes AIC cachés dans les notes CareOffice (repère, attributs, application, désignation libre)
-     ou à la fin de la désignation sont rangés dans le champ « Code AIC » de la pièce */
-  if (!d.meta.aicV) {
-    const AIC = /(?<![\w])(\d{2}\s?[A-Z]{2,3}\s?[A-Z]?\d{1,2})(?![\w])/g,
-      KEYS = /^(N° \/ repère|Attribut \d+|Application|Désignation libre)\s:\s/;
-    for (const p of d.pieces || []) {
-      const found = new Set(
-        String(p.aic || '')
-          .split(/\s*,\s*/)
-          .filter(Boolean)
-      );
-      const lines = String(p.notes || '')
-        .split('\n')
-        .map(ln => {
-          const m = ln.match(KEYS);
-          if (!m) return ln;
-          const rest = ln.slice(m[0].length).replace(AIC, x => (found.add(x.replace(/\s+/g, ' ').trim()), ' '));
-          const clean = rest.replace(/\s{2,}/g, ' ').replace(/^[\s,;/+-]+|[\s,;/+-]+$/g, '');
-          return clean ? m[0] + clean : '';
-        })
-        .filter(Boolean);
-      const dm = String(p.designation || '').match(/^(.*\S)\s+(\d{2}\s?[A-Z]{2,3}\s?[A-Z]?\d{1,2})$/);
-      if (dm) {
-        p.designation = dm[1];
-        found.add(dm[2]);
-      }
-      if (found.size) {
-        p.aic = [...found].join(', ');
-        p.notes = lines.join('\n');
-      }
-    }
-    d.meta.aicV = 1;
-  }
-  /* Codes AIC écrits explicitement : une ligne « AIC : … » / « Code AIC : … » dans les notes, ou « AIC 21 HL C1 » dans la désignation */
-  if (!d.meta.aic2V) {
-    for (const p of d.pieces || []) {
-      const found = new Set(
-        String(p.aic || '')
-          .split(/\s*,\s*/)
-          .filter(Boolean)
-      );
-      const lines = String(p.notes || '')
-        .split('\n')
-        .filter(ln => {
-          const m = ln.match(/^\s*(?:code\s*)?a\.?i\.?c\.?\s*[:=]\s*(.+)$/i);
-          if (!m) return true;
-          m[1]
-            .split(/[,;/]+/)
-            .map(x => x.trim())
-            .filter(Boolean)
-            .forEach(x => found.add(x));
-          return false;
-        });
-      const des = String(p.designation || '').replace(
-        /[\s(,;-]*\b(?:code\s*)?AIC\s*[:=]?\s*([0-9A-Z][0-9A-Z .-]{1,14}[0-9A-Z])\)?/i,
-        (x, c) => (found.add(c.trim()), '')
-      );
-      if (
-        found.size !==
-          String(p.aic || '')
-            .split(/\s*,\s*/)
-            .filter(Boolean).length ||
-        des !== p.designation
-      ) {
-        p.aic = [...found].join(', ');
-        p.notes = lines.join('\n');
-        p.designation = des.trim() || p.designation;
-      }
-    }
-    d.meta.aic2V = 1;
-  }
+  aicDrop(d);
   /* Décembre 2026 : chaque emplacement dit son meuble (rayonnage, armoire) et son rangement (bacs, palette, vrac),
      déduits de son code ; modifiables ensuite dans « Modifier l'emplacement » */
   if (!d.meta.lieuTypeV && typeof lieuAuto === 'function') {
@@ -1371,7 +1334,7 @@ function migrate(d) {
       if (i.statut === 'terminee') {
         if (!i.ks && K.get(i.kksId)) {
           const k = K.get(i.kksId);
-          i.ks = {code: k.code, designation: k.designation, aic: k.aic || ''};
+          i.ks = {code: k.code, designation: k.designation};
         }
         if (!i.ts && Tm.get(i.tacheId)) {
           const t = Tm.get(i.tacheId);

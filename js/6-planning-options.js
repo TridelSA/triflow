@@ -2223,7 +2223,7 @@ OPT.rayons0 = () => {
 };
 OPT.kks = () => {
   const q = norm(S.q.optkks);
-  const rows = db.kks.filter(k => live(k) && (!q || norm(`${k.code} ${k.designation} ${k.aic || ''}`).includes(q))).sort(kksSort);
+  const rows = db.kks.filter(k => live(k) && (!q || norm(`${k.code} ${k.designation}`).includes(q))).sort(kksSort);
   return `<section class="opt-sec"><div class="head"><h2>Équipements (KKS)</h2><div class="tools">${menu(
     [
       ['new-kks', 'Un équipement', 'plus'],
@@ -2239,11 +2239,11 @@ OPT.kks = () => {
 };
 function optKksTable(rows) {
   if (!db.kks.length) return `<div class="pad">${empty('Liste vide', '<p>Ajoutez un repère ou collez la liste de l’usine</p>')}</div>`;
-  return `<div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>Code</th><th>Désignation</th><th>AIC</th></tr></thead><tbody>${rows
+  return `<div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>Code</th><th>Désignation</th></tr></thead><tbody>${rows
     .slice(0, 300)
     .map(
       k =>
-        `<tr data-act="edit-kks" data-id="${k.id}" tabindex="0"><td><span class="kks">${esc(k.code)}</span></td><td>${esc(k.designation)}</td><td>${k.aic ? `<span class="aic">${esc(k.aic)}</span>` : ''}</td></tr>`
+        `<tr data-act="edit-kks" data-id="${k.id}" tabindex="0"><td><span class="kks">${esc(k.code)}</span></td><td>${esc(k.designation)}</td></tr>`
     )
     .join(
       ''

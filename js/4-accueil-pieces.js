@@ -239,7 +239,6 @@ function pieceText(p) {
       p.designation,
       p.fabricant,
       ...(p.fabs || []).flatMap(x => [x.m, x.r]),
-      p.aic,
       p.fournisseur,
       ...(p.fours || []),
       p.refFab,
@@ -250,103 +249,7 @@ function pieceText(p) {
   PTXT.set(p, {k: key, t});
   return t;
 }
-/* Codes AIC : une pièce peut en avoir plusieurs (« 21 HL C1, 10 PU 1 ») ; comparés sans espaces ni casse */
-const aicNorm = c =>
-  String(c || '')
-    .toUpperCase()
-    .replace(/\s+/g, '');
-const aicList = p =>
-  String(p.aic || '')
-    .split(/\s*,\s*/)
-    .filter(Boolean);
-/* Index des codes AIC : code → pièces qui le portent, et l'équipement KKS du même code s'il existe */
-let AICIDX = null;
-function aicIndex() {
-  const key = REV + '|' + (CLOUD.ver || 0);
-  if (AICIDX && AICIDX.k === key && AICIDX.db === db) return AICIDX;
-  const m = new Map();
-  for (const p of db.pieces) {
-    if (!live(p)) continue;
-    for (const c of aicList(p)) {
-      const n = aicNorm(c);
-      if (!m.has(n)) m.set(n, {label: c, ids: [], kks: null});
-      m.get(n).ids.push(p.id);
-    }
-  }
-  for (const k of db.kks) if (live(k) && k.aic && m.has(aicNorm(k.aic))) m.get(aicNorm(k.aic)).kks = k;
-  return (AICIDX = {k: key, db, m});
-}
-/* Rapports d'un code AIC : ceux de l'équipement qui porte ce code, et ceux qui citent un code AIC connu dans leur texte
-   (seuls les codes déjà connus par les pièces ou les équipements sont retenus : pas de faux codes inventés) */
-function aicReports(m) {
-  const known = new Set(m.keys()),
-    byKks = new Map();
-  for (const [n, x] of m) if (x.kks) byKks.set(x.kks.id, n);
-  const RX = /(?<![\w])\d{2}\s?[A-Z]{2,3}\s?[A-Z]?\d{1,2}(?![\w])/g;
-  for (const i of db.interventions) {
-    if (!live(i)) continue;
-    const hit = new Set();
-    if (byKks.has(i.kksId)) hit.add(byKks.get(i.kksId));
-    for (const t of [i.titre, i.travaux, i.constat].join(' ').toUpperCase().match(RX) || []) if (known.has(aicNorm(t))) hit.add(aicNorm(t));
-    for (const n of hit) (m.get(n).ints ||= []).push(i.id);
-  }
-}
-function aicAll() {
-  const idx = aicIndex();
-  if (!idx.withInts) {
-    for (const k of db.kks)
-      if (live(k) && k.aic) {
-        const n = aicNorm(k.aic);
-        if (!idx.m.has(n)) idx.m.set(n, {label: k.aic, ids: [], kks: k});
-      }
-    for (const x of idx.m.values()) x.ints = [];
-    aicReports(idx.m);
-    idx.withInts = true;
-  }
-  return idx.m;
-}
-VIEWS.aic = {
-  shell: () => `<header class="page-head"><h1>Codes AIC</h1></header>
-    ${listPane('aic', 'Code AIC, équipement, pièce…', instTabs())}`,
-  list() {
-    const w = qWords(S.q.aic);
-    const rows = [...aicAll()]
-      .map(([n, x]) => ({n, ...x}))
-      .filter(x => !w.length || w.every(t => norm(`${x.label} ${x.n} ${x.kks ? x.kks.code + ' ' + x.kks.designation : ''}`).includes(t)))
-      .sort((a, b) => coll.compare(a.label, b.label));
-    if (!rows.length)
-      return empty(
-        S.q.aic ? 'Rien ne correspond' : 'Aucun code AIC',
-        '<p>Les codes AIC des pièces et des équipements apparaissent ici</p>'
-      );
-    return `<div class="list-bar"><span class="muted">${nbs(rows.length, 'code AIC', 'codes AIC')}</span></div><div class="aic-rows">${rows
-      .slice(0, 600)
-      .map(
-        x =>
-          `<button class="prow ${S.sel.aic === x.n ? 'sel' : ''}" data-act="select" data-id="${esc(x.n)}"><span class="pm"><span class="pdes mono">${esc(x.label)}</span><span class="pfab">${x.kks ? `${esc(x.kks.designation || '')} <span class="mono">${esc(x.kks.code)}</span>` : '<span class="muted">Pas d’équipement</span>'}</span></span><span class="aic-n"><span>${nbs(x.ids.length, 'pièce', 'pièces')}</span><span>${nbs(x.ints.length, 'rapport', 'rapports')}</span></span></button>`
-      )
-      .join('')}</div>`;
-  },
-  detail() {
-    const x = S.sel.aic && aicAll().get(S.sel.aic);
-    if (!x) return placeholder('tag', 'Choisissez un code AIC');
-    const ps = x.ids.map(getPiece).filter(Boolean),
-      ints = x.ints
-        .map(getInt)
-        .filter(Boolean)
-        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    return `<div class="pv-top"><div><h2 class="pd-title mono">${esc(x.label)}</h2><p class="pv-meta">Code AIC</p></div></div>
-      <section class="pv-sec"><h3>Équipement</h3>${x.kks ? `<div class="pv-k">${kksTag(x.kks)}<span>${esc(x.kks.designation || '')}</span></div>` : '<p class="empty-line">Aucun équipement ne porte ce code</p>'}</section>
-      <section class="pv-sec"><h3>${nbs(ps.length, 'pièce', 'pièces')}</h3>${
-        ps.length
-          ? `<ul class="bp-list">${ps.map(p => `<li><button data-act="goto" data-view="pieces" data-id="${p.id}"><span class="bp-q in">${num(dispo(p))}</span><span class="bp-t">${esc(p.designation)}</span><span class="bp-d mono">${esc(p.ref)}</span></button></li>`).join('')}</ul>`
-          : '<p class="empty-line">Aucune pièce</p>'
-      }</section>
-      <section class="pv-sec"><h3>${nbs(ints.length, 'rapport', 'rapports')}</h3>${ints.length ? intTable(ints.slice(0, 50)) : '<p class="empty-line">Aucun rapport</p>'}</section>`;
-  }
-};
-/* Onglets Installation · Codes AIC */
-/* Onglets Pièces | Emplacements (en tête de la liste, comme Installation | Codes AIC) */
+/* Onglets Pièces | Emplacements (en tête de la liste) */
 const stockTabs = () =>
   `<div class="ttabs inst-tabs" role="tablist"><button role="tab" data-act="nav" data-view="pieces" aria-selected="${S.view === 'pieces'}">Pièces</button><button role="tab" data-act="nav" data-view="lieux" aria-selected="${S.view === 'lieux'}">Emplacements</button></div>`;
 /* Téléphone : les étagères dessinées en tête de la liste des emplacements (menu des rangées, ‹ ›, appui long pour ouvrir) */
@@ -372,53 +275,6 @@ function etgMobHTML() {
     })
     .join('');
   return `<div class="etg-mob"><div class="fbar">${fmenu('Rangée', cur ? `${esc(etgName(cur))} · ${esc(cur.salle)}` : 'la plus remplie', [], groups, 'fm-salles')}</div>${etagereHTML('Appui long sur une caisse pour l’ouvrir')}</div>`;
-}
-const instTabs = () =>
-  `<div class="ttabs inst-tabs" role="tablist"><button role="tab" data-act="nav" data-view="kks" aria-selected="${S.view === 'kks'}">Équipements (KKS)</button><button role="tab" data-act="nav" data-view="aic" aria-selected="${S.view === 'aic'}">Codes AIC</button></div>`;
-/* Choisir un code AIC : tous les codes, avec le nombre de pièces et l'équipement correspondant ; recherche en haut */
-function aicDialog() {
-  const all = [...aicIndex().m].map(([n, x]) => ({n, ...x})).sort((a, b) => b.ids.length - a.ids.length || coll.compare(a.label, b.label));
-  dialog({
-    title: 'Pièces par code AIC',
-    saveLabel: 'Fermer',
-    info: true,
-    body: `<input class="aic-q" type="search" placeholder="Chercher un code AIC ou un équipement…" aria-label="Chercher un code AIC" autocomplete="off"><div class="aic-l" data-aicl></div>`,
-    onOpen(f, d) {
-      const q = $('.aic-q', d),
-        draw = () => {
-          const w = qWords(q.value),
-            hits = all
-              .filter(
-                x =>
-                  !w.length ||
-                  w.every(t => norm(x.label + ' ' + x.n + ' ' + (x.kks ? x.kks.code + ' ' + x.kks.designation : '')).includes(t))
-              )
-              .slice(0, 200);
-          $('[data-aicl]', d).innerHTML = hits.length
-            ? hits
-                .map(
-                  x =>
-                    `<button type="button" class="sysp-k" data-aicpick="${esc(x.n)}" data-label="${esc(x.label)}"><b class="code">${esc(x.label)}</b><span class="t">${x.kks ? `${esc(x.kks.designation || x.kks.code)} <span class="muted mono">${esc(x.kks.code)}</span>` : '<span class="muted">—</span>'}</span><span class="cnt">${nbs(x.ids.length, 'pièce', 'pièces')}</span>${icon('chev')}</button>`
-                )
-                .join('')
-            : `<p class="muted">${all.length ? 'Aucun code ne correspond.' : 'Aucune pièce n’a encore de code AIC.'}</p>`;
-        };
-      q.addEventListener('input', draw);
-      d.addEventListener('click', e => {
-        const b = e.target.closest('[data-aicpick]');
-        if (!b) return;
-        S.paic = b.dataset.aicpick;
-        S.paicL = b.dataset.label;
-        S.sel.pieces = null;
-        d.close();
-        fillList();
-        fillDetail();
-      });
-      draw();
-      setTimeout(() => q.focus(), 30);
-    },
-    onSave() {}
-  });
 }
 /* Pièces rangées par installation : système KKS (H, HL, HLA) et équipement → pièces liées. Gardé tant que rien ne change. */
 function pkIndex() {
@@ -536,7 +392,7 @@ function pTreeHTML(total) {
   }
   return h + '</div>';
 }
-/* Au-dessus de la liste : ce qu'on regarde (installation, emplacement, code AIC, tout) et « ‹ Parcourir » pour revenir */
+/* Au-dessus de la liste : ce qu'on regarde (installation, emplacement, tout) et « ‹ Parcourir » pour revenir */
 function pCrumbHTML() {
   let t = '';
   if (S.pnav.startsWith('k:')) {
@@ -548,7 +404,6 @@ function pCrumbHTML() {
     t = S.ploc.endsWith('*')
       ? `<b class="code">${esc(S.ploc.slice(0, S.ploc.lastIndexOf(' / ')))}</b>Rangée ${esc(S.ploc.slice(S.ploc.lastIndexOf(' / ') + 3, -1))}`
       : `<b class="code">${esc(S.ploc)}</b>${(n => (n && n !== S.ploc ? esc(n) : ''))(S.ploc.includes(' / ') ? '' : locIndex().salleName(S.ploc))}`;
-  else if (S.paic) t = `Code AIC <b class="code">${esc(S.paicL || S.paic)}</b>`;
   else if (S.pall) t = 'Toutes les pièces';
   else return '';
   return `<div class="pcrumb"><button class="link" data-act="pt-home">${icon('chev')}Parcourir</button><span class="t">${t}</span></div>`;
@@ -578,7 +433,6 @@ function filteredPieces() {
       const t = pieceText(p);
       return words.every(w => t.includes(w));
     });
-  if (S.paic) rows = rows.filter(p => aicList(p).some(c => aicNorm(c) === S.paic));
   if (S.pnav) {
     const ix = pkIndex(),
       set = S.pnav.startsWith('k:') ? ix.byK.get(S.pnav.slice(2)) : ix.bySys.get(S.pnav.slice(2));
@@ -614,7 +468,7 @@ VIEWS.pieces = {
 
     const phone = matchMedia('(max-width: 760px)').matches;
     /* Ordinateur et tablette : sans recherche ni choix, la liste devient « Parcourir » (installation puis emplacements) */
-    if (!S.arch.pieces && !phone && !S.pall && !S.q.pieces && !S.paic && !S.ploc && !S.pnav) return pTreeHTML(rows.length);
+    if (!S.arch.pieces && !phone && !S.pall && !S.q.pieces && !S.ploc && !S.pnav) return pTreeHTML(rows.length);
     const chips = S.arch.pieces ? '' : pCrumbHTML();
     if (!rows.length)
       return (
@@ -636,7 +490,7 @@ VIEWS.pieces = {
       .map(([v, t]) => `<option value="${v}" ${S.psort === v ? 'selected' : ''}>${t}</option>`)
       .join('')}</select></label></span></div>`;
     /* Téléphone : l'onglet Pièces ouvre l'accueil « Le magasin » ; la liste vient avec une recherche, un filtre ou « Toutes les pièces » */
-    if (!S.arch.pieces && !S.pall && !S.q.pieces && !S.paic && !S.ploc && !S.pnav && phone) {
+    if (!S.arch.pieces && !S.pall && !S.q.pieces && !S.ploc && !S.pnav && phone) {
       /* une pièce ouverte : la liste est cachée, on ne dessine pas l'accueil derrière (le film du rayon saccadait) */
       if (S.sel.pieces && getPiece(S.sel.pieces)) return '';
       return `<button class="btn ph-all" data-act="pall">${icon('box')}Toutes les pièces <span class="muted">${num(rows.length)}</span></button>${piecesHome(true)}`;
@@ -784,7 +638,7 @@ function pieceInfoHTML(p, ks) {
     fabs = [{m: p.fabricant, r: p.refFab}, ...(p.fabs || [])].filter(x => x.m || x.r),
     known = new Set(fabs.map(f => k(f.m)).filter(Boolean)),
     fours = [p.fournisseur, ...(p.fours || []), ...n.fours].filter(x => x && !known.has(k(x)) && known.add(k(x))),
-    row = (l, html, cls = '') => (html ? `<dt${cls && ` class="${cls}-dt"`}>${l}</dt><dd${cls && ` class="${cls}-dd"`}>${html}</dd>` : '');
+    row = (l, html) => (html ? `<dt>${l}</dt><dd>${html}</dd>` : '');
   const html = [
     row(
       fabs.length > 1 ? 'Fabricants' : 'Fabricant',
@@ -796,20 +650,7 @@ function pieceInfoHTML(p, ks) {
       ks.map(x => `<span class="pi-k">${kksTag(x)}<span>${esc(x.designation)}</span></span>`).join('')
     ),
     ...n.rows.map(([l, v]) => row(esc(l), esc(v))),
-    row('Autre remarque', n.rem.map(esc).join('\n')),
-    row(
-      'Ancien code AIC',
-      p.aic
-        ? aicList(p)
-            .map(c => {
-              const x = aicIndex().m.get(aicNorm(c)),
-                o = x ? x.ids.length - 1 : 0;
-              return `<span class="aic-row"><button class="aic-b mono" data-act="paic-set" data-v="${esc(aicNorm(c))}" data-label="${esc(c)}" title="Toutes les pièces de ce code AIC">${esc(c)}</button>${o ? `<span class="muted">· ${nbs(o, 'autre pièce', 'autres pièces')}</span>` : ''}${x?.kks && !p.kks.includes(x.kks.id) ? ` <span class="muted">· équipement</span> ${kksTag(x.kks)}` : ''}</span>`;
-            })
-            .join('')
-        : '',
-      'aic'
-    )
+    row('Autre remarque', n.rem.map(esc).join('\n'))
   ].join('');
   return html ? `<section class="pv-sec"><h3>Informations</h3><dl class="pd-info pd-fiche">${html}</dl></section>` : '';
 }
@@ -1209,10 +1050,6 @@ VIEWS.lieux = {
     if (!l) return etagereHTML('Choisissez un emplacement');
     const s = getSalle(l.salleId),
       items = contentsOf(l.id);
-    const parts = [
-      ...(s?.code ? [esc(s.code)] : [`Bâtiment ${esc(s?.batiment || 'E')}`, `étage ${esc(s?.etage)}`, `local ${esc(s?.numero)}`]),
-      ...pathOf(l).map(esc)
-    ].join(' › ');
     const withStock = items.filter(x => x.qte > 0);
     if (s?.statut)
       return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour</button><div class="d-head"><div class="d-title"><span>${plate(l, false).replace('class="stat"', 'class="stat big"')}</span><h2>Hors magasin</h2><p class="muted">Les pièces ici ne sont pas en stock : elles sont ${esc(salleCode(s).toLowerCase())}${pathOf(l).length ? ' (' + esc(pathOf(l).join(' › ')) + ')' : ''}. Pour les remettre en magasin, faites un « Déplacer » vers un emplacement physique.</p></div>
@@ -1224,7 +1061,18 @@ VIEWS.lieux = {
         .join('')}</div></div>
       <section class="block"><h3>Pièces concernées</h3>${items.length ? `<div class="tbl-wrap"><table class="tbl compact"><tbody>${items.map(x => `<tr data-act="goto" data-view="pieces" data-id="${x.p.id}" tabindex="0"><td><span class="ref">${esc(x.p.ref)}</span> ${esc(x.p.designation)}</td><td class="num qty">${num(x.qte)} <span class="muted">${esc(x.p.unite)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-line">Aucune pièce</p>'}</section>
       ${statutHTML(l)}`;
-    return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour</button><div class="d-head"><div class="d-title"><span><span class="plate big">${esc(lieuCode(l))}</span></span><h2>${esc(s?.nom || '')}</h2><p class="muted">${parts}</p>${(k => (k.meuble || k.rang ? `<p class="lieu-kind">${[MEUBLES.find(x => x[0] === k.meuble)?.[1], RANGS.find(x => x[0] === k.rang)?.[1]?.toLowerCase()].filter(Boolean).join(' · ')}</p>` : ''))(lieuKind(l))}</div>
+    const e = etgLieuParts(l),
+      k = lieuKind(l),
+      code = lieuCode(l),
+      sub = [
+        s?.nom && !code.includes(s.nom) ? s.nom : '',
+        ...(e && !e.x.gen
+          ? [code.includes(etgName(e.R)) ? '' : etgName(e.R), etgWords(e.x)]
+          : [MEUBLES.find(x => x[0] === k.meuble)?.[1], RANGS.find(x => x[0] === k.rang)?.[1]?.toLowerCase()])
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour</button><div class="d-head"><div class="d-title"><span><span class="plate big">${esc(code)}</span></span>${sub ? `<p class="lieu-sub">${esc(sub)}</p>` : ''}</div>
       <div class="d-actions"><button class="btn primary" data-act="labels-here" data-id="${l.id}" ${withStock.length ? '' : 'disabled'}>${icon('qr')}Étiquettes du matériel (${withStock.length})</button>
         <button class="btn" data-act="edit-lieu" data-id="${l.id}">${icon('edit')}Modifier</button>${[
           ['edit-salle', 'Modifier le local', 'home', {id: l.salleId}],
@@ -1233,8 +1081,9 @@ VIEWS.lieux = {
         ]
           .map(x => toolBtn(x))
           .join('')}</div></div>
-      <section class="block"><h3>Rangé ici</h3>${items.length ? `<div class="tbl-wrap"><table class="tbl compact"><tbody>${items.map(x => `<tr data-act="goto" data-view="pieces" data-id="${x.p.id}" tabindex="0"><td><span class="ref">${esc(x.p.ref)}</span> ${esc(x.p.designation)}</td><td class="num qty">${num(x.qte)} <span class="muted">${esc(x.p.unite)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-line">Emplacement vide</p>'}</section>
-      ${etgLieuHTML(l)}
+      <section class="pv-card pv-etg lieu-etg${e ? '' : ' nofig'}"><div class="pv-c1"><span class="pv-kl">${items.length ? `Rangé ici · ${nbs(items.length, 'pièce', 'pièces')}` : 'Emplacement vide'}</span>
+        ${items.length ? `<ul class="lieu-l">${items.map(x => `<li><button data-act="goto" data-view="pieces" data-id="${x.p.id}"><span class="pv-sw"><b>${esc(x.p.designation)}</b><small class="mono">${esc(x.p.ref)}</small></span><span class="pv-q">${num(x.qte)}<small>${esc(x.p.unite || 'pce')}</small></span></button></li>`).join('')}</ul>` : ''}</div>
+        ${e ? `<div class="pv-c2">${e.stage}</div>` : ''}</section>
       ${l.note ? `<section class="block"><h3>Note</h3><p class="pre">${esc(l.note)}</p></section>` : ''}`;
   }
 };
