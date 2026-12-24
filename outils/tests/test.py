@@ -473,7 +473,8 @@ async def main():
         await pg.evaluate("tx(() => { delete db.reglages.nacelles; }); go('planning')"); await pg.wait_for_timeout(300)
         await pg.wait_for_timeout(400); await pg.evaluate("render()"); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("document.querySelectorAll('.wkgrid thead .pth-wx svg').length >= 5 && !document.querySelector('.pwx') && !/idéal|Bons jours/i.test($('.wkgrid thead').textContent) && !!document.querySelector('.pmh em svg')"), 'planning : météo de Lausanne dans les titres des jours, sans bande à part ni avis')
-        ok(await pg.evaluate("(() => { const w = S.pweek, h = m => { S.pweek = m; render(); const t = document.querySelector('.wkgrid thead'); return [t.innerHTML, t.querySelectorAll('.pth-wx').length, t.querySelectorAll('.pth-t small').length, [...t.querySelectorAll('.pth-t small')].map(x => getComputedStyle(x, '::after').content).join()]; }; const a = h('2026-11-09'), b = h('2026-11-23'); S.pweek = w; render(); return (!/null|undefined|NaN/.test(a[0] + b[0]) && a[1] === 5 && a[2] === 4 && b[1] === 5 && b[2] === 5 && !/tendance/.test(b[3])) || [a.slice(1), b.slice(1)]; })()") is True, 'météo du planning : ni « null % » ni le mot « tendance » dans les titres des jours')
+        ok(await pg.evaluate("(() => { const w = S.pweek, h = m => { S.pweek = m; render(); const t = document.querySelector('.wkgrid thead'); return [t.innerHTML, t.querySelectorAll('.pth-wx').length, t.querySelectorAll('.pth-t small').length, [...t.querySelectorAll('.pth-t small')].map(x => getComputedStyle(x, '::after').content).join()]; }; const a = h('2026-11-09'), b = h('2026-11-23'); S.pweek = w; render(); return (!/null|undefined|NaN/.test(a[0] + b[0]) && a[1] === 5 && a[2] === 5 && b[1] === 5 && b[2] === 5 && !/tendance/.test(b[3])) || [a.slice(1), b.slice(1)]; })()") is True, 'météo du planning : un % chaque jour (trou comblé par la longue durée), ni « null % » ni le mot « tendance » dans les titres des jours')
+        ok(await pg.evaluate("(async () => { const g = omGet, av = PREV, tv = TEND, h = prevOf('2026-11-12').pp; let n = 0; omGet = async u => { n++; const d = structuredClone(await g(u)); if (/forecast_days=16/.test(u)) d.temperature_2m_max = d.temperature_2m_max.map(x => x + 7); return d; }; await loadPrev(); const a = n; PREV = {...PREV, at: Date.now() - 2 * 3600e3}; await loadPrev(); const b = n, m = prevOf('2026-11-12').max - av.days['2026-11-12'].max; omGet = async () => { n++; throw new Error('limite'); }; PREV = {...PREV, at: 1}; TEND = {...TEND, at: 1}; await loadPrev(); await loadPrev(); const r = [h === 69, a === 0, b === 2, m === 7, n === b + 2, prevOf('2026-11-12').pp === 69]; omGet = g; PREV = av; TEND = tv; prevTry = 0; omSave('tf-prev3', av); omSave('tf-tend', tv); render(); return r.every(Boolean) || r; })()") is True, 'météo : relue au bout d’une heure, changements affichés ; service en panne = dernière prévision gardée, sans insister')
         ok(await pg.evaluate("(() => { const a = prevOf(isoAdd('2026-11-04', 10)), b = prevOf(isoAdd('2026-11-04', 24)); return !!a && !a.t && !!b && b.t === 1 && b.code === 61 && b.pp === 69; })()"), 'météo : au-delà de 16 jours, la tendance (pluie probable) prend le relais')
         ok(await pg.evaluate("(() => { const a = prevOf('2026-11-04'), f = prevOf('2026-11-09'); return !!a && a.ms === 1 && a.max === 13 && !!f && !f.ms && f.max === 12; })()"), 'météo : les 5 premiers jours viennent du modèle de MétéoSuisse, ensuite le modèle mondial')
         ok(await pg.evaluate("!document.querySelector('.wkgrid th.pn .pav')"), 'planning : noms sans pastille d’initiales')
@@ -1304,15 +1305,15 @@ async def main():
         ok(await pg.evaluate("!CLOUD.loading && !document.querySelector('.loadcard') && db.pieces.length > 0"), 'nouveau poste : données affichées une fois chargées')
         await pg.evaluate("localStorage.removeItem('__slow')")
         # Réseau pas prêt à l'arrivée (PC qui sort de veille) : rien d'annoncé si ça revient vite ; sinon rebranchement tout seul
-        await pg.evaluate("localStorage.setItem('__netdown', Date.now() + 2500)"); await pg.reload()
+        await pg.evaluate("localStorage.setItem('__netdown', 3000)"); await pg.reload()
         await pg.wait_for_function("typeof CLOUD === 'object' && CLOUD.on"); etats = []
-        for _ in range(25):
+        for _ in range(38):
             etats.append(await pg.evaluate("[CLOUD.state, !!CLOUD.offline, /réseau|ne répond/.test(document.querySelector('#toast')?.textContent || '')].join()")); await pg.wait_for_timeout(200)
         ok(etats[-1] == 'ok,false,false' and all(',false,false' in x and 'offline' not in x for x in etats), f'arrivée avec un réseau lent : jamais « hors ligne », connecté tout seul ({sorted(set(etats))})')
-        await pg.evaluate("localStorage.setItem('__netdown', Date.now() + 8000)"); await pg.reload()
+        await pg.evaluate("localStorage.setItem('__netdown', 11000)"); await pg.reload()
         await pg.wait_for_function("typeof CLOUD === 'object' && CLOUD.netOff", timeout=12000)
         ok(await pg.evaluate("CLOUD.state === 'offline' && db.pieces.length > 0 && !document.querySelector('#gate form')"), 'réseau vraiment coupé : annoncé, la page reste utilisable')
-        await pg.evaluate("netOk = async () => Date.now() > +localStorage.getItem('__netdown')")
+        await pg.evaluate("netOk = async () => performance.now() > +localStorage.getItem('__netdown')")
         try: await pg.wait_for_function("CLOUD.state === 'ok' && !CLOUD.offline && !CLOUD.netOff", timeout=20000); revenu = True
         except Exception: revenu = False
         ok(revenu, 'réseau revenu : TriFlow se rebranche tout seul, sans actualiser')

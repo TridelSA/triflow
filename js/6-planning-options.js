@@ -402,100 +402,132 @@ const clashTxt = o => {
   return `${esc(persName(getPers(o.x.who)))} · ${DAYN[(new Date(o.x.date + 'T12:00:00').getDay() + 6) % 7] || ''} ${fmtD(o.x.date)} (${esc((PCODE[o.c] || [o.c])[0])}) : ${esc(t ? t.titre : o.x.text || '')}`;
 };
 /* ---------- Météo de la semaine (Lausanne) : pour choisir les bons jours pour les travaux dehors ---------- */
+/* Tenue à jour toute seule : prévision relue toutes les heures, longue durée toutes les 6 h (elle n'est recalculée qu'une fois par jour),
+   aussi quand la page reste ouverte. Service en panne ou limité : on garde la dernière prévision reçue, nouvel essai 10 min après. */
 let PREV = null,
-  prevBusy = false;
-async function loadPrev() {
-  if (prevBusy || (PREV && Date.now() - PREV.at < 3 * 3600e3)) return;
+  TEND = null, // longue durée : {at, days: {date: {max, min, pp, mm}}}
+  prevBusy = false,
+  prevTry = 0;
+const OM_JOUR = 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max';
+const OM_LIEU = 'latitude=46.52&longitude=6.63&timezone=Europe%2FZurich';
+async function omGet(u) {
+  const r = await fetch(u),
+    j = await r.json();
+  if (!j.daily) throw new Error(j.reason || 'météo indisponible');
+  return j.daily;
+}
+const omKeep = k => {
   try {
-    const c = JSON.parse(localStorage.getItem('tf-prev2') || 'null');
-    if (c && Date.now() - c.at < 3 * 3600e3) {
-      PREV = c;
-      return;
-    }
+    return JSON.parse(localStorage.getItem(k) || 'null');
+  } catch (e) {
+    return null;
+  }
+};
+const omSave = (k, v) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
   } catch (e) {}
-  prevBusy = true;
+};
+/* Au-delà de 16 jours : tendance (51 calculs de la prévision saisonnière, jusqu'à 5 semaines), moins sûre */
+async function loadTend() {
+  TEND = TEND || omKeep('tf-tend');
+  if (TEND && Date.now() - TEND.at < 6 * 3600e3) return;
   try {
-    const r = await fetch(
-      'https://api.open-meteo.com/v1/forecast?latitude=46.52&longitude=6.63&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max&timezone=Europe%2FZurich&forecast_days=16'
+    const T = await omGet(
+      `https://seasonal-api.open-meteo.com/v1/seasonal?${OM_LIEU}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&forecast_days=35`
     );
-    const j = await r.json(),
-      D = j.daily,
+    const med = a => (a.sort((x, y) => x - y), a[a.length >> 1]),
+      ks = Object.keys(T).filter(k => k.startsWith('temperature_2m_max')),
       days = {};
-    D.time.forEach((t, i) => {
-      if (D.weather_code[i] == null || D.temperature_2m_max[i] == null) return;
-      days[t] = {
-        code: D.weather_code[i],
-        max: D.temperature_2m_max[i],
-        min: D.temperature_2m_min[i],
-        pp: D.precipitation_probability_max[i],
-        mm: D.precipitation_sum[i],
-        wind: D.wind_speed_10m_max[i]
-      };
+    T.time.forEach((t, i) => {
+      const pick = f => ks.map(k => T[k.replace('temperature_2m_max', f)]?.[i]).filter(v => v != null),
+        mx = pick('temperature_2m_max'),
+        mn = pick('temperature_2m_min'),
+        pr = pick('precipitation_sum');
+      if (!mx.length || !mn.length || !pr.length) return;
+      days[t] = {max: med(mx), min: med(mn), pp: Math.round((pr.filter(v => v >= 1).length / pr.length) * 100), mm: med(pr)};
     });
+    TEND = {at: Date.now(), days};
+    omSave('tf-tend', TEND);
+  } catch (e) {}
+}
+/* Jours sans prévision = la tendance (t:1) ; jours où le service ne donne pas le risque de pluie (les 2 derniers des 16) =
+   celui de la longue durée : jamais de trou d'un jour à l'autre (demande de Thomas, décembre 2026) */
+function prevFill(days, tend) {
+  const out = {...days};
+  for (const [t, w] of Object.entries(tend || {}))
+    if (!out[t]) out[t] = {code: w.pp >= 60 ? (w.max <= 1 ? 73 : 61) : w.pp >= 35 ? 3 : 2, ...w, wind: null, t: 1};
+    else if (out[t].pp == null) out[t] = {...out[t], pp: w.pp};
+  return out;
+}
+async function loadPrev() {
+  if (!PREV) PREV = omKeep('tf-prev3');
+  const old = PREV && Date.now() - PREV.at >= 3600e3;
+  if (prevBusy || (PREV && !old) || (prevTry && Date.now() - prevTry < 600e3)) return;
+  prevBusy = true;
+  prevTry = Date.now();
+  const avant = JSON.stringify(PREV?.days || null);
+  try {
+    let days = {},
+      ok = false;
+    try {
+      const D = await omGet(`https://api.open-meteo.com/v1/forecast?${OM_LIEU}&daily=${OM_JOUR}&forecast_days=16`);
+      D.time.forEach((t, i) => {
+        if (D.weather_code[i] == null || D.temperature_2m_max[i] == null) return;
+        days[t] = {
+          code: D.weather_code[i],
+          max: D.temperature_2m_max[i],
+          min: D.temperature_2m_min[i],
+          pp: D.precipitation_probability_max[i],
+          mm: D.precipitation_sum[i],
+          wind: D.wind_speed_10m_max[i]
+        };
+      });
+      ok = true;
+    } catch (e) {
+      days = PREV?.days || {};
+    }
     /* Les 5 premiers jours : le modèle de MétéoSuisse (ICON-CH2, maillage de 2 km, fait pour le relief suisse), plus juste que le modèle
        mondial (demande de Thomas, décembre 2026) ; au-delà, le modèle mondial et la tendance */
-    try {
-      const M = (
-        await (
-          await fetch(
-            'https://api.open-meteo.com/v1/forecast?latitude=46.52&longitude=6.63&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max&timezone=Europe%2FZurich&forecast_days=6&models=meteoswiss_icon_ch2'
-          )
-        ).json()
-      ).daily;
-      M.time.forEach((t, i) => {
-        if (M.weather_code[i] == null || M.temperature_2m_max[i] == null) return;
-        days[t] = {
-          code: M.weather_code[i],
-          max: M.temperature_2m_max[i],
-          min: M.temperature_2m_min[i],
-          pp: M.precipitation_probability_max[i] ?? days[t]?.pp ?? null,
-          mm: M.precipitation_sum[i] ?? days[t]?.mm ?? 0,
-          wind: M.wind_speed_10m_max[i] ?? days[t]?.wind ?? null,
-          ms: 1
-        };
-      });
-    } catch (e) {}
-    // Au-delà de 16 jours : tendance (51 calculs de la prévision saisonnière, jusqu'à 5 semaines), moins sûre, marquée t:1
-    try {
-      const T = (
-        await (
-          await fetch(
-            'https://seasonal-api.open-meteo.com/v1/seasonal?latitude=46.52&longitude=6.63&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Europe%2FZurich&forecast_days=35'
-          )
-        ).json()
-      ).daily;
-      const med = a => (a.sort((x, y) => x - y), a[a.length >> 1]),
-        ks = Object.keys(T).filter(k => k.startsWith('temperature_2m_max'));
-      T.time.forEach((t, i) => {
-        if (days[t]) return;
-        const pick = f => ks.map(k => T[k.replace('temperature_2m_max', f)]?.[i]).filter(v => v != null),
-          mx = pick('temperature_2m_max'),
-          mn = pick('temperature_2m_min'),
-          pr = pick('precipitation_sum');
-        if (!mx.length) return;
-        const pp = Math.round((pr.filter(v => v >= 1).length / Math.max(1, pr.length)) * 100),
-          max = med(mx);
-        days[t] = {
-          code: pp >= 60 ? (max <= 1 ? 73 : 61) : pp >= 35 ? 3 : 2,
-          max,
-          min: med(mn),
-          pp,
-          mm: pr.length ? med(pr) : 0,
-          wind: null,
-          t: 1
-        };
-      });
-    } catch (e) {}
-    PREV = {at: Date.now(), days};
-    try {
-      localStorage.setItem('tf-prev2', JSON.stringify(PREV));
-    } catch (e) {}
-    if (S.view === 'planning' || S.view === 'accueil') render();
-  } catch (e) {
+    if (ok)
+      try {
+        const M = await omGet(
+          `https://api.open-meteo.com/v1/forecast?${OM_LIEU}&daily=${OM_JOUR}&forecast_days=6&models=meteoswiss_icon_ch2`
+        );
+        M.time.forEach((t, i) => {
+          if (M.weather_code[i] == null || M.temperature_2m_max[i] == null) return;
+          days[t] = {
+            code: M.weather_code[i],
+            max: M.temperature_2m_max[i],
+            min: M.temperature_2m_min[i],
+            pp: M.precipitation_probability_max[i] ?? days[t]?.pp ?? null,
+            mm: M.precipitation_sum[i] ?? days[t]?.mm ?? 0,
+            wind: M.wind_speed_10m_max[i] ?? days[t]?.wind ?? null,
+            ms: 1
+          };
+        });
+      } catch (e) {}
+    await loadTend();
+    days = prevFill(days, TEND?.days);
+    if (!Object.keys(days).length) return;
+    PREV = {at: ok ? Date.now() : PREV?.at || 0, days};
+    if (ok) {
+      prevTry = 0;
+      omSave('tf-prev3', PREV);
+    }
+    // affiché seulement si quelque chose a changé, sans déranger une case ou une fenêtre ouverte
+    if (JSON.stringify(days) !== avant && ['planning', 'accueil'].includes(S.view)) {
+      const go = () => (document.querySelector('dialog[open], .pinl') ? setTimeout(go, 2000) : render());
+      go();
+    }
   } finally {
     prevBusy = false;
   }
 }
+/* Page laissée ouverte : la météo suit toute seule (la demande ne part que si la dernière a plus d'une heure) */
+const prevLive = () => !document.hidden && ['planning', 'accueil'].includes(S.view) && loadPrev();
+setInterval(prevLive, 5 * 60000);
+document.addEventListener('visibilitychange', prevLive);
 /* Risque de pluie : rien d'écrit quand le service ne le donne pas (sinon « null % ») */
 const wxPct = w => (w.pp == null ? '' : `${w.pp} %`);
 const prevOf = iso => PREV?.days?.[iso] || null;

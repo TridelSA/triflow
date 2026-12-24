@@ -242,7 +242,7 @@ function motDialog() {
 /* ---------- La météo d'aujourd'hui (Lausanne) ---------- */
 function wxToday() {
   if (typeof prevOf !== 'function') return '';
-  if (!PREV) loadPrev();
+  loadPrev();
   const w = prevOf(todayISO());
   return w
     ? `<span class="hw" title="Météo à Lausanne aujourd’hui">${wxIcon(w.code, 30)}<b>${Math.round(w.max)}°</b><span>${Math.round(w.min)}° · ${esc(WX_L[wxKind(w.code)])}${w.pp >= 30 ? ` · pluie ${w.pp} %` : ''}</span></span>`

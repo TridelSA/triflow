@@ -9,7 +9,7 @@ window.__srv = window.__srv || {rows:new Map(), handlers:[], session:null, rpcCa
   window.supabase = {createClient(){ return {
     auth:{
       async getSession(){ return {data:{session:S.session}}; },
-      async getUser(){ if (Date.now() < +(localStorage.getItem('__netdown') || 0)) return {data:{user:null}, error:{name:'AuthRetryableFetchError', status:0, message:'Load failed'}}; return {data:{user:S.session ? S.session.user : null}}; },
+      async getUser(){ if (performance.now() < +(localStorage.getItem('__netdown') || 0)) /* ms depuis l'ouverture (l'heure du test est figée) */ return {data:{user:null}, error:{name:'AuthRetryableFetchError', status:0, message:'Load failed'}}; return {data:{user:S.session ? S.session.user : null}}; },
       async signInWithPassword({email, password}){ if (password !== 'secret') return {error:{message:'Invalid login credentials'}}; S.session = {user:{email, id:'u1'}}; localStorage.setItem('__mocksess', JSON.stringify(S.session)); return {data:{}, error:null}; },
       async signOut(){ S.session = null; localStorage.removeItem('__mocksess'); },
       async signUp({email, password}){ (S.mails = S.mails || []).push(['signup', email]); return {data:{}, error:null}; },
