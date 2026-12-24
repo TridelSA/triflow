@@ -422,6 +422,7 @@ async function loadPrev() {
       D = j.daily,
       days = {};
     D.time.forEach((t, i) => {
+      if (D.weather_code[i] == null || D.temperature_2m_max[i] == null) return;
       days[t] = {
         code: D.weather_code[i],
         max: D.temperature_2m_max[i],
@@ -447,7 +448,7 @@ async function loadPrev() {
           code: M.weather_code[i],
           max: M.temperature_2m_max[i],
           min: M.temperature_2m_min[i],
-          pp: M.precipitation_probability_max[i] ?? days[t]?.pp ?? 0,
+          pp: M.precipitation_probability_max[i] ?? days[t]?.pp ?? null,
           mm: M.precipitation_sum[i] ?? days[t]?.mm ?? 0,
           wind: M.wind_speed_10m_max[i] ?? days[t]?.wind ?? null,
           ms: 1
@@ -495,6 +496,8 @@ async function loadPrev() {
     prevBusy = false;
   }
 }
+/* Risque de pluie : rien d'écrit quand le service ne le donne pas (sinon « null % ») */
+const wxPct = w => (w.pp == null ? '' : `${w.pp} %`);
 const prevOf = iso => PREV?.days?.[iso] || null;
 /* Type de temps d'après le code météo (WMO) */
 const wxKind = c =>
@@ -703,7 +706,7 @@ VIEWS.planning = {
               .join('<br>')}${l.length > 6 ? `<br>et ${nbs(l.length - 6, 'autre', 'autres')}` : ''}</span></div></div>`
           : '';
       })()}
-      <div class="pwrap ${S.pside ? '' : 'noside'}"><div class="wkgrid-wrap"><table class="wkgrid"><thead><tr><th class="ppc"></th><th></th>${days.map((d, i) => `<th class="${d === today ? 'today' : ''}"><span class="pth"><span class="pth-d">${DAYN[i]}<small>${+d.slice(8)}.${d.slice(5, 7)}</small></span>${prevOf(d) ? `<span class="pth-wx" title="${prevOf(d).t ? 'Tendance, moins sûre · ' : ''}${esc(WX_L[wxKind(prevOf(d).code)])} · pluie ${prevOf(d).pp} %${prevOf(d).wind != null ? ` · vent ${Math.round(prevOf(d).wind)} km/h` : ''}"${prevOf(d).t ? ' data-t="1"' : ''}>${wxIcon(prevOf(d).code, 26)}<span class="pth-t"><span><b>${Math.round(prevOf(d).max)}°</b> ${Math.round(prevOf(d).min)}°</span><small>${prevOf(d).pp} %</small></span></span>` : ''}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${S.pside ? planSideHTML(days, ppl) : ''}</div>
+      <div class="pwrap ${S.pside ? '' : 'noside'}"><div class="wkgrid-wrap"><table class="wkgrid"><thead><tr><th class="ppc"></th><th></th>${days.map((d, i) => `<th class="${d === today ? 'today' : ''}"><span class="pth"><span class="pth-d">${DAYN[i]}<small>${+d.slice(8)}.${d.slice(5, 7)}</small></span>${prevOf(d) ? `<span class="pth-wx" title="${prevOf(d).t ? 'Tendance, moins sûre · ' : ''}${esc(WX_L[wxKind(prevOf(d).code)])}${wxPct(prevOf(d)) && ` · pluie ${wxPct(prevOf(d))}`}${prevOf(d).wind != null ? ` · vent ${Math.round(prevOf(d).wind)} km/h` : ''}"${prevOf(d).t ? ' data-t="1"' : ''}>${wxIcon(prevOf(d).code, 26)}<span class="pth-t"><span><b>${Math.round(prevOf(d).max)}°</b> ${Math.round(prevOf(d).min)}°</span>${wxPct(prevOf(d)) && `<small>${wxPct(prevOf(d))}</small>`}</span></span>` : ''}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${S.pside ? planSideHTML(days, ppl) : ''}</div>
       <div class="pmobile">${mobile}</div>`;
   },
   list: () => '',

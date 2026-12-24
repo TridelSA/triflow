@@ -89,7 +89,7 @@ async def main():
             codes = [1, 2, 3, 61, 0, 0, 1, 0, 2, 63, 95, 3, 0, 1, 2, 3]
             return route.fulfill(status=200, content_type='application/json', body=json.dumps({'daily': {'time': jours, 'weather_code': codes,
                 'temperature_2m_max': [12 - i % 5 for i in range(16)], 'temperature_2m_min': [3 - i % 4 for i in range(16)],
-                'precipitation_probability_max': [80 if c >= 51 else 10 for c in codes], 'precipitation_sum': [6 if c >= 51 else 0 for c in codes],
+                'precipitation_probability_max': [None if i == 8 else 80 if c >= 51 else 10 for i, c in enumerate(codes)], 'precipitation_sum': [6 if c >= 51 else 0 for c in codes],
                 'wind_speed_10m_max': [15] * 16}}))
         await pg.route('**/api.open-meteo.com/**', fausse_meteo)
         # Tendance au-delà de 16 jours (prévision saisonnière, 51 calculs inventés)
@@ -471,6 +471,7 @@ async def main():
         await pg.evaluate("tx(() => { delete db.reglages.nacelles; }); go('planning')"); await pg.wait_for_timeout(300)
         await pg.wait_for_timeout(400); await pg.evaluate("render()"); await pg.wait_for_timeout(200)
         ok(await pg.evaluate("document.querySelectorAll('.wkgrid thead .pth-wx svg').length >= 5 && !document.querySelector('.pwx') && !/idéal|Bons jours/i.test($('.wkgrid thead').textContent) && !!document.querySelector('.pmh em svg')"), 'planning : météo de Lausanne dans les titres des jours, sans bande à part ni avis')
+        ok(await pg.evaluate("(() => { const w = S.pweek, h = m => { S.pweek = m; render(); const t = document.querySelector('.wkgrid thead'); return [t.innerHTML, t.querySelectorAll('.pth-wx').length, t.querySelectorAll('.pth-t small').length, [...t.querySelectorAll('.pth-t small')].map(x => getComputedStyle(x, '::after').content).join()]; }; const a = h('2026-11-09'), b = h('2026-11-23'); S.pweek = w; render(); return (!/null|undefined|NaN/.test(a[0] + b[0]) && a[1] === 5 && a[2] === 4 && b[1] === 5 && b[2] === 5 && !/tendance/.test(b[3])) || [a.slice(1), b.slice(1)]; })()") is True, 'météo du planning : ni « null % » ni le mot « tendance » dans les titres des jours')
         ok(await pg.evaluate("(() => { const a = prevOf(isoAdd('2026-11-04', 10)), b = prevOf(isoAdd('2026-11-04', 24)); return !!a && !a.t && !!b && b.t === 1 && b.code === 61 && b.pp === 69; })()"), 'météo : au-delà de 16 jours, la tendance (pluie probable) prend le relais')
         ok(await pg.evaluate("(() => { const a = prevOf('2026-11-04'), f = prevOf('2026-11-09'); return !!a && a.ms === 1 && a.max === 13 && !!f && !f.ms && f.max === 12; })()"), 'météo : les 5 premiers jours viennent du modèle de MétéoSuisse, ensuite le modèle mondial')
         ok(await pg.evaluate("!document.querySelector('.wkgrid th.pn .pav')"), 'planning : noms sans pastille d’initiales')
