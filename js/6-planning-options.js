@@ -624,7 +624,7 @@ function planCell(who, iso, p) {
         const t = x.tacheId ? get('taches', x.tacheId) : null,
           k = t ? getKks(t.kksId) : null,
           m = t ? tMet(t) : '';
-        return `<button class="pit ${t ? 'task' : ''} ${m ? 'pm' : ''} ${done(x) ? 'done' : ''} ${clash ? 'clash' : ''} ${t && pf && pf.has(t.id) ? 'pnot' : ''}" ${m ? `style="--mc:var(--m-${m})"` : ''} data-act="plan-edit" data-id="${x.id}" title="${esc(t ? t.titre : x.text)}${t && pf && pf.has(t.id) ? ' · pas fait' : ''}">${!t && who === 'row:nacelle' ? nacCellHTML(x.text) : `<span>${esc(t ? t.titre : x.text)}</span>`}<span class="pfill" data-fill="${x.id}" title="Tirer pour étirer sur d’autres jours ou copier vers une autre personne" aria-hidden="true"></span>${k ? `<small>${esc(k.code)}</small>` : ''}${t && x.text ? `<small>${esc(x.text)}</small>` : ''}${t ? `<span class="pdel" data-act="plan-del" data-id="${x.id}" role="button" aria-label="Retirer du planning" title="Retirer du planning">×</span>` : ''}</button>`;
+        return `<button class="pit ${t ? 'task' : ''} ${m ? 'pm' : ''} ${done(x) ? 'done' : ''} ${clash ? 'clash' : ''} ${t && pf && pf.has(t.id) ? 'pnot' : ''}" ${m ? `style="--mc:var(--m-${m})"` : ''} data-act="plan-edit" data-id="${x.id}" title="${esc(t ? t.titre : x.text)}${t && pf && pf.has(t.id) ? ' · pas fait' : ''}">${!t && who === 'row:nacelle' ? nacCellHTML(x.text) : `<span>${esc(t ? t.titre : x.text)}</span>`}<span class="pfill" data-fill="${x.id}" title="Tirer pour recopier sur d’autres jours ou d’autres personnes (remplace ce qu’il y a)" aria-hidden="true"></span>${k ? `<small>${esc(k.code)}</small>` : ''}${t && x.text ? `<small>${esc(x.text)}</small>` : ''}${t ? `<span class="pdel" data-act="plan-del" data-id="${x.id}" role="button" aria-label="Retirer du planning" title="Retirer du planning">×</span>` : ''}</button>`;
       })
       .join('')}
     ${pr && pr.note ? `<span class="pnote">${esc(pr.note)}</span>` : ''}</div>`;
@@ -911,8 +911,53 @@ function placeTask(tid, who, date) {
     true
   );
 }
-/* Poignée de recopie (comme dans Excel) : tirée vers la droite ou la gauche = mêmes jours pour la même personne ;
-   tirée sur la ligne d'une autre personne = copié pour elle, sur les mêmes jours. Les cases concernées s'éclairent. */
+/* Poignée de recopie, comme dans Excel (Thomas, décembre 2026) : tirée à droite ou à gauche = les jours ; tirée en haut ou en bas =
+   toutes les personnes jusqu'à la case visée. Un seul sens à la fois (le plus grand), comme Excel. Ce qui était dans les cases visées
+   est REMPLACÉ (jamais mélangé) ; elles sont montrées en orange pendant le geste, et « Annuler » remet tout. En descendant, une personne
+   absente ce jour-là est sautée. Nacelles : seulement sur les jours, et ajouté (une réservation n'en efface pas une autre). */
+function planFillCells(x, who, date, px = 0, py = 0) {
+  const nac = w => w === 'row:nacelle',
+    rows = [...new Set($$('.wkgrid tbody .pc[data-who]').map(c => c.dataset.who))],
+    i0 = rows.indexOf(x.who),
+    i1 = rows.indexOf(who),
+    dd = planSpan(x.date, date).length - 1,
+    dw = Math.abs(i1 - i0);
+  if (i0 < 0 || i1 < 0 || nac(x.who) || dd > dw || !dw || (dd === dw && Math.abs(px) > Math.abs(py)))
+    return planSpan(x.date, date)
+      .filter(d => d !== x.date)
+      .map(d => ({w: x.who, d}));
+  return rows
+    .slice(Math.min(i0, i1), Math.max(i0, i1) + 1)
+    .filter(w => {
+      if (w === x.who || nac(w)) return false;
+      const p = getPers(w),
+        c = p ? presOf(p, x.date)?.code : '';
+      return w === who || !(c && PCODE[c]?.[1] === 'abs');
+    })
+    .map(w => ({w, d: x.date}));
+}
+/* Écrit x dans ces cases à la place de ce qu'il y avait. Renvoie {n: cases remplies, rep: cases dont le contenu a été remplacé} */
+function planFill(x, cells) {
+  if (x.who === 'row:nacelle') {
+    const jours = cells.map(c => c.d);
+    return {n: planCopyTo(x, [x.who], jours), rep: 0};
+  }
+  let n = 0,
+    rep = 0;
+  for (const {w, d} of cells) {
+    const old = db.plan.filter(y => y.who === w && y.date === d);
+    if (old.length === 1 && (old[0].tacheId || '') === (x.tacheId || '') && (old[0].text || '') === (x.text || '')) continue;
+    // l'ancienne fiche est retirée (et non réécrite) : l'historique garde ce qui était écrit
+    if (old.length) {
+      const ids = new Set(old.map(y => y.id));
+      db.plan = db.plan.filter(y => !ids.has(y.id));
+      rep++;
+    }
+    db.plan.push({id: uid(), who: w, date: d, ...(x.tacheId ? {tacheId: x.tacheId} : {}), text: x.text || ''});
+    n++;
+  }
+  return {n, rep};
+}
 document.addEventListener('pointerdown', e => {
   const h = e.target.closest?.('[data-fill]');
   if (!h || S.view !== 'planning') return;
@@ -921,57 +966,72 @@ document.addEventListener('pointerdown', e => {
   e.preventDefault();
   e.stopPropagation();
   document.body.classList.add('filling');
-  let tgt = null;
-  const cellsFor = c => {
-    if (!c) return [];
-    const ds = planSpan(x.date, c.dataset.date),
-      ws = c.dataset.who === x.who ? [x.who] : [c.dataset.who];
-    return ws
-      .flatMap(w => ds.map(d => document.querySelector(`.wkgrid .pc[data-who="${CSS.escape(w)}"][data-date="${d}"]`)))
-      .filter(Boolean);
-  };
-  const mark = c => {
-    $$('.pc.fillon').forEach(z => z.classList.remove('fillon'));
-    cellsFor(c).forEach(z => z.classList.add('fillon'));
-  };
-  const move = ev => {
-    const c = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.wkgrid .pc[data-who][data-date]');
-    if (c && c !== tgt) {
-      tgt = c;
-      mark(c);
+  let tgt = null,
+    raf = 0,
+    X = e.clientX,
+    Y = e.clientY;
+  const cells = () => (tgt ? planFillCells(x, tgt.w, tgt.d, X - e.clientX, Y - e.clientY) : []);
+  const unmark = () => $$('.pc.fillon, .pc.fillrep').forEach(z => z.classList.remove('fillon', 'fillrep'));
+  const over = () => {
+    const c0 = document.elementFromPoint(X, Y)?.closest('.wkgrid .pc[data-who][data-date]');
+    if (!c0) return;
+    tgt = {w: c0.dataset.who, d: c0.dataset.date};
+    unmark();
+    for (const {w, d} of cells()) {
+      const c = document.querySelector(`.wkgrid .pc[data-who="${CSS.escape(w)}"][data-date="${d}"]`);
+      c?.classList.add('fillon');
+      if (c?.querySelector('.pit') && w !== 'row:nacelle') c.classList.add('fillrep');
     }
   };
-  const up = () => {
-    removeEventListener('pointermove', move);
-    removeEventListener('pointerup', up);
-    removeEventListener('pointercancel', cancel);
-    document.body.classList.remove('filling');
-    $$('.pc.fillon').forEach(z => z.classList.remove('fillon'));
-    if (!tgt || (tgt.dataset.who === x.who && tgt.dataset.date === x.date)) return;
-    const w = tgt.dataset.who,
-      ds = planSpan(x.date, tgt.dataset.date);
-    let n = 0;
-    tx(() => {
-      n = planCopyTo(x, [w], ds);
-    });
-    render();
-    const pp = getPers(w);
-    toast(
-      n ? `${nbs(n, 'case remplie', 'cases remplies')}${w !== x.who && pp ? ' pour ' + persName(pp) : ''}` : 'Déjà au planning',
-      '',
-      !!n
-    );
+  const move = ev => {
+    X = ev.clientX;
+    Y = ev.clientY;
+    over();
   };
-  const cancel = () => {
+  // près du haut ou du bas, la grille défile toute seule
+  const tick = () => {
+    const g = $('.wkgrid-wrap'),
+      own = g && g.scrollHeight > g.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(g).overflowY),
+      r = own ? g.getBoundingClientRect() : {top: 0, bottom: innerHeight},
+      top = Math.max(0, r.top) + 60,
+      bot = Math.min(innerHeight, r.bottom) - 40,
+      v = Y < top ? -Math.min(14, (top - Y) / 3) : Y > bot ? Math.min(14, (Y - bot) / 3) : 0;
+    if (v && tgt) {
+      own ? g.scrollBy(0, v) : scrollBy(0, v);
+      over();
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  const stop = () => {
     removeEventListener('pointermove', move);
     removeEventListener('pointerup', up);
-    removeEventListener('pointercancel', cancel);
+    removeEventListener('pointercancel', stop);
+    removeEventListener('keydown', echap, true);
+    cancelAnimationFrame(raf);
     document.body.classList.remove('filling');
-    $$('.pc.fillon').forEach(z => z.classList.remove('fillon'));
+    unmark();
+  };
+  const echap = ev => {
+    if (ev.key !== 'Escape') return;
+    ev.stopPropagation();
+    stop();
+  };
+  const up = () => {
+    const cs = cells(),
+      cur = db.plan.find(y => y.id === x.id) || x;
+    stop();
+    if (!cs.length) return;
+    let r = {n: 0, rep: 0};
+    tx(() => (r = planFill(cur, cs)));
+    render();
+    const rep = r.rep ? `, dont ${nbs(r.rep, 'remplacée', 'remplacées')}` : '';
+    toast(r.n ? nbs(r.n, 'case remplie', 'cases remplies') + rep : 'Déjà au planning', '', !!r.n);
   };
   addEventListener('pointermove', move);
   addEventListener('pointerup', up);
-  addEventListener('pointercancel', cancel);
+  addEventListener('pointercancel', stop);
+  addEventListener('keydown', echap, true);
+  raf = requestAnimationFrame(tick);
 });
 document.addEventListener(
   'click',

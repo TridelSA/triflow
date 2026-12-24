@@ -4060,3 +4060,6 @@ tr.trow.swiping > td{position:relative;z-index:1;background:var(--surface)}
 .jrn-d > summary .ico{width:14px;height:14px;transition:transform .15s ease}
 .jrn-d[open] > summary .ico{transform:rotate(90deg)}
 .jrn-d[open] > summary{margin-bottom:8px}
+/* Poignée de recopie : case dont le contenu va être remplacé */
+.wkgrid .pc.fillrep{box-shadow:inset 0 0 0 2px var(--warn) !important}
+.wkgrid .pc.fillrep .pit{opacity:.45}

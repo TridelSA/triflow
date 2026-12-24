@@ -541,6 +541,26 @@ async def main():
         ok(await pg.evaluate(f"['{tue}', isoAdd('{tue}', 1), '{thu}'].every(d => db.plan.some(x => x.who === '{who}' && x.date === d && x.tacheId === '{tid}')) && !document.querySelector('dialog[open]')"), 'planning : travail étiré sur plusieurs jours avec la poignée')
         await tirer(other, tue)
         ok(await pg.evaluate(f"db.plan.some(x => x.who === '{other}' && x.date === '{tue}' && x.tacheId === '{tid}')"), 'planning : travail copié pour une autre personne avec la poignée')
+        # Comme Excel : la case visée est remplacée (pas mélangée), vers le bas toutes les personnes entre les deux, « Annuler » remet tout
+        sauf = await pg.evaluate("JSON.stringify(db.plan)")
+        gens = await pg.evaluate("""([who, d]) => { const abs = w => PCODE[presOf(getPers(w), d)?.code]?.[1] === 'abs';
+          const w = [...new Set([...document.querySelectorAll('.wkgrid tbody .pc[data-who]')].map(c => c.dataset.who))].filter(w => !w.startsWith('row:') && (w === who || !abs(w))), i = w.indexOf(who);
+          return i + 3 <= w.length ? w.slice(i + 1, i + 3) : w.slice(i - 2, i).reverse(); }""", [who, tue])
+        await pg.evaluate("""([g, d]) => { tx(() => { db.plan = db.plan.filter(x => !(g.includes(x.who) && x.date === d)); db.plan.push({id: 'fx1', who: g[0], date: d, text: 'Ancien texte'}, {id: 'fx2', who: g[1], date: d, text: 'Autre ancien'}); }); render(); }""", [gens, tue]); await pg.wait_for_timeout(200)
+        await tirer(gens[1], tue)
+        r = await pg.evaluate("""([g, d, tid]) => { const l = g.map(w => db.plan.filter(x => x.who === w && x.date === d)); return (l.every(a => a.length === 1 && a[0].tacheId === tid) && /dont 2 remplacées/.test(document.querySelector('#toast').textContent)) || JSON.stringify([l, document.querySelector('#toast').textContent]); }""", [gens, tue, tid])
+        if r is not True: print('     ', r)
+        ok(r is True, 'planning : tiré vers le bas, toutes les personnes entre les deux, contenu remplacé')
+        await pg.evaluate("undoLast(LASTTX.rev)")
+        ok(await pg.evaluate("db.plan.some(x => x.id === 'fx1' && x.text === 'Ancien texte') && db.plan.some(x => x.id === 'fx2')"), 'planning : « Annuler » remet ce qui a été remplacé')
+        r = await pg.evaluate("""([who, g, d]) => { const a = {id: 'fa', who, date: d, text: 'Nouveau'}, b = isoAdd(d, 1);
+          tx(() => { db.plan = db.plan.filter(x => !(x.who === who && (x.date === d || x.date === b))); db.plan.push(a, {id: 'fb', who, date: b, text: 'Vieux'}); });
+          const c = planFillCells(a, who, b); let n; tx(() => (n = planFill(a, c)));
+          const l = db.plan.filter(x => x.who === who && x.date === b), v = planFillCells(a, g[1], b, 5, 60);
+          return (c.length === 1 && n.rep === 1 && l.length === 1 && l[0].text === 'Nouveau' && v.length >= 2 && v.every(z => z.d === d)) || JSON.stringify([c, n, l, v]); }""", [who, gens, tue])
+        if r is not True: print('     ', r)
+        ok(r is True, 'planning : un texte tiré sur un autre jour remplace ; un petit écart de côté ne déborde pas sur le jour voisin')
+        await pg.evaluate("s => { tx(() => { db.plan = JSON.parse(s); }); render(); }", sauf); await pg.wait_for_timeout(300)
         await pg.click(f'.wkgrid .pc[data-who="{who}"][data-date="{mon}"]'); await pg.keyboard.type('Texte de test'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400)
         ok(await pg.evaluate(f"db.plan.some(x => x.who === '{who}' && x.text === 'Texte de test')"), 'saisie directe dans le planning')
         await pg.evaluate(f"planDialog('{who}', '{mon}', db.plan.find(x => x.who === '{who}' && x.text === 'Texte de test'))"); await pg.wait_for_timeout(200)
@@ -1256,6 +1276,7 @@ async def main():
         ok(await pg.evaluate("(() => { const g = document.querySelector('.pmgrid'), r = g && g.getBoundingClientRect(), w = g && g.querySelector('.pmw'); return !!w && w.querySelectorAll('.pmc').length >= 5 && r.right <= innerWidth + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1; })()"), 'téléphone : planning de toute la semaine, une petite colonne par jour, sans défilement de côté')
         ok(await pg.evaluate("[...document.querySelectorAll('.pmgrid .pmw.pgris .pn')].some(x => /echo/i.test(x.textContent))"), 'téléphone : les absents sont aussi montrés, en gris et discrets')
         ok(await pg.evaluate("(() => { const bs = [...document.querySelectorAll('.pvue > .pf-btn')], m = document.querySelector('.page-head .pweek'); return bs.length === 2 && bs.every(b => b.offsetWidth <= 44 && (r => r.top < m.getBoundingClientRect().bottom && r.bottom > m.getBoundingClientRect().top)(b.getBoundingClientRect()) && !!b.getAttribute('aria-label')); })()"), 'téléphone : « Filtrer » et « Masquer les absents » en petites icônes sur la ligne de la semaine')
+        await pg.evaluate("(() => { const c = document.querySelectorAll('.pmw .pmc')[2], o = {who: c.dataset.who, date: c.dataset.date}; tx(() => { db.plan = db.plan.filter(x => !(x.who === o.who && x.date === o.date)); db.plan.push({id: 'pm1', ...o, text: 'Première chose'}, {id: 'pm2', ...o, tacheId: db.taches[0].id, text: ''}); }); render(); })()"); await pg.wait_for_timeout(200)
         await pg.click('.pmw .pmc >> nth=2'); await pg.wait_for_timeout(300)
         ok(await pg.evaluate("document.querySelectorAll('dialog[open]').length === 1 && !!document.querySelector('dialog[open] [data-pm-it]')"), 'téléphone : toucher une case à plusieurs choses ouvre le choix')
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())")
