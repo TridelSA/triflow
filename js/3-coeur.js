@@ -579,7 +579,13 @@ async function bootCloud() {
     recov = /type=recovery/.test(h),
     linkErr = /error_code=|error_description=/.test(h);
   CLOUD.sb = window.supabase.createClient(c.url, c.key, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'gmao-auth'}});
-  const {data} = await CLOUD.sb.auth.getSession();
+  let {data, error: sErr} = await CLOUD.sb.auth.getSession();
+  /* Session à renouveler mais réseau pas encore prêt (PC qui sort de veille) : on réessaie avant de demander le mot de passe */
+  for (const ms of [1000, 2500]) {
+    if (data.session || !NET_RE.test(errTxt(sErr))) break;
+    await waitMs(ms);
+    ({data, error: sErr} = await CLOUD.sb.auth.getSession());
+  }
   if (linkErr || recov || /type=signup/.test(h)) history.replaceState(null, '', location.pathname + location.search);
   if (linkErr) return loginForm('Ce lien n’est plus valable. Demandez-en un nouveau (« Mot de passe oublié ? ») ou connectez-vous.');
   if (!data.session) return loginForm();
@@ -591,7 +597,34 @@ async function bootCloud() {
    Panne de la base (16.12.2026 : un collègue a perdu son planning) : on ne bloque JAMAIS la saisie une fois la page
    affichée ; ce qui est tapé est gardé sur l'appareil (CLOUD.savePend, à chaque modification) et fusionné avec la base
    quand elle répond (cloudMerge) ; rien n'est écrasé par la copie de l'appareil. */
-async function startCloud(quiet = false) {
+function startCloud(quiet = false) {
+  // un seul démarrage à la fois (minuterie, retour du réseau, retour sur la page peuvent tomber ensemble)
+  if (quiet && CLOUD.starting) return CLOUD.starting;
+  clearTimeout(CLOUD.retryT);
+  const p = startCloud0(quiet).finally(() => CLOUD.starting === p && (CLOUD.starting = null));
+  return (CLOUD.starting = p);
+}
+/* Qui est connecté, demandé à la base. Réseau pas encore prêt (PC qui sort de veille, wifi, téléphone) : 3 nouveaux essais en
+   5 secondes environ, sans rien annoncer (Thomas, décembre 2026 : « hors ligne » à l'arrivée alors qu'actualiser suffisait).
+   Renvoie {user, net} ; net = pas de réponse du tout (à ne pas confondre avec une session refusée). */
+async function whoAmI() {
+  let net = false;
+  for (const ms of [700, 1500, 3000, 0]) {
+    let r;
+    try {
+      r = await CLOUD.sb.auth.getUser();
+    } catch (e) {
+      r = {error: e};
+    }
+    if (r?.data?.user) return {user: r.data.user, net: false};
+    const t = errTxt(r?.error);
+    net = !!r?.error && (NET_RE.test(t) || SAT_RE.test(t) || r.error.name === 'AuthRetryableFetchError');
+    if (!net) break;
+    if (ms) await waitMs(ms);
+  }
+  return {user: null, net};
+}
+async function startCloud0(quiet) {
   CLOUD.loading = !quiet;
   if (!quiet) showSkeleton();
   let shown = quiet;
@@ -625,15 +658,11 @@ async function startCloud(quiet = false) {
         }
       }
     }
-    let u;
-    try {
-      ({data: u} = await CLOUD.sb.auth.getUser());
-    } catch (e) {
-      u = null;
-    }
+    const u = await whoAmI();
     /* Pas de réseau : on travaille sur la copie de l'appareil, tout partira au retour du réseau */
-    if (!u?.user && shown && (navigator.onLine === false || !(await netOk()))) return goOffline();
-    CLOUD.user = u?.user || null;
+    if (!u.user && shown && (u.net || navigator.onLine === false || !(await netOk()))) return goOffline();
+    if (!u.user && u.net) throw new Error('la base ne répond pas, réessayez dans un instant.');
+    CLOUD.user = u.user;
     if (!CLOUD.user) {
       CLOUD.warming = false;
       CLOUD.on = false;
@@ -663,7 +692,7 @@ async function startCloud(quiet = false) {
     CLOUD.loading = false;
     CLOUD.on = true;
     CLOUD.warming = false;
-    CLOUD.offline = false;
+    CLOUD.offline = CLOUD.netOff = false;
     CLOUD.fails = 0;
     const mine = before ? cloudMerge(before, d) : 0;
     if (!shown) db = migrate(d);
@@ -712,7 +741,7 @@ async function startCloud(quiet = false) {
           'La base ne répond pas : vous continuez sur la copie de cet appareil. Ce que vous faites est gardé et sera envoyé dès qu’elle répond.'
         );
       clearTimeout(CLOUD.retryT);
-      CLOUD.retryT = setTimeout(() => startCloud(true), Math.min(300000, 30000 * 2 ** (n - 1)));
+      CLOUD.retryT = setTimeout(() => startCloud(true), Math.min(300000, (SAT_RE.test(errTxt(e)) ? 30000 : 10000) * 2 ** (n - 1)));
       return;
     }
     showGate(
@@ -790,9 +819,18 @@ async function goOffline() {
   hideGate();
   render();
   CLOUD.status('offline');
+  const first = !CLOUD.netOff;
+  CLOUD.netOff = true;
   clearTimeout(CLOUD.retryT);
-  CLOUD.retryT = setTimeout(() => startCloud(true), 60000);
-  toast('Pas de réseau : vous travaillez sur la copie de cet appareil. Tout sera envoyé au retour du réseau.');
+  CLOUD.retryT = setTimeout(netPing, 5000);
+  if (first) toast('Pas de réseau : vous travaillez sur la copie de cet appareil. Tout sera envoyé au retour du réseau.');
+}
+/* Pas de réseau : une petite question toutes les 10 s (au service de connexion, pas à la base) ; dès qu'il répond, on se rebranche */
+async function netPing() {
+  clearTimeout(CLOUD.retryT);
+  if (!CLOUD.netOff || CLOUD.starting) return;
+  if (await netOk()) return startCloud(true);
+  CLOUD.retryT = setTimeout(netPing, 10000);
 }
 /* Fenêtre redimensionnée : le trait vert des onglets suit l'onglet choisi */
 addEventListener('resize', () =>
@@ -833,6 +871,7 @@ async function catchUp() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') CLOUD.hiddenAt = Date.now();
+  else if (CLOUD.netOff) netPing();
   else if (Date.now() - (CLOUD.hiddenAt || Date.now()) > 20000) catchUp();
 });
 /* Planning partagé : seulement si le direct (temps réel) est coupé, on relit la base une fois par minute

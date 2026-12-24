@@ -160,6 +160,8 @@ async def main():
         await pg.click('dialog[open] .qm-step [data-q=\"1\"]'); await pg.click('dialog[open] button.qm-in'); await pg.wait_for_timeout(500)
         ok(await pg.evaluate("getPiece('p1').stock[0].qte === 4"), 'entrée rapide avec le bouton +')
         await pg.evaluate("__srv.offline = true; tx(() => { getPiece('p1').notes = 'hors ligne'; })"); await pg.wait_for_timeout(700)
+        ok(await pg.evaluate("CLOUD.state === 'saving' && CLOUD.unsent"), 'coupure d’un instant : nouvel essai avant d’annoncer « Hors ligne »')
+        await pg.wait_for_timeout(1500)
         ok(await pg.evaluate("CLOUD.state === 'offline' && IDB.get(CLOUD.pendKey()).then(x => !!x?.db)"), 'hors ligne : modification gardée sur l’appareil')
         await pg.evaluate("__srv.offline = false; dispatchEvent(new Event('online'))"); await pg.wait_for_timeout(900)
         ok(await pg.evaluate("CLOUD.state === 'ok' && [...__srv.rows.values()].some(r => r.data?.notes === 'hors ligne')"), 'retour du réseau : modification envoyée')
@@ -1301,6 +1303,20 @@ async def main():
         await pg.wait_for_timeout(4000)
         ok(await pg.evaluate("!CLOUD.loading && !document.querySelector('.loadcard') && db.pieces.length > 0"), 'nouveau poste : données affichées une fois chargées')
         await pg.evaluate("localStorage.removeItem('__slow')")
+        # Réseau pas prêt à l'arrivée (PC qui sort de veille) : rien d'annoncé si ça revient vite ; sinon rebranchement tout seul
+        await pg.evaluate("localStorage.setItem('__netdown', Date.now() + 2500)"); await pg.reload()
+        await pg.wait_for_function("typeof CLOUD === 'object' && CLOUD.on"); etats = []
+        for _ in range(25):
+            etats.append(await pg.evaluate("[CLOUD.state, !!CLOUD.offline, /réseau|ne répond/.test(document.querySelector('#toast')?.textContent || '')].join()")); await pg.wait_for_timeout(200)
+        ok(etats[-1] == 'ok,false,false' and all(',false,false' in x and 'offline' not in x for x in etats), f'arrivée avec un réseau lent : jamais « hors ligne », connecté tout seul ({sorted(set(etats))})')
+        await pg.evaluate("localStorage.setItem('__netdown', Date.now() + 8000)"); await pg.reload()
+        await pg.wait_for_function("typeof CLOUD === 'object' && CLOUD.netOff", timeout=12000)
+        ok(await pg.evaluate("CLOUD.state === 'offline' && db.pieces.length > 0 && !document.querySelector('#gate form')"), 'réseau vraiment coupé : annoncé, la page reste utilisable')
+        await pg.evaluate("netOk = async () => Date.now() > +localStorage.getItem('__netdown')")
+        try: await pg.wait_for_function("CLOUD.state === 'ok' && !CLOUD.offline && !CLOUD.netOff", timeout=20000); revenu = True
+        except Exception: revenu = False
+        ok(revenu, 'réseau revenu : TriFlow se rebranche tout seul, sans actualiser')
+        await pg.evaluate("localStorage.removeItem('__netdown')")
         # Base trop lente pendant la mise à jour en arrière-plan : la page (copie de l'appareil) reste, pas d'écran d'erreur
         await pg.evaluate("localStorage.setItem('__fail', '1')"); await pg.reload(); await pg.wait_for_timeout(9000)
         ok(await pg.evaluate("document.querySelector('#gate')?.hidden !== false && db.pieces.length > 0 && /ne répond pas/.test(document.querySelector('#toast').textContent)"), 'base lente : la page reste affichée, nouvel essai automatique')

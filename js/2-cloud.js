@@ -58,6 +58,11 @@ const IDB = {
   }
 };
 const COLS = ['salles', 'lieux', 'personnes', 'kks', 'pieces', 'interventions', 'mouvements', 'taches', 'histo', 'plan'];
+/* Coupure de réseau (« Load failed » = Safari / iPhone) ; base saturée ou trop lente */
+const NET_RE = /fetch|network|load failed|connection/i,
+  SAT_RE = /timeout|timed out|57014|50[234]|PGRST003/i;
+const errTxt = e => `${e?.code || ''} ${e?.status || ''} ${e?.message || e || ''}`;
+const waitMs = ms => new Promise(r => setTimeout(r, ms));
 const CLOUD = {
   on: false,
   sb: null,
@@ -244,8 +249,8 @@ const CLOUD = {
         .order('id')
         .range(from, from + 999);
       if (error) {
-        if (essai < 3 && /timeout|57014|fetch|network|503|504/i.test(`${error.code || ''} ${error.message || ''}`)) {
-          await new Promise(r => setTimeout(r, 800 * (essai + 1)));
+        if (essai < 3 && (NET_RE.test(errTxt(error)) || SAT_RE.test(errTxt(error)))) {
+          await waitMs(800 * (essai + 1));
           return page(from, essai + 1);
         }
         throw error;
@@ -308,12 +313,17 @@ const CLOUD = {
       }
       for (const [c, ids] of byCol)
         for (let i = 0; i < ids.length; i += 150) {
-          const {data, error} = await this.sb
-            .from('docs')
-            .select('collection,id,data,rev')
-            .eq('collection', c)
-            .in('id', ids.slice(i, i + 150));
-          if (error) throw error;
+          let data, error;
+          for (let essai = 0; ; essai++) {
+            ({data, error} = await this.sb
+              .from('docs')
+              .select('collection,id,data,rev')
+              .eq('collection', c)
+              .in('id', ids.slice(i, i + 150)));
+            if (!error) break;
+            if (essai >= 3 || !(NET_RE.test(errTxt(error)) || SAT_RE.test(errTxt(error)))) throw error;
+            await waitMs(800 * (essai + 1));
+          }
           for (const r of data) got.set(r.collection + '|' + r.id, r);
         }
       rows = idx.map(r => got.get(r.collection + '|' + r.id) || cm.get(r.collection + '|' + r.id)).filter(Boolean);
@@ -453,15 +463,16 @@ const CLOUD = {
     } catch (e) {
       this.unsent = true;
       this.savePend(true);
-      this.status(
-        navigator.onLine === false || /fetch|network|timeout|504|503|PGRST003/i.test(String(e.message || e) + (e.code || ''))
-          ? 'offline'
-          : 'error'
-      );
       clearTimeout(this.timer);
       /* 5 s, puis de plus en plus espacé (1 min au plus) : une base saturée n'est pas relancée sans arrêt */
       const n = (this.pfails = (this.pfails || 0) + 1);
-      this.timer = setTimeout(() => this.push(), Math.min(60000, 5000 * 2 ** (n - 1)));
+      const net = NET_RE.test(errTxt(e)) && !SAT_RE.test(errTxt(e));
+      /* une coupure d'un instant ne s'annonce pas : un nouvel essai tout de suite, « Hors ligne » seulement s'il rate aussi */
+      if (n === 1 && net) this.timer = setTimeout(() => this.push(), 1200);
+      else {
+        this.status(navigator.onLine === false || net || SAT_RE.test(errTxt(e)) ? 'offline' : 'error');
+        this.timer = setTimeout(() => this.push(), Math.min(60000, 5000 * 2 ** (n - 1 - (net ? 1 : 0))));
+      }
     }
     this.pushing = false;
   },
