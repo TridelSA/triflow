@@ -1435,7 +1435,12 @@ const HARD = {
   taches(t) {
     tx(() => {
       db.taches = db.taches.filter(x => x.id !== t.id);
-      db.plan = db.plan.filter(x => x.tacheId !== t.id);
+      // le planning n'est jamais effacé (Thomas, décembre 2026) : le nom du travail reste écrit dans ses cases
+      for (const x of db.plan)
+        if (x.tacheId === t.id) {
+          x.text = [t.titre, x.text].filter(Boolean).join(' – ');
+          delete x.tacheId;
+        }
       db.interventions.forEach(i => {
         if (i.tacheId === t.id) delete i.tacheId;
       });
