@@ -242,7 +242,6 @@ button.kks:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .empty-line{color:var(--muted);font-size:var(--t-base);padding:6px 0}
 
 /* ---------- Fiche ---------- */
-.d-head{display:flex;flex-direction:column;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}
 .d-title{min-width:0;display:flex;flex-direction:column;gap:4px}
 .d-title h2{font-size:var(--t-2xl)}
 .d-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -577,7 +576,6 @@ details.more > *:not(summary){margin-top:12px}
 .arch-sec summary .ico{width:16px;height:16px}
 .arch-line{display:flex;align-items:center;gap:10px;padding:8px 18px;border-top:1px solid var(--line)}
 .arch-line .t{flex:1;min-width:0}
-.pps{display:flex;flex-wrap:wrap;gap:6px}
 .pp{display:inline-flex;align-items:baseline;gap:4px;padding:4px 8px;border-radius:var(--r-pill);background:var(--sunk);font-size:var(--t-md)}
 .pp small{color:var(--muted);font-size:var(--t-xs)}
 .prow .ploc .kks{font-size:var(--t-xs);padding:0 4px}
@@ -595,13 +593,6 @@ details.more > *:not(summary){margin-top:12px}
 .pd-sec{border-top:1px solid var(--line);padding:14px 0 4px;margin-top:10px}
 .pd-sec h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:var(--t-sm);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .pd-sec h3 .ico{width:16px;height:16px}
-.pd-where{display:flex;flex-direction:column;gap:6px}
-.pd-where.out{margin-top:8px}
-.pd-loc{display:flex;align-items:center;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-md)}
-.pd-loc .plate,.pd-loc .stat{font-size:var(--t-base)}
-.pd-loc .t{flex:1;min-width:0;color:var(--muted);font-size:var(--t-md)}
-.pd-loc .q{font-family:var(--f-mono);font-weight:600;font-size:var(--t-lg)}
-.pd-loc .q small{font-weight:400;color:var(--muted);font-family:inherit}
 .pd-kks{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
 .pd-k{display:flex;align-items:center;gap:10px;padding:4px 0}
 .pd-k .t{flex:1;min-width:0;font-size:var(--t-base)}
@@ -859,7 +850,6 @@ body.a3 .plan-sheet .rpt-head h1{font-size:20pt}
 .hsync span:empty{display:none}
 .chip.old{background:var(--sunk);color:var(--muted)}
 .chip.old::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--warn);flex:none}
-.pd-loc .q{white-space:nowrap}
 .mdue{display:none}
 .pcode.k-abs{color:var(--bad);border-color:currentColor}.pcode.k-on{color:var(--ok)}.pcode.k-rot{color:var(--steel)}
 .four-row td:first-child{display:table-cell}
@@ -2323,12 +2313,8 @@ body.filling,body.filling *{cursor:crosshair !important;user-select:none}
 dialog.dlg{border:1px solid var(--line)}
 
 /* Fiche d'une pièce, épurée */
-.pv-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
-.pv-id{display:flex;gap:14px;align-items:flex-start;min-width:0}
 .pv-ph{width:56px;height:56px;border-radius:12px;overflow:hidden;flex:none}
 .pv-ph img{width:100%;height:100%;object-fit:cover}
-.pv-top .pd-title{margin:0;font-size:1.45rem;line-height:1.2}
-.pv-meta{margin:4px 0 0;color:var(--muted);font-size:.92rem}
 .pv-act{display:flex;align-items:center;gap:4px;flex:none}
 .pv-stock{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .pv-q b{font-size:2.4rem;font-weight:600;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
@@ -2347,14 +2333,10 @@ dialog.dlg{border:1px solid var(--line)}
 .pedit .pe-k{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .pedit .pe-kin input{width:100%;min-height:46px}
 .pedit [data-kmsg]:empty{display:none}
-.pv-id{flex:1;min-width:0}
-.pv-id > div{min-width:0}
-.pv-top .pd-title{overflow-wrap:anywhere}
 .pv-k{align-items:center}
 .pv-k > :first-child{display:inline-flex !important;width:auto !important;flex:none;margin:0 !important}
 .pv-k > span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fbar{gap:6px}
-.pv-top{flex-direction:column;align-items:stretch;gap:10px}
 .pv-act{align-self:flex-start}
 .pv-k{cursor:default}
 /* Planning : le menu « Afficher » sans cadre autour */
@@ -2618,8 +2600,6 @@ b,strong,th{font-weight:600}
   .plpane > #list{overflow:auto}
 }
 @media (max-width:760px){ .split.has-sel .plpane{display:none} .split.has-sel #list{display:block} }
-.pv-ref{display:inline-flex;align-items:center;gap:4px}
-.pv-ref .ico{width:14px;height:14px;color:var(--muted)}
 .pv-key{display:grid;grid-template-columns:minmax(150px,.6fr) minmax(0,1.4fr);border:1px solid var(--line);border-radius:var(--r-lg);margin:4px 0 8px}
 .pv-key > div{padding:16px;min-width:0}
 .pv-kq{display:flex;flex-direction:column;align-items:flex-start;gap:12px;border-right:1px solid var(--line)}
@@ -2628,7 +2608,6 @@ b,strong,th{font-weight:600}
 .pv-kq .pv-q b{font-size:2.8rem}
 .pv-kq .pv-q span{margin-left:6px}
 .pv-kq .btn.primary{margin-top:auto}
-.pv-kw .pd-where{display:flex;flex-direction:column;gap:8px}
 .pv-kw .pv-add{margin-top:8px}
 @media (max-width:760px){ .pv-key{grid-template-columns:1fr} .pv-kq{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between} .pv-kq .pv-kl{width:100%} .pv-kq .btn.primary{margin:0} }
 @media (min-width:761px){ .pv-top{flex-direction:row;align-items:flex-start;justify-content:space-between} .pv-act{align-self:flex-start} }
@@ -2864,7 +2843,6 @@ svg.usine{width:100%;height:auto;display:block;color:var(--ink)}
   body[data-view=accueil] .sideday .sd-c{margin-top:0}
   body[data-view=accueil] .sideday{padding:8px}
 }
-.pv-usual{margin:0 0 6px;font-size:var(--t-sm);color:var(--muted)}
 /* « À planifier » : les pastilles de métier passent à la ligne au lieu d'élargir la page (plus de barre de défilement de côté) */
 .ps-met{flex-wrap:wrap !important;min-width:0}
 .pwrap > .pside{min-width:0}
@@ -3100,7 +3078,6 @@ body.dragging-t,body.dragging-t *{cursor:grabbing !important}
 /* Pièces réservées par un rapport « Pas fini » */
 .pv-res{margin:4px 0 0;font-size:13px;color:var(--muted)}
 .pv-res .link{font-family:'IBM Plex Mono',monospace;font-size:12.5px}
-.res-hint{margin:-4px 0 10px}
 .pv-etg.pick{margin-top:14px}
 
 /* Archivage d'un rapport (14-archive.js) : la feuille s'enroule et tombe dans le carton */
@@ -3178,14 +3155,9 @@ fieldset.prep legend .ico{width:15px;height:15px}
    ===================================================================== */
 .pv-size{display:none}
 @media (max-width:760px){
-  .pv-top .pd-title{font-size:1.3rem;line-height:1.2}
-  .pv-top .pv-meta{font-size:.82rem}
-  .pv-top{gap:8px}
   .pv-key > div{padding:12px 14px}
   .pv-q b{font-size:2rem}
   .pv-kl{font-size:.78rem;margin-bottom:6px}
-  .pv-kw .pd-where{gap:6px}
-  .pv-kw .pd-loc{font-size:.85rem}
   .pv-stop{min-height:44px;padding:4px 8px 4px 4px;gap:8px}
   .pv-stop b{font-size:.88rem}
   .pv-stop small{font-size:.74rem}
@@ -3236,7 +3208,7 @@ fieldset.prep legend .ico{width:15px;height:15px}
 /* Emplacements « statut » (en prêt, en révision…) : un petit dessin au trait par état, pas d'étagère */
 .sfig{display:block;width:100%;max-width:300px;height:auto;margin:4px auto 0;overflow:visible}
 .sfig.sm{width:56px;max-width:56px;margin:0;flex:none}
-.sfig polygon,.sfig polyline,.sfig path,.sfig ellipse,.sfig circle,.sfig line{stroke:var(--ink-2,#3a3a3a);stroke-width:1;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.sfig polygon,.sfig polyline,.sfig path,.sfig ellipse,.sfig circle,.sfig line{stroke:color-mix(in srgb,var(--ink) 78%,var(--surface));stroke-width:1;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .sfig .sf-floor{fill:none;stroke:var(--line);stroke-dasharray:3 3}
 .sfig .sf-t{fill:var(--surface)}
 .sfig .sf-l{fill:color-mix(in srgb,var(--ink) 4%,var(--surface))}
@@ -3259,7 +3231,6 @@ fieldset.prep legend .ico{width:15px;height:15px}
 .sfig-b{display:grid;gap:8px}
 .sfig-t{display:flex;flex-direction:column;gap:2px}
 .room.is-stat .room-head .sfig.sm{margin-right:4px}
-.pd-loc .sfig.sm{width:40px;max-width:40px}
 /* Container (« container analyses fumées ») : son dessin à la place d'une étagère */
 .cont-fig{display:flex;justify-content:center;padding:8px 0}
 .cont-fig .cfig{max-width:340px}
@@ -3319,25 +3290,17 @@ fieldset.prep legend .ico{width:15px;height:15px}
 .ph-prep li{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:12px;padding:10px 12px;background:var(--surface)}
 .ph-rep{all:unset;cursor:pointer;font-weight:600;font-size:var(--t-sm)}
 .ph-rep:hover{color:var(--accent)}
-.ph-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.ph-chip{all:unset;cursor:pointer;font-size:var(--t-xs);padding:5px 9px;border-radius:999px;background:var(--sunk);display:inline-flex;gap:5px;align-items:baseline;max-width:100%}
-.ph-chip:hover{background:var(--accent-soft)}
 .ph-top,.ph-mv{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .ph-top button,.ph-mv button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;gap:4px 10px;padding:8px 6px;border-radius:10px}
 .ph-top button:hover,.ph-mv button:hover{background:var(--sunk)}
 .ph-top li+li,.ph-mv li+li{border-top:1px solid var(--line)}
 .ph-top button{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t q" "b b"}
 .ph-top .ph-t{grid-area:t}.ph-top .ph-q{grid-area:q;font-size:var(--t-xs);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.ph-top .ph-q b{color:var(--ink);font-weight:600}
 .ph-bar{grid-area:b;height:4px;border-radius:2px;background:var(--sunk);overflow:hidden}
 .ph-bar i{display:block;height:100%;background:var(--accent);border-radius:2px}
 .ph-top li:not(:first-child) .ph-bar i{background:color-mix(in srgb,var(--accent) 45%,var(--sunk))}
-.ph-t{font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;flex-direction:column;min-width:0}
-.ph-t small{font-size:var(--t-xs);color:var(--muted)}
 .ph-mv button{grid-template-columns:52px minmax(0,1fr) auto;align-items:center}
-.ph-sg{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
 .ph-sg.out{color:var(--bad)}.ph-sg.in{color:var(--accent)}
-.ph-w{font-size:var(--t-xs);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ph-locs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .ph-loc{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px 12px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);transition:border-color .15s,transform .15s}
 .ph-loc:hover{border-color:var(--accent-line);transform:translateY(-1px)}
@@ -3392,8 +3355,6 @@ fieldset.prep legend .ico{width:15px;height:15px}
 /* Numéro du rapport sur une seule ligne */
 .pd-id{white-space:nowrap;flex:none}
 /* Où la trouver : le nom du local se coupe proprement, la quantité et « Retirer » ne le chevauchent plus */
-.pd-loc .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pd-loc .q,.pd-loc .link{flex:none;white-space:nowrap}
 /* Bouton rond « + » du téléphone quand il ouvre un petit menu (Installation : Ajouter) : pas de flèche par-dessus le + */
 @media (max-width:760px){ .page-head .menu > .btn.primary .chev{display:none} }
 /* Dessin des rayons : une seule colonne sur tablette et téléphone (la règle des deux colonnes l'écrasait) */
@@ -4007,7 +3968,6 @@ tr.trow.swiping > td{position:relative;z-index:1;background:var(--surface)}
 }
 
 /* Fiche pièce (décembre 2026) : un seul cadre combien + où + dessin, chaque information une seule fois */
-.pv-id > .ph-strip{margin:0;flex:none}
 .pd-fiche{column-gap:0}
 .pd-fiche dt{padding-right:20px}
 .pv-card.pv-etg{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,250px);grid-template-rows:none;gap:0;padding:0;margin:4px 0 8px;align-items:stretch}
@@ -4046,7 +4006,6 @@ tr.trow.swiping > td{position:relative;z-index:1;background:var(--surface)}
 @media (max-width:760px){.pmv .lw{grid-column:3}.pmv .lw:empty{display:none}}
 
 /* Fiche emplacement : même cadre que la fiche pièce (ce qui est rangé | le dessin), rien écrit deux fois */
-.lieu-sub{margin:8px 0 0;color:var(--muted);font-size:var(--t-base)}
 .lieu-etg.pv-card{margin-top:16px}
 .lieu-l{list-style:none;margin:0;padding:0}
 .lieu-l li + li{border-top:1px solid var(--line)}
@@ -4063,3 +4022,239 @@ tr.trow.swiping > td{position:relative;z-index:1;background:var(--surface)}
 /* Poignée de recopie : case dont le contenu va être remplacé */
 .wkgrid .pc.fillrep{box-shadow:inset 0 0 0 2px var(--warn) !important}
 .wkgrid .pc.fillrep .pit{opacity:.45}
+
+/* =====================================================================
+   FICHES COHÉRENTES (pièce, emplacement, rapport ; Le magasin ; listes de gauche)
+   Une seule grille : libellés sur 148 px, contenu dans la seconde colonne ; filets fins ; mêmes tailles partout.
+   En-tête .fi-h (ficheHead) · lignes dl.pd-fiche (ficheRows) · cadre .pv-card · pièces .fi-part / .pv-line / .pv-stop (partBody)
+   ===================================================================== */
+#detail{--fi-l:148px}
+/* 1. en-tête : code et icônes, titre, détail, actions */
+.fi-h{display:flex;flex-direction:column;margin:0 0 20px}
+.fi-top{display:flex;align-items:center;gap:8px;min-height:34px;margin:-6px 0 2px}
+.fi-code{font-size:var(--t-sm);color:var(--muted);font-variant-numeric:tabular-nums}
+.fi-top .pv-home{margin:0;white-space:nowrap}
+.fi-top .pv-home + .fi-code::before{content:"/";margin-right:8px;color:var(--line)}
+.fi-tools{flex:none;display:inline-flex;gap:2px;margin:0 -8px 0 auto}
+.fi-id{display:flex;gap:16px;align-items:flex-start}
+.fi-id > div:last-child{min-width:0;flex:1}
+.fi-id .ph-strip{flex:none}
+.fi-id .ph-th{width:64px;height:64px}
+.fi-h .pd-title{margin:0;font-size:1.5rem;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance}
+.fi-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;margin:4px 0 0;font-size:var(--t-base);color:var(--muted)}
+.fi-meta .mono{font-size:.94em}
+.fi-st{color:var(--ink);font-weight:500}
+.fi-st::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;vertical-align:.08em;border-radius:50%;background:var(--muted)}
+.fi-st.ok::before{background:var(--ok)}
+.fi-st.run::before{background:var(--info)}
+.fi-st:not(:last-child)::after{content:"·";margin-left:6px;font-weight:400;color:var(--muted)}
+.fi-h .pv-act{display:flex;flex-wrap:wrap;align-items:center;align-self:flex-start;gap:8px;margin-top:16px}
+.fi-h .pv-act .btn{min-height:40px}
+/* 2. lignes « libellé | contenu » */
+#detail .pd-fiche{grid-template-columns:var(--fi-l) minmax(0,1fr);gap:0;margin:0;font-size:var(--t-base);line-height:1.5}
+#detail .pd-fiche dt,#detail .pd-fiche dd{padding:12px 0;border:0;border-top:1px solid var(--line)}
+#detail .pd-fiche dt{padding-right:16px;font-size:var(--t-md);line-height:calc(var(--t-base) * 1.5);color:var(--muted)}
+#detail .pd-fiche dt small{font-size:inherit;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#detail .pd-fiche dd p{margin:0;max-width:68ch}
+#detail .pd-fiche .kks,#detail .pd-fiche dd .mono{font-size:.88em}
+.fi-h + .pv-card,.pv-card + .pd-fiche{margin-top:0}
+#detail .pd-fiche .pi-k{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.fi-who{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;max-width:calc(100% - 20px);margin-right:20px}
+.fi-who .link{min-width:0;text-align:left;white-space:normal}
+.fi-who small{font-size:var(--t-sm);color:var(--muted)}
+.fi-pts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;white-space:normal}
+.fi-pts li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start}
+.fi-pts .ico{width:16px;height:16px;margin-top:.25em;color:var(--ok)}
+.fi-pts .bx{width:12px;height:12px;margin:.35em 1px 0;border:1.5px solid var(--muted);border-radius:3px}
+.fi-pts .no{color:var(--muted)}
+.fi-pts small{font-size:var(--t-sm);margin-left:4px}
+/* 3. une pièce, un endroit : nom, détail, quantité */
+.fi-parts,.lieu-l{list-style:none;margin:0;padding:0;white-space:normal}
+.fi-parts > li,.lieu-l > li{position:relative}
+.fi-parts > li + li,.lieu-l > li + li,.pv-card .pv-places > li + li{border-top:1px solid var(--line)}
+.fi-part,.lieu-l .fi-part{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 0}
+button.fi-part{cursor:pointer}
+@media (hover:hover){button.fi-part:hover b{color:var(--accent)}}
+button.fi-part:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+dd > .fi-parts{margin:-8px 0}
+#detail .pv-sw,#list .pv-sw{gap:1px}
+#detail .pv-sw b,#list .pv-sw b{font-size:var(--t-base);font-weight:500;line-height:1.35;overflow-wrap:break-word}
+#detail .pv-sw b.mono{font-size:.92rem}
+#detail .pv-sw small,#list .pv-sw small{font-size:var(--t-sm);line-height:1.4;white-space:normal}
+#detail .pv-sw small .mono,#list .pv-sw small .mono{display:inline-block;font-size:.97em}
+#detail li .pv-q,#list li .pv-q{align-self:center;font-size:var(--t-base);gap:4px;white-space:nowrap}
+#detail li .pv-q small,#list li .pv-q small{font-size:var(--t-sm)}
+.pv-q.neg{color:var(--bad)}
+.pv-q.pos{color:var(--ok)}
+/* 4. le cadre : combien, où, et le dessin */
+#detail .pv-card.pv-etg{margin:0 0 20px;grid-template-columns:minmax(0,1fr) 230px}
+#detail .pd-fiche + .pv-card.pick{margin-top:4px}
+#detail .pv-card.nofig{grid-template-columns:1fr}
+#detail .pv-card .pv-c1{padding:16px 20px}
+#detail .pv-card .pv-kq{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;border:0;padding:0}
+#detail .pv-kq .pv-q{display:flex;align-items:baseline;gap:8px;font-weight:400}
+#detail .pv-kq .pv-q b{font:600 2.1rem/1.1 var(--f-display);letter-spacing:-.03em}
+#detail .pv-kq .pv-q span{margin:0;font-size:var(--t-base);color:var(--muted)}
+#detail .pv-kq .pv-q .pv-none{color:var(--ink)}
+#detail .pv-res{margin:0;font-size:var(--t-sm)}
+#detail .pv-card .pv-kw{margin-top:12px;padding-top:12px}
+#detail .pv-card .pv-kw.kl{padding-top:4px}
+#detail .pv-kl{margin:0 0 4px;font-size:var(--t-sm);font-weight:400;line-height:1.45}
+#detail .pv-card p.pv-kl{margin:8px 0 0}
+#detail .pv-places{gap:0}
+#detail .pv-places li{gap:0}
+#detail .pv-line,#detail .pv-places .pv-stop{min-height:52px;padding:8px 0;gap:12px;border:0;border-radius:0;background:none}
+#detail .pv-places .pv-stop:hover b{color:var(--accent)}
+#detail .pv-places .pv-stop:active{transform:none}
+#detail .pv-places .pl-go{margin-right:-10px}
+#detail .pv-n{width:24px;height:24px;border-width:1px;border-color:color-mix(in srgb,var(--muted) 60%,var(--surface));color:var(--ink);font-weight:500}
+#detail .pv-stop.on .pv-n{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+#detail .pv-add{margin-top:8px;font-size:var(--t-md)}
+#detail .pv-card > .sfig-b{padding:12px 16px 44px}
+#detail .sfig-b .sfig{max-width:170px;margin:auto}
+#detail .pv-c2 > .pv-scene{flex:1}
+/* 5. bas de fiche : mouvements et rapports, modifications */
+#detail .pv-log{padding:0;margin-top:20px}
+#detail .pv-log h3,#detail .pv-tabs button{font-size:var(--t-md);font-weight:500}
+#detail .pv-log h3{margin:0;padding:8px 0;color:var(--ink);border-bottom:1px solid var(--line)}
+#detail .pv-tabs{margin:0}
+#detail .pmv{padding:10px 0;font-size:var(--t-base);grid-template-columns:5.8em 2.4em minmax(0,1fr) auto}
+#detail .pmv .q{font-weight:500}
+#detail .pv-log .itbl td{padding:10px 0}
+#detail .pv-log .itbl td.ref{padding-right:16px}
+#detail .pv-log .itbl .kq{color:var(--muted);font-weight:400}
+#detail .pv-log > .link{margin-top:8px}
+#detail .pv-log .empty-line{margin:12px 0}
+#detail .pd-fiche + .jrn-d,#detail .pv-log + .jrn-d,#detail .pv-card + .jrn-d{margin-top:0;padding-top:12px}
+#detail .pv-log + .jrn-d{margin-top:12px}
+#detail .jrn-d > summary{font-size:var(--t-md);font-weight:400}
+/* 6. Le magasin : les mêmes lignes */
+#detail .ph,#list .ph{gap:24px}
+.ph-h h2{font-size:1.5rem;line-height:1.25}
+.ph-h p{font-size:var(--t-base)}
+.ph .ph-sec h3{margin:0;padding:0 0 8px;font-size:var(--t-md);font-weight:500;color:var(--ink);border-bottom:1px solid var(--line)}
+.ph .ph-sec h3 small{display:inline;font-size:var(--t-sm);font-weight:400;color:var(--muted);margin-left:4px;font-variant-numeric:tabular-nums}
+.ph .ph-nums i{font-style:normal}
+.ph .ph-nums{display:inline;border:0;background:none;padding:0}
+.ph .ph-cols{gap:24px 32px;align-items:start}
+.ph .ph-top button,.ph .ph-mv button{display:flex;padding:8px 0;gap:12px;border-radius:0}
+.ph .ph-top button:hover,.ph .ph-mv button:hover{background:none}
+.ph .ph-bar{position:absolute;left:0;bottom:-1px;z-index:1;height:2px;border-radius:1px;background:color-mix(in srgb,var(--accent) 60%,var(--surface))}
+.ph .ph-prep{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+.ph .ph-prep li{padding:0;border:0;border-radius:0;background:none}
+.ph .ph-prep .fi-parts > li + li{border-top:1px solid var(--line)}
+.ph .ph-rep{display:flex;align-items:baseline;gap:8px;width:100%;min-height:40px;box-sizing:border-box;padding:10px 0 4px;font-size:var(--t-base)}
+.ph .ph-rep .mono{flex:none;font-size:var(--t-sm);font-weight:400;color:var(--muted)}
+.ph .ph-rep b{min-width:0;font-weight:600}
+.ph .ph-rep .ico{align-self:center;flex:none;width:14px;height:14px;margin-left:auto;color:var(--muted)}
+.ph .ph-locs{margin-top:12px}
+/* 7. listes de gauche : pièces et rapports, la même ligne */
+:is(.prow,.rrow){min-height:76px;padding:10px 16px;gap:14px;align-items:center}
+:is(.prow,.rrow) .pm{gap:2px}
+:is(.prow,.rrow) .pdes{font-size:var(--t-base);font-weight:500;line-height:1.35}
+:is(.prow .pfab,.rrow .requip){font-size:var(--t-md);font-weight:400;color:var(--muted);line-height:1.4}
+.rrow .requip{gap:6px;align-items:baseline}
+.rrow .requip .mono{flex:none;font-size:var(--t-sm)}
+.prow .pfab .mono{font-size:var(--t-sm)}
+:is(.prow,.rrow) .ploc{gap:0 8px;font-size:var(--t-sm);line-height:1.5;color:var(--muted)}
+:is(.prow,.rrow) .pid{flex:none;min-width:0;font-family:var(--f-mono);font-size:var(--t-sm);color:var(--muted)}
+.prow .ploc .plate{font-size:var(--t-sm);padding:1px 6px}
+.prow .pq{min-width:0}
+.prow .pq small{font-size:var(--t-sm)}
+.rrow .rday{flex:none;box-sizing:border-box;width:44px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:0;border-radius:var(--r-md);background:var(--sunk)}
+.rrow.sel .rday{background:var(--surface)}
+.rrow .rday b{font-family:var(--f-body);font-size:var(--t-lg);font-weight:600;font-variant-numeric:tabular-nums}
+.rmonth{padding:8px 16px;background:var(--surface);color:var(--muted);font-weight:400;font-size:var(--t-md)}
+.rmonth small{font-weight:400;font-size:var(--t-sm)}
+
+@media (max-width:760px){
+  #detail{--fi-l:104px;position:relative;top:auto}
+  #detail > .back-list{min-height:44px;margin:0 0 8px}
+  .fi-h{margin-bottom:16px}
+  .fi-top{min-height:0;margin:0 0 2px}
+  /* les icônes en face de « Retour », 44 px au doigt */
+  .fi-tools{position:absolute;top:16px;right:8px;margin:0;gap:0}
+  .fi-tools .btn.tool{width:44px;min-height:44px}
+  .fi-h .pd-title{font-size:1.35rem}
+  .fi-h .pv-act{align-self:stretch}
+  .fi-h .pv-act .btn{flex:1;min-height:48px;justify-content:center}
+  .fi-tools > .btn:not(.tool){min-height:44px;margin-right:4px}
+  #detail .pd-fiche dt.w,#detail .pd-fiche dd.w{grid-column:1 / -1}
+  #detail .pd-fiche dt.w{padding-bottom:0}
+  #detail .pd-fiche dd.w{border-top:0;padding-top:4px}
+  dd.w > .fi-parts{margin:0 0 -8px}
+  .fi-who{margin:0 16px 0 0;min-height:44px;align-items:center}
+  .fi-who .link{min-height:44px}
+  #detail .pd-fiche dd.who{padding:0}
+  #detail .pd-fiche dt.who{line-height:44px;padding-block:0}
+  #detail .pd-fiche button.kks{min-height:32px}
+  /* le cadre : la quantité et le petit dessin côte à côte, puis les endroits */
+  #detail .pv-card.pv-etg{grid-template-columns:minmax(0,1fr);padding:0;margin-bottom:16px}
+  #detail .pv-card .pv-c1{padding:14px 16px}
+  #detail .pv-card .pv-c2{padding:8px;border-left:0}
+  #detail .pv-card.pv-small{display:grid;grid-template-columns:minmax(0,1fr) 140px;grid-template-rows:auto auto;padding:12px 16px}
+  #detail .pv-card.pv-small > .pv-c1{display:contents}
+  #detail .pv-card.pv-small .pv-kq{grid-column:1;grid-row:1;align-self:center}
+  #detail .pv-card.pv-small .pv-kw{grid-column:1 / -1;grid-row:2}
+  #detail .pv-card.pv-small > .pv-c2{grid-column:2;grid-row:1;padding:0;border:0}
+  #detail .pv-card.pv-small .pv-scene{min-height:124px;grid-column:auto;grid-row:auto}
+  #detail .pv-card.pv-small .pv-kq .pv-q{flex-direction:column;gap:2px}
+  #detail .pl-go{width:44px;min-width:44px;min-height:44px;margin-right:-14px}
+  #detail .pv-add{min-height:44px;margin:4px 0 -8px}
+  #detail .pv-card:not(.pv-small) > .sfig-b{padding:12px 16px 68px}
+  #detail .pv-card.pv-small > .sfig-b{padding:0 0 32px}
+  #detail .pv-small .sfig-b .sfig{max-width:112px}
+  .list-bar .lb-sort select{max-width:232px}
+  .ph .ph-nums{display:block}
+  .ph .ph-nums::first-letter{text-transform:uppercase}
+  .ph .ph-nums i{display:none}
+  .ph .ph-prep{grid-template-columns:minmax(0,1fr);gap:16px}
+  .ph .ph-rep{min-height:44px}
+  :is(.prow,.rrow){padding:10px 14px;gap:12px}
+  .rmonth{padding:8px 14px}
+  /* le nombre de l'onglet choisi était vert sur vert */
+  .wtabs button[aria-selected=true] small{color:inherit !important}
+}
+/* 8. « Parcourir » : un nom trop long finit par « … » au lieu d'être coupé */
+.ptree .tnode .t{display:block}
+.ptree .tnode .t .code{display:inline-block}
+/* 9. ce qui compte ressort : le lieu, le texte du rapport, l'endroit choisi */
+.pv-sw small .pl{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+#detail .pv-sw{min-width:0}
+#detail .pv-sw b.mono{overflow-wrap:anywhere}
+#detail .pv-places li > .link.danger{flex:none;margin-left:12px}
+.fi-tools > .btn:not(.tool){margin-right:6px;min-height:34px}
+#detail .pd-fiche dt.txt{color:var(--ink);font-weight:500}
+#detail .pd-fiche dd.txt{font-size:1.02rem;line-height:1.6}
+.fi-hint{margin:8px 0 0;font-size:var(--t-sm);color:var(--muted)}
+#detail .pv-places .pv-stop.on{position:relative;isolation:isolate}
+#detail .pv-places .pv-stop.on::before{content:"";position:absolute;z-index:-1;inset:4px -34px 4px -8px;border-radius:10px;background:var(--accent-soft)}
+#detail .pd-fiche + .pv-card.pick{margin-top:12px}
+#detail .pv-card + .pd-fiche > :is(dt,dd):nth-child(-n + 2){border-top:0;padding-top:0}
+#detail .pv-places .pl-go{position:relative}
+/* le nom de la machine d'abord : son code disparaît s'il n'a pas la place */
+.rrow .requip{flex-wrap:wrap;height:1.4em;overflow:hidden}
+.rrow .requip .rq{flex:0 1 auto;min-width:0;max-width:100%}
+/* fiche étroite (panneau du tableau) : le dessin passe sous la liste */
+@media (min-width:761px){
+  .split.tbm #detail .pv-card.pv-etg{grid-template-columns:1fr}
+  .split.tbm #detail .pv-card .pv-c2{border-left:0;border-top:1px solid var(--line)}
+}
+/* petit écran d'ordinateur, tablette : le dessin sous la liste, « Le magasin » sur une colonne */
+@media (min-width:761px) and (max-width:1240px){
+  #detail{--fi-l:120px}
+  #detail .pv-card.pv-etg{grid-template-columns:minmax(0,1fr)}
+  #detail .pv-card .pv-c2{border-left:0;border-top:1px solid var(--line)}
+  #detail .pv-card > .sfig-b{padding-bottom:68px}
+  .ph .ph-cols,.ph .ph-prep{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){.fi-tools > .btn:not(.tool){min-height:44px;margin-right:2px}}
+/* très petit téléphone : « Modifier » en icône seule à côté de « Retour » */
+@media (max-width:372px){
+  .fi-tools > .btn:not(.tool){width:44px;min-width:44px;padding:0;gap:0;font-size:0;justify-content:center}
+  .fi-h .pv-act .btn{padding-inline:12px}
+}
+@media (max-width:760px){:root[data-theme=dark] .nav .nb{color:#1B0A0C}}
+@media (max-width:760px) and (prefers-color-scheme:dark){:root:not([data-theme=light]) .nav .nb{color:#1B0A0C}}
+@media (max-width:980px){.fi-top .pv-home + .fi-code::before{content:none}}
+@media (min-width:981px) and (max-width:1240px){.fi-tools{gap:0}.fi-tools .btn.tool{min-width:30px;padding-inline:6px}}

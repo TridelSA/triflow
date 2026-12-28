@@ -1375,44 +1375,11 @@ function etgPieceHTML(p) {
     <ul class="pv-etg-w">${here.map(x => `<li>${icon('box')}<span>${esc(etgWords(x))}</span></li>`).join('')}</ul>
     ${e.stage(`${etgName(R)} · ${here.map(etgCode).join(', ')}`, size)}</section>`;
 }
-/** Rapport « Pas fini » : où prendre les pièces réservées. Un arrêt par rangée (1, 2, 3…, les mêmes numéros sur le plan),
- *  la rangée choisie dessinée avec ses caisses sorties (S.ipick ; même film que la fiche pièce). */
 /** Petite ligne « rangée · codes · local » sans répéter ce qui est déjà dit (un emplacement = tout le local : « E9.99 »). */
 const etgUniq = (parts, skip) => {
   const seen = new Set(skip ? [skip] : []);
   return parts.filter(x => x && !seen.has(x) && seen.add(x)).join(' · ');
 };
-function etgPickHTML(lines) {
-  const ids = [...new Set(lines.map(x => x.lieuId))],
-    xsOf = r => r.units.flatMap(u => Object.values(u.lvs).flat()).filter(x => ids.includes(x.l.id)),
-    rows = etgAllRows().filter(r => xsOf(r).length);
-  if (!rows.length) return '';
-  const R = rows.find(r => r.key === S.ipick) || rows[0],
-    here = xsOf(R),
-    what = r => {
-      const ls = xsOf(r).map(x => x.l.id);
-      return lines
-        .filter(x => ls.includes(x.lieuId))
-        .map(x => `${getPiece(x.pieceId)?.designation || '?'} × ${num(x.qte)}`)
-        .join(', ');
-    };
-  const marks = rows.length > 1 ? Object.fromEntries(rows.map((r, i) => [r.key, i + 1])) : null;
-  const stops = `<ol class="pv-stops" aria-label="Où prendre les pièces">${rows
-    .map(
-      (r, i) =>
-        `<li><button class="pv-stop${r === R ? ' on' : ''}" data-act="ipick" data-k="${esc(r.key)}" aria-pressed="${r === R}"><span class="pv-n">${i + 1}</span><span class="pv-sw"><b>${esc(what(r))}</b><small>${esc(etgUniq([etgName(r), xsOf(r).map(etgCode).join(', '), r.salle]))}</small></span></button></li>`
-    )
-    .join('')}</ol>`;
-  return `<section class="pv-etg pick multi"><div class="pv-etg-t"><div><span class="pv-kl">Où les prendre</span></div>${stops}</div>
-    ${etgStage(
-      R,
-      here.map(x => x.l.id),
-      `${etgName(R)} · ${here.map(etgCode).join(', ')}`,
-      'small',
-      4900,
-      etgSceneHTML(R, marks)
-    )}</section>`;
-}
 /** Fiche pièce ou emplacement : d'abord tout le local, la caméra zoome sur le rayon, puis le rayon prend la place du plan
  *  (même case, `.pv-scene`) et le tiroir s'ouvre. « Le local » rejoue l'animation. */
 const etgSceneHTML = (R, marks = null) =>
@@ -1845,13 +1812,6 @@ function statutFig(kind, sm) {
   }
   const vb = [-100, -95, 200, 120];
   return `<svg class="sfig${sm ? ' sm' : ''}" viewBox="${vb.join(' ')}" role="img" aria-label="${esc((STATUT_KINDS.find(k => k[0] === kind) || [0, 0, 'Hors magasin'])[2])}">${o.join('')}</svg>`;
-}
-/** Bloc « État » d'un emplacement statut : le dessin, et ce qu'il veut dire. */
-function statutHTML(l) {
-  const s = getSalle(l.salleId),
-    k = statutKind(s),
-    who = pathOf(l).filter(Boolean).join(' · ');
-  return `<section class="block sfig-b"><div class="sfig-t"><span class="pv-kl">${esc((STATUT_KINDS.find(x => x[0] === k) || [0, 0, 'Hors magasin'])[2])}</span>${who ? `<b>${esc(who)}</b>` : ''}<span class="muted">Pas sur une étagère : la pièce n’est pas au magasin</span></div>${statutFig(k)}</section>`;
 }
 /** Un container maritime au trait, portes ouvertes, des étagères et des cartons dedans. */
 function containerFig() {

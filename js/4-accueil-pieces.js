@@ -457,6 +457,50 @@ function filteredPieces() {
   return rows.sort((a, b) => idn(a) - idn(b) || coll.compare(a.ref, b.ref));
 }
 /* État du stock d'une pièce : en stock / stock bas / épuisé, et petite jauge par rapport au minimum (le minimum est au milieu) */
+/* ---------- Fiche commune (pièce, emplacement, rapport) : même en-tête, mêmes lignes, même colonne de libellés ----------
+   ficheHead : le code et les petites icônes, le titre, une ligne de détail, puis une action pleine et « Modifier »
+   (« Modifier » seul va sur la ligne des icônes).
+   ficheRows : libellé à gauche, contenu à droite (sur téléphone, `w` = contenu sous son libellé).
+   partBody / partLine : une pièce, un endroit… toujours « nom, détail, quantité ». */
+function ficheHead({up = '', code = '', name = '', title, meta = '', main = '', edit = '', tools = '', photo = ''}) {
+  return `<header class="fi-h"><div class="fi-top">${up}${code ? `<span class="fi-code mono">${esc(code)}</span>` : name ? `<span class="fi-code">${esc(name)}</span>` : ''}<span class="fi-tools">${main ? '' : edit}${tools}</span></div>
+    <div class="fi-id">${photo}<div><h2 class="pd-title">${esc(title)}</h2>${meta ? `<p class="fi-meta">${meta}</p>` : ''}</div></div>
+    ${main ? `<div class="pv-act">${main}${edit}</div>` : ''}</header>`;
+}
+/** rows : [libellé, html, {n: petit nombre à côté, w: large sur téléphone, c: classe}] ; une ligne vide n'est pas montrée. */
+const ficheRows = rows => {
+  const h = rows
+    .filter(r => r && r[1])
+    .map(
+      ([l, html, o = {}]) =>
+        `<dt${o.w || o.c ? ` class="${o.w ? 'w ' : ''}${o.c || ''}"` : ''}>${esc(l)}${o.n ? ` <small>${esc(String(o.n))}</small>` : ''}</dt><dd${o.w || o.c ? ` class="${o.w ? 'w ' : ''}${o.c || ''}"` : ''}>${html}</dd>`
+    )
+    .join('');
+  return h ? `<dl class="pd-info pd-fiche">${h}</dl>` : '';
+};
+/** L'intérieur d'une ligne : numéro ou dessin éventuel, nom, détail (parties non vides séparées par un point), quantité. */
+const partBody = ({lead = '', name, mono, ref, place, sub, qty, unit, tone = ''}) => {
+  const det = [ref && `<span class="mono">${esc(ref)}</span>`, place && `<span class="mono pl">${esc(place)}</span>`, sub && esc(sub)]
+    .filter(Boolean)
+    .join(' · ');
+  return `${lead}<span class="pv-sw"><b${mono ? ' class="mono"' : ''}>${esc(name)}</b>${det ? `<small>${det}</small>` : ''}</span>${qty != null ? `<span class="pv-q ${tone}">${typeof qty === 'number' ? num(qty) : esc(qty)}<small>${esc(unit || 'pce')}</small></span>` : ''}`;
+};
+/** Une pièce dans une liste : toute la ligne ouvre sa fiche. */
+const partLine = o =>
+  `<li>${o.id ? `<button class="fi-part" data-act="goto" data-view="pieces" data-id="${esc(o.id)}">${partBody(o)}</button>` : `<div class="fi-part">${partBody(o)}</div>`}${o.after || ''}</li>`;
+/** Petite flèche au bout d'une ligne : ouvre l'autre fiche. */
+const goArrow = (view, id, label) =>
+  `<button class="btn icon-only small ghost pl-go" data-act="goto" data-view="${view}" data-id="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}">${icon('chev')}</button>`;
+/** Téléphone : le rayon en petit à droite de la quantité, un toucher l'agrandit (réglage du compte pvBig). */
+const figSmall = () => matchMedia('(max-width: 760px)').matches && !pref('pvBig', false);
+const figSize = () =>
+  matchMedia('(max-width: 760px)').matches
+    ? (b =>
+        `<button type="button" class="pv-size" data-act="pv-big" aria-label="${b ? 'Réduire' : 'Agrandir'} le rayon" title="${b ? 'Réduire' : 'Agrandir'}">${icon(b ? 'shrink' : 'expand')}</button>`)(
+        !!pref('pvBig', false)
+      )
+    : '';
+
 VIEWS.pieces = {
   shell:
     () => `<header class="page-head"><h1>Pièces</h1><div class="tools"><button class="btn primary" data-act="new-piece">${icon('plus')}Nouvelle pièce</button>
@@ -513,15 +557,7 @@ VIEWS.pieces = {
   detail() {
     const p = getPiece(S.sel.pieces);
     if (!p) return matchMedia('(max-width: 760px)').matches ? placeholder('box', 'Choisissez une pièce') : piecesHome();
-    const lines = sortedStock(p),
-      phys = lines.filter(x => !isStatut(getLieu(x.lieuId))),
-      out = horsMag(p);
-    const ks = p.kks.map(getKks).filter(Boolean);
-    const salleOf = l => {
-      const sa = l && getSalle(l.salleId);
-      return sa && sa.nom ? sa.nom : '';
-    };
-    const desk = matchMedia('(min-width: 761px)').matches,
+    const ks = p.kks.map(getKks).filter(Boolean),
       ph = p.photos || [];
     const tools = [
       toolBtn(['labels-one', 'Imprimer l’étiquette QR', 'qr', {id: p.id}]),
@@ -542,41 +578,19 @@ VIEWS.pieces = {
             .map(i => `<button class="link" data-act="goto" data-view="interventions" data-id="${i.id}">${esc(i.num)}</button>`)
             .join(', ')}</p>`
         : '')(resOf(p.id));
-    return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour</button><button class="link pv-home" data-act="desel">${icon('chev')}Le magasin</button>${archBanner('pieces', p)}
-      <div class="pv-top"><div class="pv-id">${ph.length ? photoStrip(ph.slice(0, 1), {col: 'pieces', id: p.id}, false) : ''}<div><h2 class="pd-title">${esc(p.designation)}</h2>
-        <p class="pv-meta"><span class="pv-ref" title="Code article">${icon('tag')}<span class="mono">${esc(p.ref)}</span></span></p></div></div>
-        <div class="pv-act"><button class="btn" data-act="edit-piece" data-id="${p.id}">${icon('edit')}Modifier</button><span class="head-tools">${tools}</span></div></div>
-      ${
-        desk
-          ? pieceCardHTML(p, resHTML)
-          : `<div class="pv-key">
-        <div class="pv-kq"><span class="pv-kl">En magasin</span><div class="pv-q"><b>${num(dispo(p))}</b><span>${esc(p.unite)}</span></div>${resHTML}<button class="btn primary" data-act="move" data-id="${p.id}" data-type="sortie">${icon('move')}Mouvement</button></div>
-        <div class="pv-kw"><span class="pv-kl">Où la trouver</span>
-        ${
-          phys.length
-            ? `<div class="pd-where">${phys
-                .map(x => {
-                  const l = getLieu(x.lieuId);
-                  return `<div class="pd-loc">${plate(l)}<span class="t">${x.qte ? esc(salleOf(l)) : ''}</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span>${!x.qte ? `<button class="link danger" data-act="unlink-lieu" data-piece="${p.id}" data-id="${x.lieuId}">Retirer</button>` : ''}</div>`;
-                })
-                .join('')}</div>`
-            : (u =>
-                u.length
-                  ? `<p class="pv-usual">Plus en stock · se range d’habitude ici</p><div class="pd-where">${u
-                      .map(id => {
-                        const l = getLieu(id);
-                        return `<div class="pd-loc">${plate(l)}<span class="t">${esc(salleOf(l))}</span><span class="q">0 <small>${esc(p.unite)}</small></span></div>`;
-                      })
-                      .join('')}</div>`
-                  : '<p class="empty-line">Rangée nulle part pour l’instant</p>')(usualPlaces(p))
-        }
-        ${out.length ? `<div class="pd-where out">${out.map(x => `<div class="pd-loc">${statutFig(statutKind(getSalle(getLieu(x.lieuId)?.salleId)), true)}${plate(getLieu(x.lieuId))}<span class="t">hors magasin</span><span class="q">${num(x.qte)} <small>${esc(p.unite)}</small></span></div>`).join('')}</div>` : ''}
-        <button class="link pv-add" data-act="add-place" data-id="${p.id}">${icon('plus')}Ranger aussi ailleurs</button></div>
-      </div>
-      ${etgPieceHTML(p)}`
-      }
+    return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour</button>${archBanner('pieces', p)}
+      ${ficheHead({
+        up: `<button class="link pv-home" data-act="desel">${icon('chev')}Le magasin</button>`,
+        code: p.ref,
+        title: p.designation,
+        meta: [esc(p.fabricant || ''), p.refFab ? `<span class="mono">${esc(p.refFab)}</span>` : ''].filter(Boolean).join(' · '),
+        photo: ph.length ? photoStrip(ph.slice(0, 1), {col: 'pieces', id: p.id}, false) : '',
+        main: `<button class="btn primary" data-act="move" data-id="${p.id}" data-type="sortie">${icon('move')}Mouvement</button>`,
+        edit: `<button class="btn" data-act="edit-piece" data-id="${p.id}">${icon('edit')}Modifier</button>`,
+        tools
+      })}
+      ${pieceCardHTML(p, resHTML)}
       ${pieceInfoHTML(p, ks)}
-      ${ph.length > 1 ? `<section class="pv-sec"><h3>Autres photos</h3>${photoStrip(ph.slice(1), {col: 'pieces', id: p.id}, false)}</section>` : ''}
       ${pieceLogHTML(p)}${byLine(p)}`;
   }
 };
@@ -631,29 +645,28 @@ function noteParts(p) {
   }
   return {rows: [...rows].map(([l, v]) => [l, v.join('\n')]), rem, fours};
 }
-/** « Informations » : fabricants, fournisseurs, équipements, utilisation, autre remarque. */
+/** Informations : autres fabricants (le premier est sous le nom), fournisseurs, équipements, utilisation, autre remarque, autres photos. */
 function pieceInfoHTML(p, ks) {
   const n = noteParts(p),
     k = t => norm(t).trim(),
-    fabs = [{m: p.fabricant, r: p.refFab}, ...(p.fabs || [])].filter(x => x.m || x.r),
-    known = new Set(fabs.map(f => k(f.m)).filter(Boolean)),
+    autres = (p.fabs || []).filter(x => x.m || x.r),
+    known = new Set([p.fabricant, ...autres.map(f => f.m)].map(k).filter(Boolean)),
     fours = [p.fournisseur, ...(p.fours || []), ...n.fours].filter(x => x && !known.has(k(x)) && known.add(k(x))),
-    row = (l, html) => (html ? `<dt>${l}</dt><dd>${html}</dd>` : '');
-  const html = [
-    row(
-      fabs.length > 1 ? 'Fabricants' : 'Fabricant',
-      fabs.map(x => `${esc(x.m || '')}${x.m && x.r ? ' · ' : ''}${x.r ? `<span class="mono">${esc(x.r)}</span>` : ''}`).join('\n')
-    ),
-    row(fours.length > 1 ? 'Fournisseurs' : 'Fournisseur', fours.map(esc).join('\n')),
-    row(
-      ks.length > 1 ? 'Équipements' : 'Équipement',
-      ks.map(x => `<span class="pi-k">${kksTag(x)}<span>${esc(x.designation)}</span></span>`).join('')
-    ),
-    ...n.rows.map(([l, v]) => row(esc(l), esc(v))),
-    row('Autre remarque', n.rem.map(esc).join('\n'))
-  ].join('');
-  return html ? `<section class="pv-sec"><h3>Informations</h3><dl class="pd-info pd-fiche">${html}</dl></section>` : '';
+    ph = (p.photos || []).slice(1);
+  return ficheRows([
+    [
+      autres.length > 1 ? 'Autres fabricants' : 'Autre fabricant',
+      autres.map(x => `${esc(x.m || '')}${x.m && x.r ? ' · ' : ''}${x.r ? `<span class="mono">${esc(x.r)}</span>` : ''}`).join('\n')
+    ],
+    [fours.length > 1 ? 'Fournisseurs' : 'Fournisseur', fours.map(esc).join('\n')],
+    [ks.length > 1 ? 'Équipements' : 'Équipement', ks.map(x => equipHTML(x.designation, kksTag(x))).join('')],
+    ...n.rows.map(([l, v]) => [l, esc(v)]),
+    ['Autre remarque', n.rem.map(esc).join('\n')],
+    [ph.length > 1 ? 'Autres photos' : 'Autre photo', ph.length ? photoStrip(ph, {col: 'pieces', id: p.id}, false) : '', {w: 1}]
+  ]);
 }
+/** Un équipement : son nom d'abord, puis son code. */
+const equipHTML = (nom, tag) => `<span class="pi-k">${nom ? `<span>${esc(nom)}</span>` : ''}${tag}</span>`;
 /** Mouvements et rapports : une seule case, deux onglets. Le lieu n'est écrit que s'il n'est pas celui affiché plus haut. */
 function pieceLogHTML(p) {
   const hist = pieceHistory(p),
@@ -685,7 +698,7 @@ function pieceLogHTML(p) {
         : '<p class="empty-line">Aucun mouvement enregistré</p>'
   }${list.length > 5 ? `<button class="link" data-act="${rep ? 'p-all' : 'hist-all'}" data-id="${p.id}">${all ? 'Réduire' : rep ? `Voir les ${ints.length} rapports` : `Voir les ${hist.length} mouvements`}</button>` : ''}</section>`;
 }
-/** Ordinateur : un seul cadre = combien, où (une ligne par endroit) et le dessin. */
+/** Un seul cadre, sur ordinateur et téléphone = combien, où (une ligne par endroit) et le dessin. */
 function pieceCardHTML(p, res) {
   const lines = sortedStock(p),
     phys = lines.filter(x => !isStatut(getLieu(x.lieuId))),
@@ -704,8 +717,7 @@ function pieceCardHTML(p, res) {
     several = all.length + out.length > 1,
     noms = [...new Set(all.map(x => getSalle(getLieu(x.lieuId)?.salleId)?.nom || ''))],
     nom1 = noms.length === 1 ? noms[0] : ''; // même local partout : écrit une seule fois, dans le titre
-  const go = l =>
-    `<button class="btn icon-only small ghost pl-go" data-act="goto" data-view="lieux" data-id="${l.id}" title="Ouvrir l’emplacement" aria-label="Ouvrir l’emplacement ${esc(lieuCode(l))}">${icon('chev')}</button>`;
+  const go = l => goArrow('lieux', l.id, 'Ouvrir l’emplacement ' + lieuCode(l));
   const line = x => {
     const l = getLieu(x.lieuId),
       code = lieuCode(l),
@@ -717,19 +729,26 @@ function pieceCardHTML(p, res) {
           : [],
       sub = [sa?.nom && !nom1 && !code.includes(sa.nom) ? sa.nom : '', ...words].filter(Boolean).join(' · '),
       on = many && x.sp && x.sp.R === e.R,
-      body = `${many && x.sp ? `<span class="pv-n">${x.sp.i + 1}</span>` : ''}<span class="pv-sw"><b class="mono">${esc(code)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${several && !x.usual ? `<span class="pv-q">${num(x.qte)}<small>${esc(p.unite || 'pce')}</small></span>` : ''}`;
+      body = partBody({
+        lead: many && x.sp ? `<span class="pv-n">${x.sp.i + 1}</span>` : '',
+        name: code,
+        mono: 1,
+        sub,
+        qty: several && !x.usual ? x.qte : null,
+        unit: p.unite
+      });
     return `<li>${many && x.sp ? `<button class="pv-stop${on ? ' on' : ''}" data-act="petg" data-k="${esc(x.sp.R.key)}" aria-pressed="${on}" title="Voir cet endroit">${body}</button>` : `<div class="pv-line">${body}</div>`}${!x.qte && !x.usual ? `<button class="link danger" data-act="unlink-lieu" data-piece="${p.id}" data-id="${x.lieuId}">Retirer</button>` : ''}${go(l)}</li>`;
   };
   const hors = x => {
     const l = getLieu(x.lieuId);
-    return `<li><div class="pv-line">${statutFig(statutKind(getSalle(l?.salleId)), true)}<span class="pv-sw"><b>${esc(statutLabel(l))}</b><small>hors magasin</small></span><span class="pv-q">${num(x.qte)}<small>${esc(p.unite || 'pce')}</small></span></div>${l ? go(l) : ''}</li>`;
+    return `<li><div class="pv-line">${partBody({lead: statutFig(statutKind(getSalle(l?.salleId)), true), name: statutLabel(l), sub: 'hors magasin', qty: x.qte, unit: p.unite})}</div>${l ? go(l) : ''}</li>`;
   };
-  return `<section class="pv-card pv-etg${e ? '' : ' nofig'}"><div class="pv-c1">
-      <div class="pv-kq"><div class="pv-q"><b>${num(dispo(p))}</b><span>${esc(p.unite)} en magasin</span></div><button class="btn primary" data-act="move" data-id="${p.id}" data-type="sortie">${icon('move')}Mouvement</button></div>${res}
+  return `<section class="pv-card pv-etg${e ? '' : ' nofig'}${e && figSmall() ? ' pv-small' : ''}"><div class="pv-c1">
+      <div class="pv-kq"><div class="pv-q"><b>${num(dispo(p))}</b><span>${esc(p.unite)} en magasin</span></div>${res}</div>
       <div class="pv-kw"><span class="pv-kl">${usual.length ? 'Plus en stock · se range d’habitude ici' : `Où la trouver${many ? ` · ${e.rows.length} endroits` : ''}`}${nom1 ? ` · ${esc(nom1)}` : ''}</span>
       ${all.length + out.length ? `<ol class="pv-places">${all.map(line).join('')}${out.map(hors).join('')}</ol>` : '<p class="empty-line">Rangée nulle part pour l’instant</p>'}
       <button class="link pv-add" data-act="add-place" data-id="${p.id}">${icon('plus')}Ranger aussi ailleurs</button></div></div>
-    ${e ? `<div class="pv-c2">${e.stage(' ')}</div>` : ''}</section>`;
+    ${e ? `<div class="pv-c2">${e.stage(' ', figSize())}</div>` : ''}</section>`;
 }
 
 /* ---------- Doublons : seulement des pièces strictement identiques (désignation, marque, réf. et notes), jamais fusionnées sans accord ---------- */
@@ -1051,40 +1070,57 @@ VIEWS.lieux = {
     const s = getSalle(l.salleId),
       items = contentsOf(l.id);
     const withStock = items.filter(x => x.qte > 0);
-    if (s?.statut)
-      return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour</button><div class="d-head"><div class="d-title"><span>${plate(l, false).replace('class="stat"', 'class="stat big"')}</span><h2>Hors magasin</h2><p class="muted">Les pièces ici ne sont pas en stock : elles sont ${esc(salleCode(s).toLowerCase())}${pathOf(l).length ? ' (' + esc(pathOf(l).join(' › ')) + ')' : ''}. Pour les remettre en magasin, faites un « Déplacer » vers un emplacement physique.</p></div>
-      <div class="d-actions">${[
-        ['edit-lieu', 'Modifier l’emplacement', 'edit', {id: l.id}],
-        ['edit-salle', 'Modifier le statut', 'tag', {id: l.salleId}]
-      ]
-        .map(x => toolBtn(x))
-        .join('')}</div></div>
-      <section class="block"><h3>Pièces concernées</h3>${items.length ? `<div class="tbl-wrap"><table class="tbl compact"><tbody>${items.map(x => `<tr data-act="goto" data-view="pieces" data-id="${x.p.id}" tabindex="0"><td><span class="ref">${esc(x.p.ref)}</span> ${esc(x.p.designation)}</td><td class="num qty">${num(x.qte)} <span class="muted">${esc(x.p.unite)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-line">Aucune pièce</p>'}</section>
-      ${statutHTML(l)}`;
+    const back = `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour</button>`,
+      edit = `<button class="btn" data-act="edit-lieu" data-id="${l.id}">${icon('edit')}Modifier</button>`,
+      list = items.length
+        ? `<ul class="lieu-l">${items.map(x => partLine({id: x.p.id, name: x.p.designation, ref: x.p.ref, qty: x.qte, unit: x.p.unite})).join('')}</ul>`
+        : '',
+      count = `<div class="pv-kq"><div class="pv-q">${items.length ? `<b>${num(items.length)}</b><span>${s?.statut ? plural(items.length, 'pièce ici', 'pièces ici') : plural(items.length, 'pièce rangée ici', 'pièces rangées ici')}</span>` : '<span class="pv-none">Emplacement vide</span>'}</div></div>`,
+      note = ficheRows([['Note', l.note ? `<p class="pre">${esc(l.note)}</p>` : '']]);
+    /* Hors magasin (en prêt, en révision…) : même fiche, avec le dessin de son état */
+    if (s?.statut) {
+      const kind = statutKind(s),
+        quoi = (STATUT_KINDS.find(x => x[0] === kind) || [0, 0, ''])[2];
+      return `${back}${ficheHead({
+        name: 'Hors magasin',
+        title: statutLabel(l),
+        meta: esc(quoi !== statutLabel(l) ? quoi : ''),
+        edit,
+        tools: toolBtn(['edit-salle', 'Modifier le statut', 'tag', {id: l.salleId}])
+      })}
+      <section class="pv-card pv-etg${figSmall() ? ' pv-small' : ''}"><div class="pv-c1">${count}
+        <div class="pv-kw${list ? ' kl' : ''}">${list}<p class="pv-kl">Pas compté dans le stock. Pour revenir au magasin : ouvrir la pièce, Mouvement, puis « Déplacer »</p></div></div>
+        <div class="pv-c2 sfig-b">${statutFig(kind)}</div></section>${note}`;
+    }
     const e = etgLieuParts(l),
       k = lieuKind(l),
       code = lieuCode(l),
       sub = [
-        s?.nom && !code.includes(s.nom) ? s.nom : '',
         ...(e && !e.x.gen
           ? [code.includes(etgName(e.R)) ? '' : etgName(e.R), etgWords(e.x)]
           : [MEUBLES.find(x => x[0] === k.meuble)?.[1], RANGS.find(x => x[0] === k.rang)?.[1]?.toLowerCase()])
       ]
         .filter(Boolean)
         .join(' · ');
-    return `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour</button><div class="d-head"><div class="d-title"><span><span class="plate big">${esc(code)}</span></span>${sub ? `<p class="lieu-sub">${esc(sub)}</p>` : ''}</div>
-      <div class="d-actions"><button class="btn primary" data-act="labels-here" data-id="${l.id}" ${withStock.length ? '' : 'disabled'}>${icon('qr')}Étiquettes du matériel (${withStock.length})</button>
-        <button class="btn" data-act="edit-lieu" data-id="${l.id}">${icon('edit')}Modifier</button>${[
-          ['edit-salle', 'Modifier le local', 'home', {id: l.salleId}],
-          ['labels-loc', 'Imprimer l’étiquette de l’emplacement', 'tag', {ids: l.id}],
-          ['arch', 'Archiver l’emplacement', 'archive', {col: 'lieux', id: l.id}]
-        ]
-          .map(x => toolBtn(x))
-          .join('')}</div></div>
-      <section class="pv-card pv-etg lieu-etg${e ? '' : ' nofig'}"><div class="pv-c1"><span class="pv-kl">${items.length ? `Rangé ici · ${nbs(items.length, 'pièce', 'pièces')}` : 'Emplacement vide'}</span>
-        ${items.length ? `<ul class="lieu-l">${items.map(x => `<li><button data-act="goto" data-view="pieces" data-id="${x.p.id}"><span class="pv-sw"><b>${esc(x.p.designation)}</b><small class="mono">${esc(x.p.ref)}</small></span><span class="pv-q">${num(x.qte)}<small>${esc(x.p.unite || 'pce')}</small></span></button></li>`).join('')}</ul>` : ''}</div>
-        ${e ? `<div class="pv-c2">${e.stage}</div>` : ''}</section>
-      ${l.note ? `<section class="block"><h3>Note</h3><p class="pre">${esc(l.note)}</p></section>` : ''}`;
+    return `${back}${ficheHead({
+      name: s?.nom && !code.includes(s.nom) ? s.nom : 'Emplacement',
+      title: code,
+      meta: esc(sub),
+      /* pas d'impression au téléphone : « Modifier » va alors à côté de « Retour » */
+      main: withStock.length && !matchMedia('(max-width: 760px)').matches
+        ? `<button class="btn primary" data-act="labels-here" data-id="${l.id}">${icon('qr')}Étiquettes du matériel</button>`
+        : '',
+      edit,
+      tools: [
+        ['labels-loc', 'Imprimer l’étiquette de l’emplacement', 'qr', {ids: l.id}],
+        ['edit-salle', 'Modifier le local', 'home', {id: l.salleId}],
+        ['arch', 'Archiver l’emplacement', 'archive', {col: 'lieux', id: l.id}]
+      ]
+        .map(x => toolBtn(x))
+        .join('')
+    })}
+      <section class="pv-card pv-etg lieu-etg${e ? '' : ' nofig'}${e && figSmall() ? ' pv-small' : ''}"><div class="pv-c1">${count}${list ? `<div class="pv-kw kl">${list}</div>` : ''}</div>
+        ${e ? `<div class="pv-c2">${etgStage(e.R, [l.id], ' ', 'small', 4900, etgSceneHTML(e.R) + figSize())}</div>` : ''}</section>${note}`;
   }
 };
 
@@ -1112,20 +1148,17 @@ function piecesHome(mob) {
   const byI = new Map();
   for (const [pid, rs] of resMap())
     for (const r of rs) if (getPiece(pid)) (byI.get(r.i) || byI.set(r.i, []).get(r.i)).push({p: getPiece(pid), r});
-  const nRes = [...byI.values()].reduce((a, xs) => a + xs.reduce((b, x) => b + x.r.qte, 0), 0);
-  const fig = (n, l, s) => `<div class="ph-n"><b>${num(round(n))}</b><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>`;
-  const nums = `<div class="ph-nums">${fig(sorti, 'sorties ce mois')}${fig(entre, 'entrées ce mois')}${fig(nRes, 'réservées', byI.size ? nbs(byI.size, 'rapport', 'rapports') : '')}</div>`;
+  const nRes = [...byI.values()].flat().reduce((n, x) => n + x.r.qte, 0);
   const prep = byI.size
     ? `<section class="ph-sec"><h3>À préparer</h3><ul class="ph-prep">${[...byI]
         .slice(0, 6)
         .map(
           ([i, xs]) =>
-            `<li><button class="ph-rep" data-act="goto" data-view="interventions" data-id="${i.id}"><span class="mono">${esc(i.num || '')}</span> ${esc(i.titre || i.desc || 'Rapport')}</button><div class="ph-chips">${xs
-              .map(({p, r}) => {
-                const l = getLieu(r.lieuId);
-                return `<button class="ph-chip" data-act="goto" data-view="pieces" data-id="${p.id}"><b>${num(r.qte)} ×</b> ${esc(p.designation)}${l ? ` <span class="muted mono">${esc(lieuCode(l))}</span>` : ''}</button>`;
-              })
-              .join('')}</div></li>`
+            `<li><button class="ph-rep" data-act="goto" data-view="interventions" data-id="${i.id}"><span class="mono">${esc(i.num || '')}</span><b>${esc(i.titre || i.desc || 'Rapport')}</b>${icon('chev')}</button><ul class="fi-parts">${xs
+              .map(({p, r}) =>
+                partLine({id: p.id, name: p.designation, place: (l => l && lieuCode(l))(getLieu(r.lieuId)), qty: r.qte, unit: p.unite})
+              )
+              .join('')}</ul></li>`
         )
         .join('')}</ul></section>`
     : '';
@@ -1133,26 +1166,41 @@ function piecesHome(mob) {
     max = top.length ? top[0][1] : 1;
   const tops = `<section class="ph-sec"><h3>Les plus demandées <small>3 derniers mois</small></h3>${
     top.length
-      ? `<ol class="ph-top">${top
+      ? `<ol class="ph-top fi-parts">${top
           .map(([pid, n]) => {
             const p = getPiece(pid);
-            return `<li><button data-act="goto" data-view="pieces" data-id="${pid}"><span class="ph-t">${esc(p.designation)}</span><span class="ph-bar"><i style="width:${Math.max(4, Math.round((n / max) * 100))}%"></i></span><span class="ph-q"><b>${num(round(n))}</b> sorties · ${num(dispo(p))} en stock</span></button></li>`;
+            return partLine({
+              id: pid,
+              name: p.designation,
+              sub: `${num(dispo(p))} ${p.unite || 'pce'} en stock`,
+              qty: round(n),
+              unit: plural(n, 'sortie', 'sorties'),
+              after: `<i class="ph-bar" style="width:${Math.max(4, Math.round((n / max) * 100))}%"></i>`
+            });
           })
           .join('')}</ol>`
       : '<p class="muted ph-empty">Pas encore de sortie enregistrée</p>'
   }</section>`;
-  const when = d => (d.slice(0, 10) === now ? 'auj. ' + d.slice(11, 16) : fmtD(d.slice(0, 10)));
+  const when = d => (d.slice(0, 10) === now ? 'aujourd’hui ' + d.slice(11, 16) : fmtD(d.slice(0, 10)));
   const last = mvs
     .slice()
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
     .slice(0, 8);
   const mv = `<section class="ph-sec"><h3>Derniers mouvements</h3>${
     last.length
-      ? `<ul class="ph-mv">${last
+      ? `<ul class="ph-mv fi-parts">${last
           .map(m => {
             const p = getPiece(m.pieceId),
               l = getLieu(m.lieuId);
-            return `<li><button data-act="goto" data-view="pieces" data-id="${p.id}"><span class="ph-sg ${m.qte < 0 ? 'out' : 'in'}">${m.qte < 0 ? '−' : '+'}${num(Math.abs(m.qte))}</span><span class="ph-t">${esc(p.designation)}${l ? `<small class="mono">${esc(lieuCode(l))}</small>` : ''}</span><span class="muted ph-w">${when(m.date || '')}</span></button></li>`;
+            return partLine({
+              id: p.id,
+              name: p.designation,
+              place: l && lieuCode(l),
+              sub: when(m.date || ''),
+              qty: (m.qte < 0 ? '−' : '+') + num(Math.abs(m.qte)),
+              unit: p.unite,
+              tone: m.qte < 0 ? 'neg' : 'pos'
+            });
           })
           .join('')}</ul>`
       : '<p class="muted ph-empty">Aucun mouvement pour l’instant</p>'
@@ -1190,6 +1238,6 @@ function piecesHome(mob) {
         )
         .join('')}</div></section>`
     : '';
-  return `<div class="ph${mob ? ' ph-mob' : ''}"><header class="ph-h"><h2>Le magasin</h2><p class="muted">${nbs(P.length, 'pièce', 'pièces')} · ${nbs(db.lieux.filter(live).length, 'emplacement', 'emplacements')}</p></header>
-    ${nums}${prep}<div class="ph-cols">${tops}${mv}</div>${locs}</div>`;
+  return `<div class="ph${mob ? ' ph-mob' : ''}"><header class="ph-h"><h2>Le magasin</h2><p class="muted">${nbs(P.length, 'pièce', 'pièces')} · ${nbs(db.lieux.filter(live).length, 'emplacement', 'emplacements')} <span class="ph-nums"><i>· </i>ce mois ${nbs(round(sorti), 'sortie', 'sorties')}, ${nbs(round(entre), 'entrée', 'entrées')}${nRes ? ` · ${nbs(round(nRes), 'pièce réservée', 'pièces réservées')}` : ''}</span></p></header>
+    ${prep}<div class="ph-cols">${tops}${mv}</div>${locs}</div>`;
 }

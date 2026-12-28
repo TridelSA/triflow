@@ -851,6 +851,24 @@ async def main():
         ok(await pg.evaluate("document.querySelectorAll('.placeholder .plan-iso .pl-row').length >= 2 && document.querySelectorAll('.placeholder .plan-iso .pl-hi').length === 1 && !!document.querySelector('.placeholder .plan-iso .pl-pin')"), 'plan du local : toutes les rangées, celle affichée allumée avec l’épingle')
         # Accueil des pièces « Le magasin » : aucune pièce ouverte d'office, chiffres, plus demandées, mouvements, locaux
         await pg.evaluate("window._noFilm = true; S.sel.pieces = null; go('pieces')"); await pg.wait_for_timeout(800)
+        # Emplacement au long nom (« Armoire F (informatique) / F5 ») : rien ne passe sur la quantité ni hors du cadre
+        r = await pg.evaluate("""(() => { const kp = {...S.sel}, vue = S.view, sauf = JSON.stringify(db), out = [];
+          tx(() => { db.lieux.push({id:'llong', salleId:'s1', chemin:['Armoire F (informatique)', 'F5']}, {id:'llong2', salleId:'s1', chemin:['Container analyses fumées', 'Étagère 1', 'Caisse 3']}); const p = getPiece('p1'); p.stock.push({lieuId:'llong', qte:4}, {lieuId:'llong2', qte:12}); });
+          go('pieces', 'p1');
+          for (const li of document.querySelectorAll('#detail .pv-places li')) { const b = li.querySelector('.pv-sw').getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(li.querySelector('.pv-sw')); const q = li.querySelector('.pv-q')?.getBoundingClientRect(); if (q && t.getBoundingClientRect().right > q.left + 1) out.push(li.textContent); }
+          const n = document.querySelectorAll('#detail .pv-places li').length;
+          db = JSON.parse(sauf); tx(() => {}); Object.assign(S.sel, kp); go(vue); return (n >= 3 && !out.length) || JSON.stringify([n, out]); })()""")
+        if r is not True: print('     ', r)
+        ok(r is True, 'fiche pièce : un long nom d’emplacement ne passe pas sur la quantité')
+        # Fiches cohérentes : même en-tête pour la pièce, l'emplacement et le rapport ; dans le rapport, l'état et chaque pièce une seule fois
+        r = await pg.evaluate("""(() => { const kp = {...S.sel}, el = document.createElement('div'), voir = v => (el.innerHTML = VIEWS[v].detail(), el), out = {};
+          S.sel.pieces = 'p1'; S.sel.lieux = 'l1'; S.sel.interventions = 'i1';
+          for (const v of ['pieces', 'lieux', 'interventions']) { voir(v); out[v] = el.querySelectorAll('.fi-h .pd-title').length === 1 && el.querySelectorAll('.fi-h .fi-tools .tool').length > 0 && el.querySelectorAll('[data-act=edit-piece],[data-act=edit-lieu],[data-act=edit-int]').length === 1; }
+          const i = getInt('i1'); voir('interventions'); out.etat = (el.textContent.match(/Terminé/g) || []).length === 1 && !el.querySelector('.tstep');
+          out.pieces = i.pieces.every(x => el.querySelectorAll('.fi-part[data-id="' + x.pieceId + '"]').length >= 1) && el.querySelectorAll('.fi-part').length === i.pieces.length;
+          Object.assign(S.sel, kp); return Object.values(out).every(Boolean) || JSON.stringify(out); })()""")
+        if r is not True: print('     ', r)
+        ok(r is True, 'fiches pièce, emplacement et rapport : même en-tête, chaque information une seule fois')
         ok(await pg.evaluate("S.sel.pieces === null && !!document.querySelector('#detail .ph .ph-nums') && !!document.querySelector('#detail .ph-mv li') && !!document.querySelector('#detail .ph-loc svg')"), 'Pièces : page d’accueil « Le magasin » au lieu de la première pièce')
         await pg.click('#detail .ph-mv button'); await pg.wait_for_timeout(500)
         ok(await pg.evaluate("!!S.sel.pieces && !!document.querySelector('#detail .pv-home')"), 'Le magasin : un mouvement ouvre sa pièce, « Le magasin » pour revenir')

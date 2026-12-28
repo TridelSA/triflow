@@ -2714,7 +2714,7 @@ function fillDetail() {
       'afterbegin',
       tBoard()
         ? `<button class="btn small tb-close" data-act="desel" title="Fermer (Échap)">${icon('chev')}Fermer</button>`
-        : `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour à la liste</button>`
+        : `<button class="btn small m-only back-list" data-act="desel">${icon('chev')}Retour</button>`
     );
 }
 function go(view, id) {

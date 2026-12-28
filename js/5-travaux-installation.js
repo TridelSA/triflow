@@ -1080,7 +1080,7 @@ VIEWS.interventions = {
         ? S.ryear
         : searching
           ? 'all'
-          : all.some(i => inPer(i, 'mois'))
+          : all.filter(i => inPer(i, 'mois')).length >= 8 // début de mois : l'année, pour que la liste ne paraisse pas vide
             ? 'mois'
             : 'an';
     const rows = y === 'all' ? all : all.filter(i => inPer(i, y));
@@ -1110,11 +1110,13 @@ VIEWS.interventions = {
       chips =
         pourM || yrs ? `<div class="fbar">${pourM}${yrs}${S.arch.interventions || (niveau() < 1 && !S.wsys) ? '' : wsysChip()}</div>` : '';
     const day = d => `<span class="rday"><b>${+d.slice(8, 10) || ''}</b><small>${MS[+d.slice(5, 7) - 1] || ''}</small></span>`;
+    const rq = k =>
+      `<span class="requip" title="${esc([k.designation, k.code].filter(Boolean).join(' · '))}"><span class="rq">${esc(k.designation || '')}</span>${k.code ? `<span class="mono">${esc(k.code)}</span>` : ''}</span>`;
     const row = i => {
       const d = i.date || '';
       if (i.virt)
         return `<button class="rrow ${S.sel.interventions === i.id ? 'sel' : ''}" data-act="select" data-id="${i.id}">${day(d)}
-        <span class="pm"><span class="pdes">${esc(i.t.titre)}</span>${i.k ? `<span class="requip"><span class="rq">${esc(i.k.designation || '')}</span><span class="kks">${esc(i.k.code)}</span></span>` : ''}<span class="ploc">${
+        <span class="pm"><span class="pdes">${esc(i.t.titre)}</span>${i.k ? rq(i.k) : ''}<span class="ploc">${
           i.who.length
             ? `<span class="muted rwho">${esc(
                 i.who
@@ -1131,11 +1133,11 @@ VIEWS.interventions = {
             .map(x => x.nom)
             .join(', ') + (i.intervenants.length > 3 ? ` +${i.intervenants.length - 3}` : '');
       return `<button class="rrow ${S.sel.interventions === i.id ? 'sel' : ''}" data-act="select" data-id="${i.id}">${day(d)}
-        <span class="pm"><span class="pdes">${esc(i.titre || '(sans titre)')}</span>${k?.code || k?.designation ? `<span class="requip"><span class="rq">${esc(k.designation || '')}</span>${k.code ? `<span class="kks">${esc(k.code)}</span>` : ''}</span>` : ''}<span class="ploc">${who ? `<span class="muted rwho">${esc(who)}</span>` : ''}</span></span>
-        ${i.statut !== 'terminee' ? statutChip(i.statut) : ''}</button>`;
+        <span class="pm"><span class="pdes">${esc(i.titre || '(sans titre)')}</span>${k?.code || k?.designation ? rq(k) : ''}<span class="ploc">${i.num ? `<span class="pid">${esc(i.num)}</span>` : ''}${who ? `<span class="muted rwho">${esc(who)}</span>` : ''}</span></span>
+        ${i.statut !== 'terminee' && (!openOnly || i.statut !== 'encours') ? statutChip(i.statut) : ''}</button>`;
     };
-    return `${head}${chips}${yrs ? '' : `<div class="list-bar"><span class="muted">${openOnly ? nbs(rows.length, 'rapport en cours', 'rapports en cours') : nbs(rows.length, 'rapport', 'rapports')}</span></div>`}
-      <div class="rlist">${groups.map(g => `<div class="rmonth"><span>${g.k ? MO[+g.k.slice(5, 7) - 1] + ' ' + g.k.slice(0, 4) : 'Sans date'}</span><small>${mcount.get(g.k) || g.list.length}</small></div>${g.list.map(row).join('')}`).join('')}
+    return `${head}${chips}${yrs || openOnly ? '' : `<div class="list-bar"><span class="muted">${nbs(rows.length, 'rapport', 'rapports')}</span></div>`}
+      <div class="rlist">${groups.map(g => `<div class="rmonth"><span>${g.k ? MO[+g.k.slice(5, 7) - 1].replace(/^./, c => c.toUpperCase()) + ' ' + g.k.slice(0, 4) : 'Sans date'}</span><small>${mcount.get(g.k) || g.list.length}</small></div>${g.list.map(row).join('')}`).join('')}
       ${rows.length > shown.length ? `<p class="list-note"><button class="link" data-act="rmore" data-k="${esc(y + norm(S.q.interventions))}">Afficher les ${rows.length - shown.length} autres</button></p>` : ''}</div>`;
   },
   detail() {
@@ -1151,45 +1153,105 @@ VIEWS.interventions = {
     if (!i) return placeholder('report', 'Choisissez un élément de la liste');
     const k = kInfo(i),
       T = tInfo(i);
-    const names = intPers(i)
+    const fini = i.statut === 'terminee',
+      suite = !fini && !i.arch; // « Continuer le rapport » ouvre la même fenêtre que « Modifier » : un seul des deux
+    const whoBtn = x =>
+      getPers(x.id)
+        ? `data-act="pers-ints" data-id="${x.id}"`
+        : isFourId(x.id)
+          ? `data-act="four-ints" data-name="${esc(x.id.slice(5))}"`
+          : `data-act="name-ints" data-name="${esc(x.nom)}"`;
+    const who = intPers(i)
       .map(
         x =>
-          `${getPers(x.id) ? `<button class="link" data-act="pers-ints" data-id="${x.id}">${esc(persName(x))}</button>` : esc(persName(x))}${x.groupe ? ` <span class="muted">(${esc(x.groupe)})</span>` : ''}`
-      )
-      .join(', ');
-    const pills = intPers(i)
-      .map(
-        x =>
-          `<span class="pp ${isFourId(x.id) ? 'four' : ''}">${isFourId(x.id) ? icon('truck') : ''}${getPers(x.id) ? `<button class="link" data-act="pers-ints" data-id="${x.id}" title="Tous ses rapports">${esc(persName(x))}</button>` : isFourId(x.id) ? `<button class="link" data-act="four-ints" data-name="${esc(x.id.slice(5))}" title="Tous ses rapports">${esc(persName(x))}</button>` : `<button class="link" data-act="name-ints" data-name="${esc(x.nom)}" title="Tous ses rapports">${esc(persName(x))}</button>`}${x.groupe ? `<small>${esc(x.groupe)}</small>` : ''}</span>`
+          `<span class="fi-who"><button class="link" ${whoBtn(x)} title="Tous ses rapports">${esc(persName(x))}</button>${x.groupe ? `<small>${esc(x.groupe)}</small>` : ''}</span>`
       )
       .join('');
-    return `${archBanner('interventions', i)}<div class="pd-head"><span class="pd-id">${esc(i.num)}</span><div class="pd-tools">${i.statut !== 'terminee' ? statutChip(i.statut) : ''}<button class="btn small" data-act="edit-int" data-id="${i.id}">${icon('edit')}Modifier</button>${toolBtn(['print-int', 'Imprimer', 'printer', {id: i.id}])}${toolBtn(i.arch ? ['unarch', 'Restaurer le rapport', 'archive', {col: 'interventions', id: i.id}] : ['arch', 'Archiver le rapport', 'archive', {col: 'interventions', id: i.id}])}${toolBtn(hardItem('interventions', i.id), 'danger-ghost')}</div></div>
-      <h2 class="pd-title">${esc(i.titre)}</h2>
-      ${i.arch ? '' : tStepHTML(i.statut === 'terminee' ? 2 : 1)}
-      ${k ? `<div class="equip-hero">${k.designation ? `<span class="eh-n">${esc(k.designation)}</span>` : ''}${kTagI(i)}</div>` : ''}
-      ${i.statut !== 'terminee' && !i.arch ? `<div class="tdo-int"><button class="btn primary" data-act="edit-int" data-id="${i.id}">${icon('report')}Continuer le rapport</button></div>` : ''}
-      <p class="pd-sub">${fmtD(i.date)}${i.statut === 'terminee' ? ' · <span style="color:var(--ok)">terminé</span>' : ''}</p>
-      <dl class="pd-info rep">
-        ${k ? '' : '<dt>Équipement</dt><dd>—</dd>'}
-        ${T ? `<dt>Tâche</dt><dd>${get('taches', i.tacheId) ? `<button class="link" data-act="goto" data-view="taches" data-id="${i.tacheId}">${esc(T.titre)}</button>` : esc(T.titre)} <span class="muted">· ${esc(T.freq)}</span></dd>` : ''}
-        ${pills ? `<dt>Intervenants</dt><dd><span class="pps">${pills}</span></dd>` : ''}</dl>
-      ${i.constat ? `<section class="pd-sec"><h3>${icon('report')}Constat / demande</h3><p class="pre">${esc(i.constat)}</p></section>` : ''}
-      ${i.travaux ? `<section class="pd-sec"><h3>${icon('wrench')}Travaux réalisés</h3>${travauxHTML(i.travaux)}</section>` : ''}
-      ${(i.points || []).length ? `<section class="pd-sec"><h3>${icon('check')}Points contrôlés <span class="muted">${i.points.filter(p => p.ok).length} / ${i.points.length}</span></h3><ul class="pts-list done">${i.points.map(p => `<li class="${p.ok ? 'ok' : 'no'}">${p.ok ? '✓' : '—'} ${esc(p.t)}</li>`).join('')}</ul></section>` : ''}
-      ${(i.photos || []).length ? `<section class="pd-sec"><h3>Photos</h3>${photoStrip(i.photos, {col: 'interventions', id: i.id})}</section>` : ''}
-      ${
-        i.pieces.length
-          ? `<section class="pd-sec"><h3>${icon('box')}${i.res ? 'Pièces réservées' : 'Pièces utilisées'} <span class="muted">${i.pieces.length}</span></h3>${i.res ? '<p class="hint res-hint">Encore au magasin : elles seront retirées du stock quand le rapport sera terminé</p>' : ''}<div class="tbl-wrap"><table class="tbl compact"><tbody>${i.pieces
-              .map(x => {
-                const p = getPiece(x.pieceId),
-                  s = lineInfo(x, i);
-                return `<tr ${p ? `data-act="goto" data-view="pieces" data-id="${p.id}" tabindex="0"` : ''}><td><span class="ref">${esc(s.ref)}</span> ${esc(s.designation)}${s.lieu ? `<span class="sub">${esc(s.lieu)}</span>` : ''}</td><td class="num qty">${num(x.qte)} ${esc(s.unite || '')}</td></tr>`;
-              })
-              .join('')}</tbody></table></div>${i.res ? etgPickHTML(i.pieces) : ''}</section>`
+    const pts = i.points || [],
+      pick = i.res ? intPickHTML(i) : '';
+    const etat = {terminee: ['ok', 'Terminé'], encours: ['run', 'Commencé']}[i.statut] || ['', 'Pas commencé'];
+    return `${archBanner('interventions', i)}${ficheHead({
+      code: i.num,
+      title: i.titre || '(sans titre)',
+      meta: `<span class="fi-st ${etat[0]}">${etat[1]}</span>${i.date ? `<span>${esc(new Date(i.date + 'T12:00:00').toLocaleDateString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}).replace(',', ''))}</span>` : ''}`,
+      main: suite ? `<button class="btn primary" data-act="edit-int" data-id="${i.id}">${icon('report')}Continuer le rapport</button>` : '',
+      edit: suite ? '' : `<button class="btn" data-act="edit-int" data-id="${i.id}">${icon('edit')}Modifier</button>`,
+      tools: `${toolBtn(['print-int', 'Imprimer', 'printer', {id: i.id}])}${toolBtn(i.arch ? ['unarch', 'Restaurer le rapport', 'archive', {col: 'interventions', id: i.id}] : ['arch', 'Archiver le rapport', 'archive', {col: 'interventions', id: i.id}])}${toolBtn(hardItem('interventions', i.id), 'danger-ghost')}`
+    })}${ficheRows([
+      ['Équipement', k ? equipHTML(k.designation, k.code ? kTagI(i) : '') : ''],
+      [
+        'Tâche',
+        T
+          ? `${get('taches', i.tacheId) ? `<button class="link" data-act="goto" data-view="taches" data-id="${i.tacheId}">${esc(T.titre)}</button>` : esc(T.titre)} <span class="muted">· ${esc(T.freq)}</span>`
           : ''
-      }${byLine(i)}`;
+      ],
+      [intPers(i).length > 1 ? 'Intervenants' : 'Intervenant', who, {c: 'who'}],
+      ['Constat', i.constat ? `<p class="pre">${esc(i.constat)}</p>` : '', {w: 1, c: 'txt'}],
+      ['Travaux réalisés', i.travaux ? travauxHTML(i.travaux) : '<p class="muted">Rien d’écrit pour l’instant</p>', {w: 1, c: 'txt'}],
+      [
+        'Points contrôlés',
+        pts.length
+          ? `<ul class="fi-pts">${pts.map(p => `<li class="${p.ok ? 'ok' : 'no'}">${p.ok ? icon('check') : '<i class="bx"></i>'}<span>${esc(p.t)}${p.ok ? '' : ' <small>pas fait</small>'}</span></li>`).join('')}</ul>`
+          : '',
+        {w: 1, n: `${pts.filter(p => p.ok).length} / ${pts.length}`}
+      ],
+      ['Photos', (i.photos || []).length ? photoStrip(i.photos, {col: 'interventions', id: i.id}) : '', {w: 1}],
+      [
+        i.res ? 'Pièces réservées' : 'Pièces utilisées',
+        i.pieces.length && !pick
+          ? `<ul class="fi-parts">${i.pieces
+              .map(x => {
+                const s = lineInfo(x, i);
+                return partLine({id: getPiece(x.pieceId)?.id, name: s.designation, ref: s.ref, place: s.lieu, qty: x.qte, unit: s.unite});
+              })
+              .join('')}</ul>${i.res ? '<p class="fi-hint">Elles sortent du stock quand le rapport est terminé</p>' : ''}`
+          : '',
+        {w: 1}
+      ]
+    ])}${pick}${byLine(i)}`;
   }
 };
+
+/* Rapport « Pas fini » : les pièces réservées et où les prendre, dans le même cadre que la fiche pièce. Une ligne par pièce ;
+   le numéro est celui de sa rangée sur le plan (S.ipick = la rangée dessinée). Rien si aucune n'est sur une étagère. */
+function intPickHTML(i) {
+  const ids = new Set(i.pieces.map(x => x.lieuId)),
+    xsOf = r => r.units.flatMap(u => Object.values(u.lvs).flat()).filter(x => ids.has(x.l.id)),
+    rows = etgAllRows().filter(r => xsOf(r).length);
+  if (!rows.length) return '';
+  const R = rows.find(r => r.key === S.ipick) || rows[0],
+    at = new Map(rows.flatMap((r, n) => xsOf(r).map(x => [x.l.id, n]))),
+    many = rows.length > 1;
+  const line = x => {
+    const s = lineInfo(x, i),
+      n = at.get(x.lieuId),
+      r = rows[n],
+      p = getPiece(x.pieceId),
+      body = partBody({
+        lead: many && r ? `<span class="pv-n">${n + 1}</span>` : '',
+        name: s.designation,
+        ref: s.ref,
+        place: s.lieu,
+        qty: x.qte,
+        unit: s.unite
+      });
+    return `<li>${many && r ? `<button class="pv-stop${r === R ? ' on' : ''}" data-act="ipick" data-k="${esc(r.key)}" aria-pressed="${r === R}" title="Voir cet endroit">${body}</button>` : `<div class="pv-line">${body}</div>`}${p ? goArrow('pieces', p.id, 'Ouvrir la pièce ' + p.ref) : ''}</li>`;
+  };
+  return `<section class="pv-card pv-etg pick"><div class="pv-c1"><span class="pv-kl">Pièces réservées · où les prendre</span>
+      <ol class="pv-places">${[...i.pieces]
+        .sort((a, b) => (at.get(a.lieuId) ?? 99) - (at.get(b.lieuId) ?? 99))
+        .map(line)
+        .join('')}</ol>
+      <p class="pv-kl fi-hint">Elles sortent du stock quand le rapport est terminé</p></div>
+    <div class="pv-c2">${etgStage(
+      R,
+      xsOf(R).map(x => x.l.id),
+      ' ',
+      'small',
+      4900,
+      etgSceneHTML(R, many ? Object.fromEntries(rows.map((r, n) => [r.key, n + 1])) : null)
+    )}</div></section>`;
+}
 
 const kksRows = rows =>
   `<div class="tbl-wrap"><table class="tbl"><tbody>${rows.map(k => `<tr data-act="select" data-id="${k.id}" class="${S.sel.kks === k.id ? 'sel' : ''}" tabindex="0"><td style="width:1%"><span class="kks">${esc(k.code)}</span></td><td>${esc(k.designation)}</td></tr>`).join('')}</tbody></table></div>`;
