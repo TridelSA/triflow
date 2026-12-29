@@ -480,8 +480,21 @@ const ficheRows = rows => {
 };
 /** Les endroits d'une pièce comme sur sa fiche : ceux où il y en a ; à 0 partout, là où elle se range. */
 const placesOf = p => (l => (l.some(s => s.qte > 0) ? l.filter(s => s.qte > 0) : l))(sortedStock(p));
-/** Le code article d'une pièce : toujours sous son nom, toujours la même petite étiquette (listes, fiche, rapports, fenêtres). */
-const codeArt = ref => (ref ? `<span class="cart" title="Code article">${esc(ref)}</span>` : '');
+/** Le numéro d'une pièce (code article) : « ID : 3873 », toujours sous son nom, toujours la même petite étiquette (listes, fiche, rapports, fenêtres). */
+const codeArt = ref => (ref ? `<span class="cart"><span class="cl">ID :</span> ${esc(ref)}</span>` : '');
+/** D'où vient la pièce, avec le bon libellé : [['Fournisseur', nom]], ou fournisseur puis fabricant s'ils sont différents. */
+const pieceQui = p => {
+  const fa = (p.fabricant || '').trim(),
+    fo = (p.fournisseur || '').trim();
+  if (!fa || !fo || norm(fa) === norm(fo)) return fa || fo ? [['Fournisseur', fa || fo]] : [];
+  return [
+    ['Fournisseur', fo],
+    ['Fabricant', fa]
+  ];
+};
+/** « Libellé : valeur » */
+const fact = (l, v, mono) =>
+  `<span class="fact"><span class="cl">${l} :</span> <span class="${mono ? 'mono' : 'fv'}">${esc(v)}</span></span>`;
 /** L'intérieur d'une ligne : numéro ou dessin éventuel, nom, détail (parties non vides séparées par un point), quantité. */
 const partBody = ({lead = '', name, mono, ref, place, sub, qty, unit, tone = ''}) => {
   const det = [codeArt(ref), [place && `<span class="mono pl">${esc(place)}</span>`, sub && esc(sub)].filter(Boolean).join(' · ')]
@@ -529,8 +542,8 @@ VIEWS.pieces = {
             ))
       );
     const more = `${chips}<div class="list-bar"><span class="muted">${nbs(rows.length, 'pièce', 'pièces')}</span><span class="lb-r lb-sort"><label><select class="mini" data-change="psort" aria-label="Trier les pièces">${[
-      ['iddesc', 'Par code article (décroissant)'],
-      ['id', 'Par code article (croissant)'],
+      ['iddesc', 'Par ID (décroissant)'],
+      ['id', 'Par ID (croissant)'],
       ['alpha', 'Alphabétique'],
       ['recent', 'Mouvement le plus récent'],
       ['old', 'Mouvement le plus ancien']
@@ -548,10 +561,10 @@ VIEWS.pieces = {
       .map(p => {
         const mp = mainPlace(p),
           n = placesOf(p).length,
-          hm = horsMag(p);
+          hm = horsMag(p),
+          qui = pieceQui(p)[0] || (p.refFab ? ['Référence', p.refFab, 1] : null);
         return `<button class="prow ${S.sel.pieces === p.id ? 'sel' : ''}" data-act="select" data-id="${p.id}">
-        <span class="pthumb">${p.photos?.length ? photoImg(p.photos[0].path, 'ph-row') : icon('box')}</span><span class="pm"><span class="pdes" title="${esc(p.designation)}">${esc(p.designation)}</span><span class="pfab">${codeArt(p.ref)}${esc(p.fabricant || '')}${p.fabricant && p.refFab ? ' · ' : ''}${p.refFab ? `<span class="mono">${esc(p.refFab)}</span>` : ''}</span>
-          <span class="ploc">${mp ? plate(mp, false) + (n > 1 ? ` <span class="muted">+${n - 1}</span>` : '') : '<span class="muted">Sans emplacement</span>'}${hm.length ? ` <span class="muted" style="color:var(--stat)">+${num(hm.reduce((a, s) => a + s.qte, 0))} hors magasin</span>` : ''}</span></span>
+        <span class="pthumb">${p.photos?.length ? photoImg(p.photos[0].path, 'ph-row') : icon('box')}</span><span class="pm"><span class="pdes" title="${esc(p.designation)}">${esc(p.designation)}</span><span class="ploc">${codeArt(p.ref)}${mp ? plate(mp, false) + (n > 1 ? ` <span class="muted">+${n - 1}</span>` : '') : '<span class="muted">Sans emplacement</span>'}${hm.length ? ` <span class="muted" style="color:var(--stat)">+${num(hm.reduce((a, s) => a + s.qte, 0))} hors magasin</span>` : ''}</span>${qui ? `<span class="pfab" title="${esc(qui[0])} : ${esc(qui[1])}">${fact(...qui)}</span>` : ''}</span>
         <span class="pq"><span class="pqn"><b>${num(dispo(p))}</b><small>${esc(p.unite)}</small></span></span></button>`;
       })
       .join(
@@ -586,7 +599,12 @@ VIEWS.pieces = {
       ${ficheHead({
         up: `<button class="link pv-home" data-act="desel">${icon('chev')}Le magasin</button>`,
         title: p.designation,
-        meta: `${codeArt(p.ref)}<span>${[esc(p.fabricant || ''), p.refFab ? `<span class="mono">${esc(p.refFab)}</span>` : ''].filter(Boolean).join(' · ')}</span>`,
+        meta:
+          codeArt(p.ref) +
+          pieceQui(p)
+            .map(x => fact(...x))
+            .join('') +
+          (p.refFab ? fact('Référence', p.refFab, 1) : ''),
         photo: ph.length ? photoStrip(ph.slice(0, 1), {col: 'pieces', id: p.id}, false) : '',
         main: `<button class="btn primary" data-act="move" data-id="${p.id}" data-type="sortie">${icon('move')}Mouvement</button>`,
         edit: `<button class="btn" data-act="edit-piece" data-id="${p.id}">${icon('edit')}Modifier</button>`,
@@ -649,20 +667,20 @@ function noteParts(p) {
   }
   return {rem, fours};
 }
-/** Informations : autres fabricants (le premier est sous le nom), fournisseurs, équipements, remarques (une seule ligne), autres photos. */
+/** Informations : autres fabricants et fournisseurs (les premiers sont sous le nom), équipements, remarques (une seule ligne), autres photos. */
 function pieceInfoHTML(p, ks) {
   const n = noteParts(p),
     k = t => norm(t).trim(),
     autres = (p.fabs || []).filter(x => x.m || x.r),
-    known = new Set([p.fabricant, ...autres.map(f => f.m)].map(k).filter(Boolean)),
-    fours = [p.fournisseur, ...(p.fours || []), ...n.fours].filter(x => x && !known.has(k(x)) && known.add(k(x))),
+    known = new Set([p.fabricant, p.fournisseur, ...autres.map(f => f.m)].map(k).filter(Boolean)),
+    fours = [...(p.fours || []), ...n.fours].filter(x => x && !known.has(k(x)) && known.add(k(x))),
     ph = (p.photos || []).slice(1);
   return ficheRows([
     [
       autres.length > 1 ? 'Autres fabricants' : 'Autre fabricant',
       autres.map(x => `${esc(x.m || '')}${x.m && x.r ? ' · ' : ''}${x.r ? `<span class="mono">${esc(x.r)}</span>` : ''}`).join('\n')
     ],
-    [fours.length > 1 ? 'Fournisseurs' : 'Fournisseur', fours.map(esc).join('\n')],
+    [fours.length > 1 ? 'Autres fournisseurs' : 'Autre fournisseur', fours.map(esc).join('\n')],
     [
       ks.length > 1 ? 'Équipements' : 'Équipement',
       ks.map(x => equipHTML(k(x.designation) === k(p.designation) ? '' : x.designation, kksTag(x))).join('')
@@ -831,7 +849,7 @@ function dupDialog() {
   const body = () => {
     const gs = dupGroups();
     return gs.length
-      ? `<p class="hint">Seules les pièces <strong>strictement identiques</strong> sont proposées : même désignation, même marque, même référence et mêmes notes. Rien n’est fusionné sans votre accord. La pièce fusionnée n’est pas supprimée : elle est archivée, et son stock, ses KKS et son historique passent sur la pièce gardée.</p>
+      ? `<p class="hint">Seules les pièces <strong>strictement identiques</strong> sont proposées : même désignation, même fabricant, même référence et mêmes notes. Rien n’est fusionné sans votre accord. La pièce fusionnée n’est pas supprimée : elle est archivée, et son stock, ses KKS et son historique passent sur la pièce gardée.</p>
     ${gs
       .map(g => {
         const gid = g.map(p => p.id).join(',');

@@ -868,7 +868,7 @@ async def main():
             db.pieces.push({id: 'pzz', ref: '3873', designation: 'Moteur chariot', fabricant: 'NORD', refFab: 'SK 2282', unite: 'pce', kks: ['kzz'], notes: 'Désignation libre : Pont roulant\\nApplication : halle\\nAttribut 1 : 400 V', stock: [{lieuId: 'lz1', qte: 0}]});
             db.histo.push({id: 'pzz', l: [{d: '2026-01-05T10:00', q: 1, n: 1, t: 'Sortie non planifiée'}]}); });
           S.q.pieces = 'moteur chariot'; go('pieces', 'pzz'); await ss(150);
-          o.code = D().querySelector('.fi-meta .cart')?.textContent === '3873' && document.querySelector('.prow.sel .cart')?.textContent === '3873';
+          o.code = D().querySelector('.fi-meta')?.textContent.replace(/\\s+/g, ' ') === 'ID : 3873Fournisseur : NORDRéférence : SK 2282' && document.querySelector('.prow.sel .cart')?.textContent === 'ID : 3873' && document.querySelector('.prow.sel .pfab')?.textContent === 'Fournisseur : NORD' && pieceQui({fabricant: 'SKF', fournisseur: 'Bossard'}).join('|') === 'Fournisseur,Bossard|Fabricant,SKF' && pieceQui({}).length === 0;
           const dt = [...D().querySelectorAll('.pd-fiche dt')].map(x => x.textContent), dd = [...D().querySelectorAll('.pd-fiche dd')].map(x => x.textContent);
           o.rem = dt.join() === 'Équipement,Remarques' && dd[0] === '0EUF10AE006' && dd[1] === 'Pont roulant\\nUtilisation : halle\\n400 V' || [dt, dd];
           o.boutons = !/Ranger aussi|Retirer/.test(D().textContent) && D().querySelector('.pmv .q').textContent === '−1';
@@ -889,10 +889,15 @@ async def main():
           await dep('lz1', 'lz2', '2'); const avant = st();
           interventionDialog(getInt('izz')); await ss(150); { const d = document.querySelector('dialog[open]'); const w = d.querySelector('.pl-lieu').value; d.querySelector('form').requestSubmit(d.querySelector('button[type=submit]')); await ss(250); o.rapport = w === 'lz1' && avant === 'lz2:2' && st() === avant && getInt('izz').pieces[0].lieuId === 'lz1' || [w, avant, st()]; }
           document.querySelectorAll('dialog[open]').forEach(x => x.close());
+          { const seul = {...getPiece('pzz'), fabricant: '', fournisseur: 'Bossard'}; pieceDialog(seul); await ss(80); const d = document.querySelector('dialog[open]'); o.modif = d.querySelector('details.more').open && !d.querySelector('[data-four]').hidden && d.querySelector('[name=fournisseur]').value === 'Bossard' && d.querySelector('[data-lfab]').textContent === 'Fabricant'; d.close(); }
+          document.querySelectorAll('dialog[open]').forEach(x => x.close());
+          pieceDialog(getPiece('pzz')); await ss(80); { const d = document.querySelector('dialog[open]'); o.modif1 = d.querySelector('[data-lfab]').textContent === 'Fournisseur' && !d.querySelector('details.more').open; }
+          document.querySelectorAll('dialog[open]').forEach(x => x.close());
+          S.sel.kks = 'kzz'; go('kks', 'kzz'); await ss(150); { const n = D().querySelector('.kp .pv-sw b'); o.machine = !!n && n.textContent === 'Moteur chariot' && n.offsetWidth > 60 && /ID : 3873/.test(D().querySelector('.kp').textContent) || (n ? n.offsetWidth : 'absent'); }
           o.court = noteParts({...getPiece('pzz'), notes: 'Remarques : M8'}).rem.join() === 'M8';
           S.q.pieces = ''; db = JSON.parse(sauf); tx(() => {}); Object.assign(S.sel, kp); go(vue); return Object.values(o).every(x => x === true) || JSON.stringify(o); })()""")
         if r is not True: print('     ', r)
-        ok(r is True, 'pièce : code article sous le nom, une ligne « Remarques », plus de « repris des articles », Déplacer range ailleurs')
+        ok(r is True, 'pièce : « ID : … », « Fournisseur : … », « Référence : … » sous le nom, une ligne « Remarques », plus de « repris des articles », Déplacer range ailleurs')
         # Fiches cohérentes : même en-tête pour la pièce, l'emplacement et le rapport ; dans le rapport, l'état et chaque pièce une seule fois
         r = await pg.evaluate("""(() => { const kp = {...S.sel}, el = document.createElement('div'), voir = v => (el.innerHTML = VIEWS[v].detail(), el), out = {};
           S.sel.pieces = 'p1'; S.sel.lieux = 'l1'; S.sel.interventions = 'i1';

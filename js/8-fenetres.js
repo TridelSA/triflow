@@ -143,24 +143,26 @@ function pieceDialog(p, kksId) {
     unite: 'pce',
     notes: ''
   };
+  /* un seul nom noté (même règle que la fiche : pieceQui) ; sinon « Fournisseur » est ouvert tout de suite */
+  const memeFour = !(v.fournisseur || '').trim() || norm(v.fournisseur.trim()) === norm((v.fabricant || '').trim());
   dialog({
     title: isNew ? 'Nouvelle pièce' : 'Modifier la pièce',
     wide: true,
     cls: 'tdlg pedit',
     body: `<input class="t-title" name="designation" value="${esc(v.designation)}" required placeholder="Nom de la pièce, ex. Roulement à billes 6205-2RS" aria-label="Nom de la pièce" autocomplete="off">
-      <div class="pe-ids"><p class="pe-code">Code article <b class="mono">${esc(v.ref)}</b><input type="hidden" name="ref" value="${esc(v.ref)}"></p><label class="pe-u">Unité<input name="unite" list="pe-unites" value="${esc(v.unite || 'pce')}" autocomplete="off" placeholder="pce"><datalist id="pe-unites">${[...new Set([...db.listes.unites, v.unite || 'pce'])].map(u => `<option value="${esc(u)}"></option>`).join('')}</datalist></label></div>
+      <div class="pe-ids"><p class="pe-code">ID : <b class="mono">${esc(v.ref)}</b><input type="hidden" name="ref" value="${esc(v.ref)}"></p><label class="pe-u">Unité<input name="unite" list="pe-unites" value="${esc(v.unite || 'pce')}" autocomplete="off" placeholder="pce"><datalist id="pe-unites">${[...new Set([...db.listes.unites, v.unite || 'pce'])].map(u => `<option value="${esc(u)}"></option>`).join('')}</datalist></label></div>
       <div class="fgrp"><span class="fl">${icon('plant')}Équipements où elle est montée</span>
         <div class="chips pe-k" data-kchips></div>
         <div class="pe-kin"><input data-kin placeholder="Ajouter un équipement : code KKS ou nom" aria-label="Ajouter un équipement" autocomplete="off"><button type="button" class="btn" data-kadd hidden>${icon('plus')}Ajouter</button></div>
         <p class="hint" data-kmsg></p></div>
-      <div class="fgrp"><span class="fl">${icon('box')}Fabricants</span>
-        <div class="grid2"><label>Fabricant<input name="fabricant" list="dl-marques" value="${esc(v.fabricant)}" autocomplete="off" placeholder="ex. SKF"></label><label>Sa référence<input name="refFab" value="${esc(v.refFab)}" placeholder="ex. 6205-2RSH"></label></div>
+      <div class="fgrp"><span class="fl">${icon('box')}D’où elle vient</span>
+        <div class="grid2"><label><span data-lfab>Fournisseur</span><input name="fabricant" list="dl-marques" value="${esc(v.fabricant)}" autocomplete="off" placeholder="ex. SKF"></label><label>Référence<input name="refFab" value="${esc(v.refFab)}" placeholder="ex. 6205-2RSH"></label></div>
         <div data-fabs>${(v.fabs || []).map(x => fabRowHTML(x)).join('')}</div>
         <button type="button" class="btn ghost small" data-fabadd>${icon('plus')}Autre fabricant</button></div>
       ${isNew ? `<div class="fgrp"><span class="fl">${icon('shelf')}Où la ranger</span><div class="grid2"><label>Emplacement<input name="lieu" list="dl-lieux" placeholder="ex. E1.11 C45 A" autocomplete="off"></label><label>Quantité<input name="qte" type="number" min="0" step="any"></label></div></div>` : ''}
-      <details class="more"><summary>${icon('chev')}Fournisseur et remarques</summary>
-        <label class="toggle"><input type="checkbox" name="fsame" ${!v.fournisseur || v.fournisseur === v.fabricant ? 'checked' : ''}> Fournisseur identique au fabricant</label>
-        <div class="grid2" data-four><label>Fournisseur<input name="fournisseur" list="dl-marques" value="${esc(v.fournisseur && v.fournisseur !== v.fabricant ? v.fournisseur : '')}" autocomplete="off" placeholder="ex. distributeur, grossiste"></label></div>
+      <details class="more" ${memeFour ? '' : 'open'}><summary>${icon('chev')}Fournisseur, remarques</summary>
+        <label class="toggle"><input type="checkbox" name="fsame" ${memeFour ? 'checked' : ''}> Le fournisseur est aussi le fabricant</label>
+        <div class="grid2" data-four><label>Fournisseur<input name="fournisseur" list="dl-marques" value="${esc(memeFour ? '' : v.fournisseur)}" autocomplete="off" placeholder="ex. distributeur, grossiste"></label></div>
         <label>Remarques<textarea name="notes" rows="3">${esc(noAttr(v.notes))}</textarea></label></details>`,
     onOpen(f, d) {
       combo($('[data-kin]', d), {
@@ -184,6 +186,7 @@ function pieceDialog(p, kksId) {
       });
       const four = () => {
         $('[data-four]', d).hidden = f.elements.fsame.checked;
+        $('[data-lfab]', d).textContent = f.elements.fsame.checked ? 'Fournisseur' : 'Fabricant'; // le même mot que sur la fiche
       };
       f.elements.fsame.addEventListener('change', () => {
         four();
@@ -242,8 +245,8 @@ function pieceDialog(p, kksId) {
       if (!d._kadd()) throw new Error('Un repère KKS saisi n’existe pas dans la liste.');
       const ref = isNew ? nextRef() : p.ref,
         designation = val(f, 'designation');
-      if (!ref) throw new Error('Indiquez un code article.');
-      if (db.pieces.some(x => x.ref.toUpperCase() === ref && x !== p)) throw new Error(`Le code article ${ref} existe déjà.`);
+      if (!ref) throw new Error('Indiquez un ID.');
+      if (db.pieces.some(x => x.ref.toUpperCase() === ref && x !== p)) throw new Error(`L’ID ${ref} existe déjà.`);
       if (!designation) throw new Error('Indiquez une désignation.');
       const data = {
         ref,
@@ -413,7 +416,7 @@ function moveDialog(p0, type = 'sortie') {
   dialog({
     title: 'Mouvement de stock',
     saveLabel: MV[type][3],
-    body: `${p0 ? `<div class="picked">${codeArt(p0.ref)}<strong style="font-weight:500">${esc(p0.designation)}</strong></div>` : `<label>Pièce<input name="piece" list="dl-pieces" placeholder="Référence, désignation… ou scannez le QR code" autocomplete="off"></label>`}
+    body: `${p0 ? `<div class="picked">${codeArt(p0.ref)}<strong style="font-weight:500">${esc(p0.designation)}</strong></div>` : `<label>Pièce<input name="piece" list="dl-pieces" placeholder="ID, nom de la pièce… ou scannez le QR code" autocomplete="off"></label>`}
       <fieldset class="mvtypes" aria-label="Que voulez-vous faire ?">${Object.entries(MV)
         .map(
           ([v, [t, ic, h]]) =>
@@ -1032,7 +1035,7 @@ const fmtBody = () => `<fieldset class="seg" aria-label="Format">${[
   .map(([v, t]) => `<label><input type="radio" name="fmt" value="${v}" ${db.reglages.labelFmt === v ? 'checked' : ''}>${t}</label>`)
   .join('')}</fieldset>
   <div class="grid2"><label data-start>Commencer à l’étiquette n°<input name="start" type="number" min="1" max="21" value="1"></label></div>
-  ${qrBase() ? '' : '<p class="hint"><strong>À savoir :</strong> tant que l’application n’est pas en ligne, le QR contient la référence de la pièce (il ouvre la fiche via la barre de recherche). Une fois en ligne, il ouvrira la fiche directement depuis l’appareil photo du téléphone.</p>'}
+  ${qrBase() ? '' : '<p class="hint"><strong>À savoir :</strong> tant que l’application n’est pas en ligne, le QR contient l’ID de la pièce (il ouvre la fiche via la barre de recherche). Une fois en ligne, il ouvrira la fiche directement depuis l’appareil photo du téléphone.</p>'}
   <div><h3 style="margin-bottom:6px">Aperçu</h3><div class="lbl-prev" data-lprev></div></div>
   <p class="hint">Planche Avery L7160 / Zweckform 3652 ; pour une planche entamée, indiquez la première étiquette libre. À l’impression : échelle 100 %, sans en-têtes ni pieds de page. Si la fenêtre d’impression ne s’ouvre pas, ouvrez le fichier dans Chrome ou Edge plutôt que dans un aperçu.</p>`;
 const fmtOpen = (f, d, cellsFn) => {
@@ -1077,7 +1080,7 @@ function pieceLabelsDialog(ids) {
           ]
             .map(([v, t], i) => `<label><input type="radio" name="which" value="${v}" ${i === 0 ? 'checked' : ''}>${t}</label>`)
             .join('')}</div>
-      <input name="piece" list="dl-pieces" placeholder="Code article ou désignation" aria-label="Pièce" autocomplete="off" data-w="one"><input name="place" list="dl-lieux" placeholder="ex. E1.11 ou E1.11 C40" aria-label="Emplacement ou salle" autocomplete="off" data-w="place" hidden><p class="hint" data-count></p></fieldset>`
+      <input name="piece" list="dl-pieces" placeholder="ID ou nom de la pièce" aria-label="Pièce" autocomplete="off" data-w="one"><input name="place" list="dl-lieux" placeholder="ex. E1.11 ou E1.11 C40" aria-label="Emplacement ou salle" autocomplete="off" data-w="place" hidden><p class="hint" data-count></p></fieldset>`
         : ''
     }
       ${fmtBody()}`,

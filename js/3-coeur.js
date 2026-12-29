@@ -9,8 +9,8 @@
 const J_FIELDS = {
   pieces: {
     designation: 'désignation',
-    fabricant: 'marque',
-    refFab: 'réf. fabricant',
+    fabricant: 'fabricant',
+    refFab: 'référence',
     fournisseur: 'fournisseur',
     unite: 'unité',
     notes: 'notes',

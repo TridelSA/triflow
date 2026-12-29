@@ -162,7 +162,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
           : '';
       })()}
       <fieldset class="pl-box"><legend>${icon('box')}Pièces prises au magasin</legend><div class="pl-sugg" hidden></div><div class="plines"></div>
-        <div class="pl-search"><span class="pl-lupe">${icon('search')}</span><input class="pl-find" type="search" placeholder="Ajouter une pièce : nom, code article ou KKS" aria-label="Ajouter une pièce" autocomplete="off"><div class="pl-res" hidden></div></div>
+        <div class="pl-search"><span class="pl-lupe">${icon('search')}</span><input class="pl-find" type="search" placeholder="Ajouter une pièce : nom, ID ou KKS" aria-label="Ajouter une pièce" autocomplete="off"><div class="pl-res" hidden></div></div>
         <p class="hint">Pas fini : les pièces sont réservées. C’est terminé : elles sont retirées du stock</p></fieldset>
       <details class="more r-more"><summary>${icon('chev')}<span class="r-st">Quand, qui${k ? ', équipement' : ''}</span><span class="r-sum muted"></span></summary>
       ${k ? kksField : ''}
@@ -630,15 +630,14 @@ function pieceSheetHTML(p) {
   const lines = sortedStock(p),
     ks = p.kks.map(getKks).filter(Boolean),
     ints = usedInInterventions(p.id).sort((a, b) => b.date.localeCompare(a.date));
-  const four = p.fournisseur || p.fabricant;
   return `<article class="rpt">
-    <header class="rpt-head"><div><div class="rpt-org">Tridel · Maintenance</div><h1>Fiche pièce</h1></div><div class="rpt-num"><div>${esc(p.ref)}</div></div></header>
+    <header class="rpt-head"><div><div class="rpt-org">Tridel · Maintenance</div><h1>Fiche pièce</h1></div><div class="rpt-num"><div>ID : ${esc(p.ref)}</div></div></header>
     <div class="ps-top"><div>
       <div class="ps-des">${esc(p.designation)}</div>
       <table class="rpt-grid">
         <tr><th>Unité</th><td colspan="3">${esc(p.unite)}</td></tr>
-        <tr><th>Marque</th><td>${esc(p.fabricant) || '—'}</td><th>Réf. marque</th><td class="mono">${esc(p.refFab) || '—'}</td></tr>
-        <tr><th>Fournisseur</th><td colspan="3">${esc(four) || '—'}</td></tr>
+        ${(pieceQui(p).length ? pieceQui(p) : [['Fournisseur', '—']]).map(([l, v]) => `<tr><th>${l}</th><td colspan="3">${esc(v)}</td></tr>`).join('')}
+        <tr><th>Référence</th><td colspan="3" class="mono">${esc(p.refFab) || '—'}</td></tr>
         <tr><th>Stock total</th><td><strong>${num(total(p))} ${esc(p.unite)}</strong></td><th></th><td></td></tr>
       </table></div>
       <div class="ps-qr">${qrSvg(qrText(p))}<div class="mono">${esc(p.ref)}</div></div></div>
@@ -684,7 +683,7 @@ function reportHTML(i) {
     ${(i.points || []).length ? `<h2>Points contrôlés</h2><div class="rpt-box">${i.points.map(p => `${p.ok ? '☑' : '☐'} ${esc(p.t)}`).join('<br>')}</div>` : ''}
     <h2>Pièces consommées</h2>${
       i.pieces.length
-        ? `<table class="rpt-tbl"><thead><tr><th>Code article</th><th>Désignation</th><th>Prélevé en</th><th class="n">Qté</th></tr></thead><tbody>${i.pieces
+        ? `<table class="rpt-tbl"><thead><tr><th>ID</th><th>Désignation</th><th>Prélevé en</th><th class="n">Qté</th></tr></thead><tbody>${i.pieces
             .map(x => {
               const s = lineInfo(x, i);
               return `<tr><td class="mono">${esc(s.ref)}</td><td>${esc(s.designation)}</td><td class="mono">${esc(s.lieu)}</td><td class="n">${num(x.qte)} ${esc(s.unite || '')}</td></tr>`;
@@ -1009,10 +1008,10 @@ function xlPieces() {
   const rows = filteredPieces(),
     out = [
       [
-        'Code article',
+        'ID',
         'Désignation',
-        'Marque',
-        'Réf. marque',
+        'Fabricant',
+        'Référence',
         'Fournisseur',
         'Emplacement principal',
         'Autres emplacements',
@@ -1032,7 +1031,7 @@ function xlPieces() {
       p.designation,
       p.fabricant || '',
       p.refFab || '',
-      p.fournisseur || '',
+      p.fournisseur || p.fabricant || '',
       mp ? lieuCode(mp) : '',
       ls
         .filter(l => l !== mp)
@@ -1131,10 +1130,10 @@ function xlKks() {
 function exportStock() {
   const rows = [
     [
-      'Code article',
+      'ID',
       'Désignation',
-      'Marque',
-      'Réf. marque',
+      'Fabricant',
+      'Référence',
       'Fournisseur',
       'Emplacement',
       'Salle',
@@ -1215,7 +1214,7 @@ function exportInts() {
   toast('Export des rapports téléchargé');
 }
 function exportKksLinks() {
-  const rows = [['Repère KKS', 'Équipement', 'Système', 'Code article', 'Désignation pièce', 'Stock']];
+  const rows = [['Repère KKS', 'Équipement', 'Système', 'ID', 'Désignation pièce', 'Stock']];
   for (const k of [...db.kks].sort((a, b) => coll.compare(a.code, b.code))) {
     const ps = db.pieces.filter(p => p.kks.includes(k.id));
     if (!ps.length) rows.push([k.code, k.designation, sysLabel(k.code), '', '', '']);

@@ -2409,7 +2409,7 @@ OPT.fournisseurs = () => {
                 .slice(0, 200)
                 .map(p => {
                   const mp = mainPlace(p);
-                  return `<button class="four-p" data-act="goto" data-view="pieces" data-id="${p.id}">${codeArt(p.ref)}<span class="t">${esc(p.designation)}</span>${mp ? plate(mp, false) : ''}<span class="q">${num(dispo(p))} <small>${esc(p.unite)}</small></span></button>`;
+                  return `<button class="four-p" data-act="goto" data-view="pieces" data-id="${p.id}">${partBody({name: p.designation, ref: p.ref, place: mp ? lieuCode(mp) : '', qty: dispo(p), unit: p.unite})}</button>`;
                 })
                 .join(
                   ''
@@ -2657,7 +2657,7 @@ OPT.listes = () =>
   listBlock('groupes', 'Groupes de personnes', 'Les mêmes que sur le Planning Tridel');
 OPT.etiquettes = () => OPT.etiq0() + (canDel() ? listBlock('unites', 'Unités des pièces', 'pce, m, kg…') : '');
 OPT.etiq0 = () => `<section class="opt-sec"><div class="head"><h2>Étiquettes & QR codes</h2></div>
-  <form class="pad" data-form="settings"><p>Chaque étiquette QR mène directement à la fiche de sa pièce. ${qrBase() ? `Adresse utilisée : <span class="mono">${esc(qrBase())}</span>` : '<strong>L’application est ouverte depuis un fichier sur ce PC</strong> : le QR contient pour l’instant la référence de la pièce, qui ouvre la fiche quand on la scanne dans la barre de recherche. Une fois l’application en ligne, le QR ouvrira la fiche depuis n’importe quel téléphone, automatiquement.'}</p>
+  <form class="pad" data-form="settings"><p>Chaque étiquette QR mène directement à la fiche de sa pièce. ${qrBase() ? `Adresse utilisée : <span class="mono">${esc(qrBase())}</span>` : '<strong>L’application est ouverte depuis un fichier sur ce PC</strong> : le QR contient pour l’instant l’ID de la pièce, qui ouvre la fiche quand on la scanne dans la barre de recherche. Une fois l’application en ligne, le QR ouvrira la fiche depuis n’importe quel téléphone, automatiquement.'}</p>
     <div class="grid2"><label>Adresse de l’application (si différente)<input name="qrBase" type="url" placeholder="https://…" value="${esc(db.reglages.qrBase)}"></label>
     <label>Format d’étiquette par défaut<select name="labelFmt">${opt('sheet', 'Planche A4 · 21 étiquettes 63,5 × 38,1 mm', db.reglages.labelFmt)}${opt('roll', 'Étiqueteuse · 62 × 29 mm', db.reglages.labelFmt)}</select></label></div>
     <div><button class="btn primary">Enregistrer</button></div></form></section>`;
