@@ -1442,7 +1442,7 @@ VIEWS.kks = {
             ? `<div class="four-list">${ps
                 .map(p => {
                   const mp = mainPlace(p);
-                  return `<div class="kp"><button class="four-p" data-act="goto" data-view="pieces" data-id="${p.id}"><span class="pid">${esc(p.ref)}</span><span class="t">${esc(p.designation)}</span>${mp ? plate(mp, false) : ''}<span class="q">${num(dispo(p))} <small>${esc(p.unite)}</small></span></button><button class="icon-btn" data-act="unlink-kks" data-piece="${p.id}" data-id="${k.id}" aria-label="Retirer ${esc(p.ref)}" title="Retirer le lien">×</button></div>`;
+                  return `<div class="kp"><button class="four-p" data-act="goto" data-view="pieces" data-id="${p.id}">${codeArt(p.ref)}<span class="t">${esc(p.designation)}</span>${mp ? plate(mp, false) : ''}<span class="q">${num(dispo(p))} <small>${esc(p.unite)}</small></span></button><button class="icon-btn" data-act="unlink-kks" data-piece="${p.id}" data-id="${k.id}" aria-label="Retirer ${esc(p.ref)}" title="Retirer le lien">×</button></div>`;
                 })
                 .join('')}</div>`
             : '<p class="empty-line">Aucune pièce liée</p>'

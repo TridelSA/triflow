@@ -798,7 +798,7 @@ async def main():
         ok(await pg.evaluate("document.querySelectorAll('.hm-stage [data-hairline] svg path').length > 10 && document.querySelectorAll('.hm-stage .hl-read').length === 1"), 'accueil : le dessin du magasin reste affiché après une mise à jour, un seul texte dessous')
         if CAPTURES: await pg.screenshot(path=os.path.join(ICI, 'captures', 'ordi-accueil-magasin.png'))
         await pg.evaluate("go('lieux')"); await pg.wait_for_timeout(200)
-        ok(await pg.evaluate("(() => { tx(() => { db.pieces.push({...structuredClone(getPiece('p1')), id: 'p0zero', ref: '77777', designation: 'Pièce épuisée', stock: [], photos: [], kks: []}); db.mouvements.push({id: 'mz', date: '2026-10-01T08:00:00', pieceId: 'p0zero', lieuId: 'et3', qte: -2, motif: ''}); }); go('pieces', 'p0zero'); const t = document.querySelector('.pv-kw').textContent; const ok = /d’habitude/.test(t) && /E9\\.99/.test(t) && !!document.querySelector('.pv-etg'); tx(() => { db.pieces = db.pieces.filter(p => p.id !== 'p0zero'); db.mouvements = db.mouvements.filter(m => m.id !== 'mz'); }); go('lieux'); return ok; })()"), 'pièce à 0 : on voit quand même où elle se range')
+        ok(await pg.evaluate("(() => { tx(() => { db.pieces.push({...structuredClone(getPiece('p1')), id: 'p0zero', ref: '77777', designation: 'Pièce épuisée', stock: [], photos: [], kks: []}); db.mouvements.push({id: 'mz', date: '2026-10-01T08:00:00', pieceId: 'p0zero', lieuId: 'et3', qte: -2, motif: ''}); }); go('pieces', 'p0zero'); const t = document.querySelector('.pv-kw').textContent; const ok = /Se range ici/.test(t) && /E9\\.99/.test(t) && !!document.querySelector('.pv-etg'); tx(() => { db.pieces = db.pieces.filter(p => p.id !== 'p0zero'); db.mouvements = db.mouvements.filter(m => m.id !== 'mz'); }); go('lieux'); return ok; })()"), 'pièce à 0 : on voit quand même où elle se range')
         ok(await pg.evaluate("(p => p && p.arm && p.lv === 5 && p.row === 'Armoire F (informatique)' && etgCode(p) === 'F5')(etgParse({chemin: ['Armoire F (informatique)', 'F5']})) && lieuAuto({chemin: ['Armoire F (informatique)', 'F5']}).meuble === 'armoire' && lieuAuto({chemin: ['A', '21', 'Palette 1']}).rang === 'palette' && lieuAuto({chemin: ['C54', 'A']}).rang === 'bac'"), 'emplacements : armoire (F5 = étage 5), palette et bac reconnus dans les codes')
         await pg.evaluate("S.etg = etgAllRows().find(R => R.arm).key; S.sel.lieux = null; render()"); await pg.wait_for_timeout(400)
         ok(await pg.evaluate("document.querySelector('[data-hairline=etagere]').dataset.kind === 'armoire' && document.querySelector('[data-hairline=etagere]').dataset.rows === '5' && document.querySelector('.etg-h b').textContent === 'Armoire F (informatique)'"), 'armoire dessinée à part, 5 étages (1 en bas)')
@@ -860,6 +860,39 @@ async def main():
           db = JSON.parse(sauf); tx(() => {}); Object.assign(S.sel, kp); go(vue); return (n >= 3 && !out.length) || JSON.stringify([n, out]); })()""")
         if r is not True: print('     ', r)
         ok(r is True, 'fiche pièce : un long nom d’emplacement ne passe pas sur la quantité')
+        # Pièce (29.12.2026) : code article sous le nom partout, une seule ligne « Remarques », plus de « (repris des articles) », ranger ailleurs = Déplacer
+        r = await pg.evaluate("""(async () => { const kp = {...S.sel}, vue = S.view, sauf = JSON.stringify(db), o = {}, D = () => document.querySelector('#detail'), ss = ms => new Promise(f => setTimeout(f, ms));
+          const m = {...blank(), kks: [{id: 'z', code: '0EUF10AE006', designation: '(repris des articles) Moteur chariot'}], interventions: [{id: 'zi', num: 'R26-900', date: '2026-01-02', statut: 'terminee', titre: 'x', intervenants: [], pieces: [], ks: {code: '0EUF10AE006', designation: '(repris des articles) Moteur chariot'}}]};
+          migrate(m); o.repris = m.kks[0].designation === 'Moteur chariot' && m.interventions[0].ks.designation === 'Moteur chariot';
+          tx(() => { db.kks.push({id: 'kzz', code: '0EUF10AE006', designation: 'Moteur chariot'}); db.lieux.push({id: 'lz1', salleId: 's1', chemin: ['Z', '11', 'A']}, {id: 'lz2', salleId: 's1', chemin: ['Z', '12', 'A']}, {id: 'lz3', salleId: 's1', chemin: ['Z', '12', 'B']});
+            db.pieces.push({id: 'pzz', ref: '3873', designation: 'Moteur chariot', fabricant: 'NORD', refFab: 'SK 2282', unite: 'pce', kks: ['kzz'], notes: 'Désignation libre : Pont roulant\\nApplication : halle\\nAttribut 1 : 400 V', stock: [{lieuId: 'lz1', qte: 0}]});
+            db.histo.push({id: 'pzz', l: [{d: '2026-01-05T10:00', q: 1, n: 1, t: 'Sortie non planifiée'}]}); });
+          S.q.pieces = 'moteur chariot'; go('pieces', 'pzz'); await ss(150);
+          o.code = D().querySelector('.fi-meta .cart')?.textContent === '3873' && document.querySelector('.prow.sel .cart')?.textContent === '3873';
+          const dt = [...D().querySelectorAll('.pd-fiche dt')].map(x => x.textContent), dd = [...D().querySelectorAll('.pd-fiche dd')].map(x => x.textContent);
+          o.rem = dt.join() === 'Équipement,Remarques' && dd[0] === '0EUF10AE006' && dd[1] === 'Pont roulant\\nUtilisation : halle\\n400 V' || [dt, dd];
+          o.boutons = !/Ranger aussi|Retirer/.test(D().textContent) && D().querySelector('.pmv .q').textContent === '−1';
+          const dep = async (de, vers, q) => { moveDialog(getPiece('pzz'), 'transfert'); await ss(80); const d = document.querySelector('dialog[open]'), f = d.querySelector('form'); f.elements.lieu.value = lieuCode(getLieu(de)); f.elements.dest.value = lieuCode(getLieu(vers)); f.dispatchEvent(new Event('input', {bubbles: true})); if (q) f.elements.qte.value = q; const cache = d.querySelector('[data-qtew]').hidden; f.requestSubmit(d.querySelector('button[type=submit]')); await ss(150); document.querySelectorAll('dialog[open]').forEach(x => x.close()); return cache; };
+          const st = () => getPiece('pzz').stock.map(x => x.lieuId + ':' + x.qte).join();
+          o.vide = await dep('lz1', 'lz2') === true && st() === 'lz2:0' || st();
+          tx(() => addStock(getPiece('pzz'), 'lz2', 3, 'Entrée'));
+          o.part = await dep('lz2', 'lz3', '1') === false && st() === 'lz2:2,lz3:1' || st();
+          await dep('lz2', 'lz3', '2'); o.tout = st() === 'lz3:3' || st();
+          // destination fausse puis corrigée : le stock bouge vraiment ; mauvais départ : refusé ; rapport déjà fait : le rouvrir ne change pas le stock
+          moveDialog(getPiece('pzz'), 'transfert'); await ss(80);
+          { const d = document.querySelector('dialog[open]'), f = d.querySelector('form'), b = d.querySelector('button[type=submit]'), v = (k, x) => { f.elements[k].value = x; f.dispatchEvent(new Event('input', {bubbles: true})); };
+            v('dest', 'zzz'); v('qte', '3'); f.requestSubmit(b); await ss(80); const err = d.open;
+            v('dest', lieuCode(getLieu('lz1'))); v('lieu', lieuCode(getLieu('lz2'))); f.requestSubmit(b); await ss(80); const err2 = d.open && st() === 'lz3:3';
+            v('lieu', lieuCode(getLieu('lz3'))); f.requestSubmit(b); await ss(150); o.corrige = err && err2 && st() === 'lz1:3' || [err, err2, st()]; }
+          document.querySelectorAll('dialog[open]').forEach(x => x.close());
+          tx(() => { addStock(getPiece('pzz'), 'lz1', -1, 'Sortie intervention', 'R26-901'); db.interventions.push({id: 'izz', num: 'R26-901', date: todayISO(), statut: 'terminee', titre: 'Essai', kksId: '', constat: '', travaux: 'fait', intervenants: [db.personnes[0].id], pieces: [{pieceId: 'pzz', lieuId: 'lz1', qte: 1}]}); });
+          await dep('lz1', 'lz2', '2'); const avant = st();
+          interventionDialog(getInt('izz')); await ss(150); { const d = document.querySelector('dialog[open]'); const w = d.querySelector('.pl-lieu').value; d.querySelector('form').requestSubmit(d.querySelector('button[type=submit]')); await ss(250); o.rapport = w === 'lz1' && avant === 'lz2:2' && st() === avant && getInt('izz').pieces[0].lieuId === 'lz1' || [w, avant, st()]; }
+          document.querySelectorAll('dialog[open]').forEach(x => x.close());
+          o.court = noteParts({...getPiece('pzz'), notes: 'Remarques : M8'}).rem.join() === 'M8';
+          S.q.pieces = ''; db = JSON.parse(sauf); tx(() => {}); Object.assign(S.sel, kp); go(vue); return Object.values(o).every(x => x === true) || JSON.stringify(o); })()""")
+        if r is not True: print('     ', r)
+        ok(r is True, 'pièce : code article sous le nom, une ligne « Remarques », plus de « repris des articles », Déplacer range ailleurs')
         # Fiches cohérentes : même en-tête pour la pièce, l'emplacement et le rapport ; dans le rapport, l'état et chaque pièce une seule fois
         r = await pg.evaluate("""(() => { const kp = {...S.sel}, el = document.createElement('div'), voir = v => (el.innerHTML = VIEWS[v].detail(), el), out = {};
           S.sel.pieces = 'p1'; S.sel.lieux = 'l1'; S.sel.interventions = 'i1';
@@ -1137,6 +1170,17 @@ async def main():
         for nom, m in [('soleil', "{sunset: '17:00', sunrise: '07:40', now: 0, code: 0, isDay: 1}"), ('nuit', "{sunset: '06:00', sunrise: '07:40', now: 0, code: 0, isDay: 0}"), ('pluie', "{sunset: '17:00', sunrise: '07:40', now: 63, code: 63, isDay: 1}"), ('neige-soir', "{sunset: '08:45', sunrise: '07:40', now: 73, code: 73, isDay: 0}")]:
             await pg.evaluate(f"METEO = {{...METEO, ...{m}}}; sideTint(); meteoHero()"); await pg.wait_for_timeout(2600)
             await capture('ordi-barre-' + nom)
+        # Ciel de la barre : toujours sous le dernier bouton du menu, à toute heure et sur toutes les hauteurs
+        r = await pg.evaluate("""(async () => { const m0 = METEO, out = [], ss = ms => new Promise(f => setTimeout(f, ms));
+          for (const v of ['accueil', 'pieces']) { go(v);
+            for (const [sr, su] of [['07:40', '17:00'], ['09:20', '20:00'], ['02:00', '09:40'], ['07:40', '06:00'], ['09:50', '08:50'], ['09:35', '16:00']]) {
+              METEO = {...m0, now: 0, code: 0, sunrise: sr, sunset: su}; sideTint(); await ss(60);
+              const bas = Math.max(...[...document.querySelectorAll('#nav button')].filter(b => b.offsetWidth).map(b => b.getBoundingClientRect().bottom));
+              const ciel = document.querySelector('#sidefx'), astre = ciel.querySelector('.moon');
+              if (ciel.getBoundingClientRect().top < bas || (astre && astre.getBoundingClientRect().top < bas)) out.push([v, sr, su, bas, ciel.getBoundingClientRect().top]); } }
+          METEO = m0; sideTint(); return !out.length || JSON.stringify(out); })()""")
+        if r is not True: print('     ', r)
+        ok(r is True, 'barre de gauche : soleil et lune jamais derrière le menu')
         ok(await pg.evaluate("!document.querySelector('.hero-inner .help-btn').offsetWidth"), 'plus de bouton Aide dans la barre')
         ok(await pg.evaluate("!!document.querySelector('#sidefx2.snow i') && document.querySelector('.app > .hero').dataset.tint === 'sombre'"), 'barre latérale : neige le soir')
         await pg.evaluate("METEO = {...METEO, sunset: '17:00', now: 0, code: 0, isDay: 1}; sideTint(); meteoHero()")
@@ -1167,13 +1211,13 @@ async def main():
         ok(await pg.evaluate("""(() => { const d = {meta: {}, listes: {unites: [], groupes: [], fournisseurs: []}, reglages: {}, pieces: [{id: 'a1', ref: '5', designation: 'Moteur ventilateur 21 HL C1', notes: 'N° / repère : 10 PU 1\\nAttribut 1 : 400 V\\nRemarques : à garder', stock: [], kks: []}], salles: [], lieux: [], kks: [], taches: [], interventions: [], mouvements: [], histo: [], personnes: [], plan: []};
           try { migrate(d); } catch (e) {} const p = d.pieces[0]; return !('aic' in p) && d.meta.noAicV && p.designation === 'Moteur ventilateur' && !/10 PU 1/.test(p.notes) && /Attribut 1 : 400 V/.test(p.notes); })()"""), 'anciens codes AIC effacés des notes et de la désignation, le reste gardé')
         await pg.evaluate("tx(() => { getPiece('p1').notes = 'Attribut 1 : 24 V\\nAttribut 2 : 3 pôles\\nApplication : armoire'; }); go('pieces','p1')"); await pg.wait_for_timeout(300)
-        ok(await pg.evaluate("/Autre remarque/.test($('#detail').textContent) && /24 V\\s3 pôles/.test($('#detail').textContent) && !/AIC/.test($('#detail').textContent) && /Utilisation/.test($('#detail').textContent) && !/Attribut 1/.test($('#detail').textContent)"), 'fiche pièce : notes CareOffice regroupées en quelques lignes claires')
+        ok(await pg.evaluate("/Remarques/.test($('#detail').textContent) && !/Autre (remarque|nom)/.test($('#detail').textContent) && /24 V\\s3 pôles/.test($('#detail').textContent) && !/AIC/.test($('#detail').textContent) && /Utilisation/.test($('#detail').textContent) && !/Attribut 1/.test($('#detail').textContent)"), 'fiche pièce : notes CareOffice regroupées en quelques lignes claires')
         # Fiche pièce : chaque information une seule fois, le mot « Attribut » retiré sous toutes ses formes
         ok(await pg.evaluate("""(() => { const p = getPiece('p1'), av = JSON.stringify(p); Object.assign(p, {fabricant: 'ABB', refFab: 'ZX-4410', fours: ['ABB', 'Grossiste Test'], notes: 'Attribut 1 : 24 V\\nattribut 12: 3 pôles\\nAttribut libre 3 : largeur 45 mm\\nAttribut 2 IP55\\nAttribut 4 :\\nAutre fournisseur : Grossiste Test\\nZX-4410\\nABB\\nRemarques : à garder'});
           VIEWS.pieces.detail(); const d = document.createElement('div'); d.innerHTML = VIEWS.pieces.detail(); const t = d.textContent, n = w => t.split(w).length - 1;
-          const rem = [...d.querySelectorAll('.pd-fiche dt')].find(x => x.textContent === 'Autre remarque').nextElementSibling.textContent;
+          const rem = [...d.querySelectorAll('.pd-fiche dt')].find(x => x.textContent === 'Remarques').nextElementSibling.textContent;
           const r = [rem === '24 V\\n3 pôles\\nlargeur 45 mm\\nIP55\\nà garder', !/attribut/i.test(t), n('ZX-4410') === 1, n('ABB') === 1, n('Grossiste Test') === 1, d.querySelectorAll('.pv-card').length === 1, !d.querySelector('.pv-key')];
-          Object.assign(p, JSON.parse(av)); return r.every(Boolean) || r; })()""") is True, 'fiche pièce : aucun doublon, attributs regroupés dans « Autre remarque », une ligne chacun')
+          Object.assign(p, JSON.parse(av)); return r.every(Boolean) || r; })()""") is True, 'fiche pièce : aucun doublon, attributs regroupés dans « Remarques », une ligne chacun')
         # Plus aucune trace des codes AIC : champ effacé, aucun onglet, aucune page
         ok(await pg.evaluate("(() => { const d = {...blank(), pieces: [{id: 'z', ref: '9', designation: 'Relais', notes: '', aic: '21 HL C1', stock: [], kks: []}], kks: [{id: 'y', code: '0HAA10AP001', designation: 'Pompe 14 DF J1', aic: 'X'}]}; d.meta = {aicV: 1, aic2V: 1}; migrate(d); go('kks'); const r = [!/aic\"/i.test(JSON.stringify([d.pieces, d.kks])), d.kks[0].designation === 'Pompe', !VIEWS.aic, !/AIC/.test(document.querySelector('.app').innerHTML)]; go('pieces', 'p1'); return r.every(Boolean) || r; })()") is True, 'plus aucune trace des codes AIC (données, pages, recherche)')
         # Planning jamais effacé : un travail supprimé définitivement laisse son nom dans ses cases

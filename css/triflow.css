@@ -2322,8 +2322,6 @@ dialog.dlg{border:1px solid var(--line)}
 .pv-sec{padding:18px 0 4px}
 .pv-sec + .pv-sec{border-top:1px solid var(--line)}
 .pv-sec h3{margin:0 0 10px;font-size:.82rem;font-weight:600;color:var(--muted);letter-spacing:.01em}
-.pv-add{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:.9rem}
-.pv-add .ico{width:14px;height:14px}
 .pv-kks{display:flex;flex-direction:column;gap:4px}
 .pv-k{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px}
 .pv-k:hover{background:var(--sunk)}
@@ -2608,7 +2606,6 @@ b,strong,th{font-weight:600}
 .pv-kq .pv-q b{font-size:2.8rem}
 .pv-kq .pv-q span{margin-left:6px}
 .pv-kq .btn.primary{margin-top:auto}
-.pv-kw .pv-add{margin-top:8px}
 @media (max-width:760px){ .pv-key{grid-template-columns:1fr} .pv-kq{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between} .pv-kq .pv-kl{width:100%} .pv-kq .btn.primary{margin:0} }
 @media (min-width:761px){ .pv-top{flex-direction:row;align-items:flex-start;justify-content:space-between} .pv-act{align-self:flex-start} }
 /* Onglets en tête du panneau de liste (Travaux, Installation) */
@@ -4109,7 +4106,6 @@ dd > .fi-parts{margin:-8px 0}
 #detail .pv-places .pl-go{margin-right:-10px}
 #detail .pv-n{width:24px;height:24px;border-width:1px;border-color:color-mix(in srgb,var(--muted) 60%,var(--surface));color:var(--ink);font-weight:500}
 #detail .pv-stop.on .pv-n{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
-#detail .pv-add{margin-top:8px;font-size:var(--t-md)}
 #detail .pv-card > .sfig-b{padding:12px 16px 44px}
 #detail .sfig-b .sfig{max-width:170px;margin:auto}
 #detail .pv-c2 > .pv-scene{flex:1}
@@ -4200,7 +4196,6 @@ dd > .fi-parts{margin:-8px 0}
   #detail .pv-card.pv-small .pv-scene{min-height:124px;grid-column:auto;grid-row:auto}
   #detail .pv-card.pv-small .pv-kq .pv-q{flex-direction:column;gap:2px}
   #detail .pl-go{width:44px;min-width:44px;min-height:44px;margin-right:-14px}
-  #detail .pv-add{min-height:44px;margin:4px 0 -8px}
   #detail .pv-card:not(.pv-small) > .sfig-b{padding:12px 16px 68px}
   #detail .pv-card.pv-small > .sfig-b{padding:0 0 32px}
   #detail .pv-small .sfig-b .sfig{max-width:112px}
@@ -4222,7 +4217,6 @@ dd > .fi-parts{margin:-8px 0}
 .pv-sw small .pl{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
 #detail .pv-sw{min-width:0}
 #detail .pv-sw b.mono{overflow-wrap:anywhere}
-#detail .pv-places li > .link.danger{flex:none;margin-left:12px}
 .fi-tools > .btn:not(.tool){margin-right:6px;min-height:34px}
 #detail .pd-fiche dt.txt{color:var(--ink);font-weight:500}
 #detail .pd-fiche dd.txt{font-size:1.02rem;line-height:1.6}
@@ -4260,3 +4254,33 @@ dd > .fi-parts{margin:-8px 0}
 @media (min-width:981px) and (max-width:1240px){.fi-tools{gap:0}.fi-tools .btn.tool{min-width:30px;padding-inline:6px}}
 /* téléphone : un intervenant par ligne, sur toute la largeur */
 @media (max-width:760px){.fi-who{display:flex;max-width:100%;margin-right:0;padding-bottom:4px}}
+/* =====================================================================
+   PIÈCES : le code article toujours au même endroit, sous le nom, avec la même étiquette (29 décembre 2026)
+   ===================================================================== */
+.cart{display:inline-block;flex:none;padding:0 6px;border-radius:6px;background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);
+  font-family:var(--f-mono);font-size:.94em;font-weight:600;line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prow.sel .cart,.pv-stop.on .cart{background:var(--surface)}
+.prow .pfab .cart{margin-right:8px}
+.fi-meta .cart{margin-right:4px;padding:1px 8px}
+.pv-sw small .cart{margin-right:4px}
+.picked .cart{font-size:var(--t-base)}
+/* =====================================================================
+   BARRE DE GAUCHE : le menu sur un fond uni, le ciel seulement dessous (29 décembre 2026, demande de Thomas : « la lune sur les
+   textes, c'est illisible »). --sky-top = bas du dernier bouton, mesuré par skyTop() (3-coeur).
+   ===================================================================== */
+@media (min-width:1024px){
+  .sidefx,.sidefx.front{top:var(--sky-top,60%);-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 40px);mask-image:linear-gradient(180deg,transparent 0,#000 40px)}
+  .sidefx .sun-glow{width:200px;height:200px;left:calc(var(--sun-x,.8) * (100% - 72px) - 64px) !important;top:calc(44px + (1 - var(--sun-h,.6)) * max(0px, 100% - 230px) - 100px) !important}
+  .sidefx .sun-rays{width:420px;height:420px;left:calc(var(--sun-x,.8) * (100% - 72px) - 174px) !important;top:calc(44px + (1 - var(--sun-h,.6)) * max(0px, 100% - 230px) - 210px) !important}
+  .sidefx .moon{left:calc(16px + var(--moon-x,.5) * (100% - 78px));top:calc(22px + (1 - var(--moon-h,.6)) * max(0px, 100% - 230px))}
+  .sidefx .shoot{top:34px}
+  .sidefx .birds{top:44px}
+  .sidefx .c1{top:18px}.sidefx .c2{top:64px}.sidefx .c3{top:36px}
+}
+@media (min-width:1024px){.app > .hero.no-usine > .hero-art,.app > .hero.no-usine > .sidefx{visibility:hidden}}
+/* code article très long : il passe à la ligne ou se termine par « … », il ne pousse jamais le nom */
+.cart{box-sizing:border-box;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.prow .pfab .cart{max-width:70%}
+.picked{flex-wrap:wrap}
+.picked .cart{white-space:normal;overflow-wrap:anywhere}
+.picked strong{flex:1 1 160px;min-width:0}

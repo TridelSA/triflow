@@ -2409,7 +2409,7 @@ OPT.fournisseurs = () => {
                 .slice(0, 200)
                 .map(p => {
                   const mp = mainPlace(p);
-                  return `<button class="four-p" data-act="goto" data-view="pieces" data-id="${p.id}"><span class="pid">${esc(p.ref)}</span><span class="t">${esc(p.designation)}</span>${mp ? plate(mp, false) : ''}<span class="q">${num(dispo(p))} <small>${esc(p.unite)}</small></span></button>`;
+                  return `<button class="four-p" data-act="goto" data-view="pieces" data-id="${p.id}">${codeArt(p.ref)}<span class="t">${esc(p.designation)}</span>${mp ? plate(mp, false) : ''}<span class="q">${num(dispo(p))} <small>${esc(p.unite)}</small></span></button>`;
                 })
                 .join(
                   ''

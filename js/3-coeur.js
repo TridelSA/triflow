@@ -2377,6 +2377,29 @@ const SIDE_SCENE = `<svg class="mtn" viewBox="0 0 240 120" preserveAspectRatio="
   <path class="m-near" d="M0 96 L22 84 L40 90 L64 74 L84 86 L108 78 L132 92 L156 80 L178 88 L204 76 L240 90 L240 120 L0 120Z"/>
   <rect class="m-lake" x="0" y="104" width="240" height="16"/>
 </svg><i class="hz"></i><i class="glow-usine"></i><span class="smoke" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
+/* Le ciel (soleil, lune, étoiles, nuages, pluie) commence SOUS le dernier bouton du menu : rien ne passe derrière le texte.
+   La plus grande hauteur vue est gardée, pour que le ciel ne saute pas d'une page à l'autre. */
+let SKY_W = '',
+  SKY_T = 0;
+function skyTop() {
+  const hero = $('.app > .hero'),
+    last =
+      hero &&
+      $$('#nav button', hero)
+        .filter(b => b.offsetWidth)
+        .pop();
+  if (!last || !$('#sidefx')) return;
+  const k = innerWidth + '|' + document.documentElement.hasAttribute('data-big'),
+    t = Math.ceil(last.getBoundingClientRect().bottom - hero.getBoundingClientRect().top) + 12;
+  if (k !== SKY_W) ((SKY_W = k), (SKY_T = 0));
+  hero.classList.toggle('no-usine', hero.clientHeight - Math.max(t, SKY_T) < 60); // écran très bas : pas de dessin sur le dernier bouton
+  if (t > SKY_T) hero.style.setProperty('--sky-top', (SKY_T = t) + 'px');
+}
+if (window.ResizeObserver) {
+  const ro = new ResizeObserver(() => skyTop());
+  for (const s of ['#nav', '#sideday']) $(s) && ro.observe($(s));
+}
+addEventListener('resize', () => skyTop());
 function sideTint() {
   const hero = $('.app > .hero');
   if (!hero) return;
@@ -2440,7 +2463,10 @@ function sideTint() {
     mid = mixHex(c, sky, 0.5);
   /* Long dégradé : la couleur du moment en haut, qui glisse doucement vers le ciel de l'usine en bas */
   hero.style.setProperty('--side-bg', c);
-  hero.style.setProperty('--side-grad', `linear-gradient(180deg, ${c} 0%, ${c} 22%, ${mid} 62%, ${sky} 100%)`);
+  hero.style.setProperty(
+    '--side-grad',
+    `linear-gradient(180deg, ${c} 0, ${c} var(--sky-top, 60%), ${mid} calc(var(--sky-top, 60%) + 90px), ${sky} 100%)`
+  );
   const darkTxt = lumOf(c) < 0.55;
   if (darkTxt) {
     hero.style.removeProperty('--surface');
@@ -2450,6 +2476,7 @@ function sideTint() {
     hero.style.setProperty('--line', 'rgba(255,255,255,.12)');
   } else for (const k of ['--ink', '--muted', '--sunk', '--line', '--surface']) hero.style.removeProperty(k);
   hero.dataset.tint = darkTxt ? 'sombre' : 'clair';
+  skyTop();
   /* Décor : étoiles la nuit par temps clair (moins s'il y a des nuages), nuages qui passent, pluie ou neige qui tombe */
   /* jour de beau temps : soleil doux en haut, rayons qui tournent lentement, oiseaux de temps en temps */
   const sunny = (!darkTxt || dark) && code <= 2 && now > sr && now < ss;

@@ -158,10 +158,10 @@ function pieceDialog(p, kksId) {
         <div data-fabs>${(v.fabs || []).map(x => fabRowHTML(x)).join('')}</div>
         <button type="button" class="btn ghost small" data-fabadd>${icon('plus')}Autre fabricant</button></div>
       ${isNew ? `<div class="fgrp"><span class="fl">${icon('shelf')}Où la ranger</span><div class="grid2"><label>Emplacement<input name="lieu" list="dl-lieux" placeholder="ex. E1.11 C45 A" autocomplete="off"></label><label>Quantité<input name="qte" type="number" min="0" step="any"></label></div></div>` : ''}
-      <details class="more"><summary>${icon('chev')}Fournisseur et autre remarque</summary>
+      <details class="more"><summary>${icon('chev')}Fournisseur et remarques</summary>
         <label class="toggle"><input type="checkbox" name="fsame" ${!v.fournisseur || v.fournisseur === v.fabricant ? 'checked' : ''}> Fournisseur identique au fabricant</label>
         <div class="grid2" data-four><label>Fournisseur<input name="fournisseur" list="dl-marques" value="${esc(v.fournisseur && v.fournisseur !== v.fabricant ? v.fournisseur : '')}" autocomplete="off" placeholder="ex. distributeur, grossiste"></label></div>
-        <label>Autre remarque<textarea name="notes" rows="3">${esc(noAttr(v.notes))}</textarea></label></details>`,
+        <label>Remarques<textarea name="notes" rows="3">${esc(noAttr(v.notes))}</textarea></label></details>`,
     onOpen(f, d) {
       combo($('[data-kin]', d), {
         items: kksItems,
@@ -335,7 +335,7 @@ function quickMove(p, opts = {}) {
   const d = dialog({
     title: esc(p.designation),
     saveLabel: '− Sortir',
-    body: `<p class="qm-ref"><span class="ref">${esc(p.ref)}</span> · ${num(dispo(p))} ${esc(p.unite)} en magasin</p>${opts.scan ? `<div class="qm-where">${etgPieceHTML(p)}</div>` : ''}
+    body: `<p class="qm-ref">${codeArt(p.ref)} · ${num(dispo(p))} ${esc(p.unite)} en magasin</p>${opts.scan ? `<div class="qm-where">${etgPieceHTML(p)}</div>` : ''}
       ${places.length ? `<fieldset class="qm-locs"><legend>Où ?</legend>${places.map(place).join('')}</fieldset>` : `<label>Emplacement<input name="lieuTxt" list="dl-lieux" autocomplete="off" placeholder="ex. E1.11 C45 A"></label>`}
       <div class="qm-step" role="group" aria-label="Quantité"><button type="button" class="btn" data-q="-1" aria-label="Un de moins">−</button><input name="qte" type="number" inputmode="decimal" min="0" step="any" value="1" aria-label="Quantité"><button type="button" class="btn" data-q="1" aria-label="Un de plus">+</button></div>
       ${reps.length ? `<label>Pour quel rapport ? <span class="muted">(facultatif)</span><select name="rap"><option value="">Aucun</option>${reps.map(i => `<option value="${i.id}">${esc(i.num)} · ${esc(i.titre || 'Sans titre')}${i.statut !== 'terminee' ? ' (en cours)' : ''}</option>`).join('')}</select></label>` : ''}
@@ -407,13 +407,13 @@ function moveDialog(p0, type = 'sortie') {
   const MV = {
     sortie: ['Sortir', 'out', 'Prélever pour un travail', 'Sortir du stock'],
     entree: ['Entrer', 'in', 'Réception, retour', 'Entrer en stock'],
-    transfert: ['Déplacer', 'move', 'Changer d’emplacement', 'Déplacer'],
+    transfert: ['Déplacer', 'move', 'Ranger ailleurs', 'Déplacer'],
     inventaire: ['Inventaire', 'list', 'Corriger la quantité', 'Enregistrer l’inventaire']
   };
   dialog({
     title: 'Mouvement de stock',
     saveLabel: MV[type][3],
-    body: `${p0 ? `<div class="picked"><span class="ref">${esc(p0.ref)}</span><strong style="font-weight:500">${esc(p0.designation)}</strong></div>` : `<label>Pièce<input name="piece" list="dl-pieces" placeholder="Référence, désignation… ou scannez le QR code" autocomplete="off"></label>`}
+    body: `${p0 ? `<div class="picked">${codeArt(p0.ref)}<strong style="font-weight:500">${esc(p0.designation)}</strong></div>` : `<label>Pièce<input name="piece" list="dl-pieces" placeholder="Référence, désignation… ou scannez le QR code" autocomplete="off"></label>`}
       <fieldset class="mvtypes" aria-label="Que voulez-vous faire ?">${Object.entries(MV)
         .map(
           ([v, [t, ic, h]]) =>
@@ -421,12 +421,13 @@ function moveDialog(p0, type = 'sortie') {
         )
         .join('')}</fieldset>
       <div class="grid2"><label><span data-lbl-lieu>Emplacement</span><input name="lieu" list="dl-lieux" autocomplete="off" placeholder="ex. E1.11 C45 A"></label><label data-dest hidden>Vers l’emplacement<input name="dest" list="dl-lieux" autocomplete="off"></label></div>
-      <label><span data-lbl-qte>Quantité</span><input name="qte" type="number" min="0" step="any" required></label>
+      <label data-qtew><span data-lbl-qte>Quantité</span><input name="qte" type="number" min="0" step="any" required></label>
       <label data-rapw><span data-lbl-rap>Pour quel rapport ?</span> <span class="muted">(facultatif)</span><select name="rap"></select></label>
       <p class="hint" data-dispo></p>`,
     onOpen(f, d) {
-      const P = () => p0 || findPiece(val(f, 'piece'));
-      let lastP = null;
+      const P = () => (p0 ? getPiece(p0.id) : findPiece(val(f, 'piece')));
+      let lastP = null,
+        lastT = '';
       const upd = () => {
         const t = val(f, 'type'),
           p = P();
@@ -457,15 +458,27 @@ function moveDialog(p0, type = 'sortie') {
           const mp = mainPlace(p);
           if (mp) f.elements.lieu.value = lieuCode(mp);
         }
+        /* Déplacer : on part d'un endroit où il y en a (même hors magasin), pas de son étagère vide */
+        if (t === 'transfert' && p && t !== lastT && total(p) > 0 && !stockAt(p, findLieu(val(f, 'lieu'))?.id)) {
+          const plein = p.stock.filter(s => getLieu(s.lieuId)).sort((a, b) => b.qte - a.qte)[0];
+          if (plein) f.elements.lieu.value = lieuCode(getLieu(plein.lieuId));
+        }
+        lastT = t;
         const l = findLieu(val(f, 'lieu'));
+        /* Plus rien en stock nulle part : « Déplacer » change seulement l'endroit où elle se range */
+        const vide = t === 'transfert' && !!p && !!l && !total(p);
+        $('[data-qtew]', d).hidden = vide;
+        f.elements.qte.required = !vide;
         $('[data-dispo]', d).textContent = p
-          ? l
-            ? `${num(stockAt(p, l.id))} ${p.unite} en ${lieuCode(l)} · ${num(total(p))} ${p.unite} au total.`
-            : `Rangée en : ${
-                sortedStock(p)
-                  .map(s => lieuCode(getLieu(s.lieuId)) + ' (' + num(s.qte) + ')')
-                  .join(', ') || 'nulle part'
-              }.`
+          ? vide
+            ? `Rien en ${lieuCode(l)} pour l’instant : seule sa place change.`
+            : l
+              ? `${num(stockAt(p, l.id))} ${p.unite} en ${lieuCode(l)} · ${num(total(p))} ${p.unite} au total.`
+              : `Rangée en : ${
+                  sortedStock(p)
+                    .map(s => lieuCode(getLieu(s.lieuId)) + ' (' + num(s.qte) + ')')
+                    .join(', ') || 'nulle part'
+                }.`
           : '';
       };
       f.addEventListener('change', upd);
@@ -474,14 +487,19 @@ function moveDialog(p0, type = 'sortie') {
       if (p0 && !matchMedia('(max-width: 760px)').matches) setTimeout(() => f.elements.qte.focus(), 0);
     },
     onSave(f) {
-      const p = p0 || findPiece(val(f, 'piece'));
+      const p = p0 ? getPiece(p0.id) : findPiece(val(f, 'piece'));
       if (!p) throw new Error('Choisissez une pièce dans la liste proposée.');
       const t = val(f, 'type'),
-        q = +val(f, 'qte');
-      const l = findLieu(val(f, 'lieu'));
+        l = findLieu(val(f, 'lieu'));
       if (!l) throw new Error('Choisissez un emplacement existant.');
-      if (val(f, 'qte') === '' || !(q >= 0)) throw new Error('Indiquez une quantité valide.');
-      if (t !== 'inventaire' && q <= 0) throw new Error('La quantité doit être supérieure à zéro.');
+      /* la destination est vérifiée avant tx() : une erreur dans tx() remet les anciennes fiches et la fenêtre garderait une copie périmée */
+      const d2 = t === 'transfert' ? findLieu(val(f, 'dest')) : null;
+      if (t === 'transfert' && !d2) throw new Error('Choisissez l’emplacement de destination.');
+      if (d2 && d2 === l) throw new Error('Les deux emplacements sont identiques.');
+      const vide = t === 'transfert' && !total(p),
+        q = vide ? 0 : +val(f, 'qte');
+      if ((!vide && val(f, 'qte') === '') || !(q >= 0)) throw new Error('Indiquez une quantité valide.');
+      if (t !== 'inventaire' && !vide && q <= 0) throw new Error('La quantité doit être supérieure à zéro.');
       if ((t === 'sortie' || t === 'transfert') && q > stockAt(p, l.id))
         throw new Error(`Il n’y en a que ${num(stockAt(p, l.id))} ${p.unite} en ${lieuCode(l)}.`);
       const ri = (t === 'sortie' || t === 'entree') && val(f, 'rap') ? getInt(val(f, 'rap')) : null;
@@ -493,11 +511,10 @@ function moveDialog(p0, type = 'sortie') {
           addStock(p, l.id, -q, ri ? 'Sortie intervention' : 'Sortie', ri ? ri.num : '');
           if (ri) linkPieceToReport(ri, p, l.id, q);
         } else if (t === 'transfert') {
-          const d2 = findLieu(val(f, 'dest'));
-          if (!d2) throw new Error('Choisissez l’emplacement de destination.');
-          if (d2 === l) throw new Error('Les deux emplacements sont identiques.');
-          addStock(p, l.id, -q, `Déplacé vers ${lieuCode(d2)}`);
+          if (q) addStock(p, l.id, -q, `Déplacé vers ${lieuCode(d2)}`);
           addStock(p, d2.id, q, `Déplacé depuis ${lieuCode(l)}`);
+          /* tout est parti : l'ancien endroit n'est plus le sien (sauf un départ hors magasin : elle y reviendra) */
+          if (!stockAt(p, l.id) && (isStatut(l) || !isStatut(d2))) p.stock = p.stock.filter(s => s.lieuId !== l.id);
         } else {
           const delta = round(q - stockAt(p, l.id));
           if (!p.stock.find(s => s.lieuId === l.id)) p.stock.push({lieuId: l.id, qte: 0});
@@ -506,22 +523,7 @@ function moveDialog(p0, type = 'sortie') {
       });
       render();
       if (t === 'sortie') sortieFilm(p, l, q, ri);
-      toast(`${p.ref} : ${num(total(p))} ${p.unite} en stock`, '', true);
-    }
-  });
-}
-function addPlaceDialog(p) {
-  dialog({
-    title: 'Ranger à un autre emplacement',
-    saveLabel: 'Ajouter',
-    body: `<label>Emplacement<input name="lieu" list="dl-lieux" placeholder="ex. E1.11 C45 A" autocomplete="off" required></label><p class="hint">L’emplacement est ajouté avec une quantité de 0. Faites ensuite une entrée ou un déplacement.</p>`,
-    onSave(f) {
-      const l = findLieu(val(f, 'lieu'));
-      if (!l) throw new Error('Cet emplacement n’existe pas. Créez-le dans Options › Emplacements.');
-      if (p.stock.some(s => s.lieuId === l.id)) throw new Error('La pièce est déjà rangée à cet emplacement.');
-      tx(() => p.stock.push({lieuId: l.id, qte: 0}));
-      render();
-      toast('Emplacement ajouté');
+      toast(vide ? `${p.ref} : se range maintenant en ${lieuCode(d2)}` : `${p.ref} : ${num(total(p))} ${p.unite} en stock`, '', true);
     }
   });
 }

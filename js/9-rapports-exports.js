@@ -402,8 +402,12 @@ function interventionDialog(it, kksId, tache, opts = {}) {
         row.innerHTML = `<input type="hidden" class="pl-piece" value="${esc(pieceLabel(p))}" data-id="${p.id}"><div class="pl-info"><b>${esc(p.designation)}</b><small>${esc(p.ref)}</small></div><label class="pl-where"><span>Pris en</span><select class="pl-lieu" aria-label="Pris à quel emplacement ?"></select></label><div class="pl-step" role="group" aria-label="Quantité"><button type="button" data-st="-1" aria-label="Un de moins">−</button><input class="pl-qte" type="number" inputmode="decimal" min="0" step="any" value="${esc(line.qte || 1)}" aria-label="Quantité"><span class="pl-u">${esc(p.unite || '')}</span><button type="button" data-st="1" aria-label="Un de plus">+</button></div><button type="button" class="pl-x" aria-label="Retirer ${esc(p.designation)}" title="Retirer">×</button>`;
         wrap.append(row);
         const sel = $('.pl-lieu', row),
-          lines = sortedStock(p),
-          cur = line.lieuId || '';
+          cur = line.lieuId || '',
+          lines = sortedStock(p);
+        /* Déjà sortie d'un endroit qui n'est plus le sien (pièce déplacée depuis) : l'endroit reste proposé, sinon enregistrer
+           le rapport la reprendrait ailleurs et changerait le stock */
+        if (cur && taken.has(p.id + '|' + cur) && getLieu(cur) && !lines.some(s2 => s2.lieuId === cur))
+          lines.unshift({lieuId: cur, qte: 0});
         sel.innerHTML = lines.length
           ? lines
               .map(
@@ -412,7 +416,7 @@ function interventionDialog(it, kksId, tache, opts = {}) {
               )
               .join('')
           : '<option value="">Aucun stock</option>';
-        if (!cur && lines.length) sel.value = lines.reduce((a2, b2) => (b2.qte > a2.qte ? b2 : a2)).lieuId;
+        if (lines.length && !lines.some(s2 => s2.lieuId === cur)) sel.value = lines.reduce((a2, b2) => (b2.qte > a2.qte ? b2 : a2)).lieuId;
         row.onclick = e => {
           const st = e.target.closest('[data-st]');
           if (st) {
@@ -650,7 +654,7 @@ function pieceSheetHTML(p) {
         : '<p>Rangée nulle part</p>'
     }
     <h2>Repères KKS (montée sur)</h2>${ks.length ? `<table class="rpt-tbl"><thead><tr><th>Code KKS</th><th>Équipement</th></tr></thead><tbody>${ks.map(k => `<tr><td class="mono"><strong>${esc(k.code)}</strong></td><td>${esc(k.designation)}</td></tr>`).join('')}</tbody></table>` : '<p>Aucun repère lié</p>'}
-    ${noAttr(p.notes) ? `<h2>Notes</h2><div class="rpt-box" style="min-height:0">${esc(noAttr(p.notes))}</div>` : ''}
+    ${noAttr(p.notes) ? `<h2>Remarques</h2><div class="rpt-box" style="min-height:0">${esc(noAttr(p.notes))}</div>` : ''}
     ${
       ints.length
         ? `<h2>Dernières interventions</h2><table class="rpt-tbl"><thead><tr><th>N°</th><th>Date</th><th>Objet</th><th class="n">Qté</th></tr></thead><tbody>${ints
@@ -1019,7 +1023,7 @@ function xlPieces() {
       ]
     ];
   for (const p of rows) {
-    const ls = sortedStock(p)
+    const ls = placesOf(p)
         .map(x => getLieu(x.lieuId))
         .filter(Boolean),
       mp = mainPlace(p);

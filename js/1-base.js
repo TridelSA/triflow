@@ -1161,6 +1161,14 @@ function noteSansRef(p) {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
+/* « (repris des articles) » : mot ajouté par la première reprise CareOffice devant le nom de certains équipements (il n'était pas
+   dans CareOffice). Retiré à chaque chargement, aussi dans la copie du nom gardée par les rapports (Thomas, 29.12.2026). */
+const REPRIS_RX = /^\s*\(repris des articles\)\s*/i;
+function reprisDrop(d) {
+  for (const k of d.kks || []) if (REPRIS_RX.test(k.designation || '')) k.designation = k.designation.replace(REPRIS_RX, '');
+  for (const i of d.interventions || [])
+    if (i.ks && REPRIS_RX.test(i.ks.designation || '')) i.ks.designation = i.ks.designation.replace(REPRIS_RX, '');
+}
 /* Anciens codes AIC : supprimés partout (décembre 2026, demande de Thomas et de son responsable). Le champ est effacé à chaque
    chargement (une ancienne sauvegarde ou un poste pas à jour peut le ramener) ; les textes ne sont nettoyés qu'une fois. */
 function aicDrop(d) {
@@ -1281,6 +1289,7 @@ function migrate(d) {
       }
   }
   aicDrop(d);
+  reprisDrop(d);
   /* Décembre 2026 : chaque emplacement dit son meuble (rayonnage, armoire) et son rangement (bacs, palette, vrac),
      déduits de son code ; modifiables ensuite dans « Modifier l'emplacement » */
   if (!d.meta.lieuTypeV && typeof lieuAuto === 'function') {

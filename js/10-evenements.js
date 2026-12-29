@@ -749,17 +749,9 @@ const ACT = {
   'new-piece': () => pieceDialog(),
   'edit-piece': d => pieceDialog(getPiece(d.id)),
   move: d => moveDialog(getPiece(d.id), d.type),
-  'add-place': d => addPlaceDialog(getPiece(d.id)),
   'hist-all'(d) {
     S.histAll = S.histAll === d.id ? null : d.id;
     fillDetail();
-  },
-  'unlink-lieu'(d) {
-    const p = getPiece(d.piece);
-    tx(() => (p.stock = p.stock.filter(s => !(s.lieuId === d.id && !s.qte))));
-    fillList();
-    fillDetail();
-    toast('Emplacement retiré de la pièce');
   },
   'unlink-kks'(d) {
     const p = getPiece(d.piece),

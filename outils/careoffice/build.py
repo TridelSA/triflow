@@ -75,7 +75,7 @@ for h in H:
 refs={p['ref'] for p in pieces}
 histo={k:sorted(v,key=lambda x:x['d'],reverse=True) for k,v in histo.items() if k in refs}
 print('histo pieces',len(histo),'lines',sum(map(len,histo.values())),'skipped',skipped)
-out={'source':'CareOffice','exported':d['exported'],'pieces':pieces,'newKks':[{'code':c,'designation':f'(repris des articles) {v}'} for c,v in newk.items()],'histo':histo}
+out={'source':'CareOffice','exported':d['exported'],'pieces':pieces,'newKks':[{'code':c,'designation':v} for c,v in newk.items()],'histo':histo}
 json.dump(out,open('/home/claude/gmao/import/pieces-triflow.json','w'),ensure_ascii=False)
 print(len(pieces),'nostock',nostock,'withkks',sum(1 for p in pieces if p['kks']),'newkks',len(newk))
 print(collections.Counter(p['unite'] for p in pieces).most_common(12))
