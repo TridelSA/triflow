@@ -1,16 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Logo TriFlow : la maintenance (l'engrenage) d'une usine qui transforme les déchets en énergie (la flamme).
-       Tuile vert Tridel, flamme aux couleurs chaudes du logo Tridel (jaune, orange, rouge). Icônes PNG : python3 outils/logo.py -->
+  <!-- Logo TriFlow (30 décembre 2026) : l'usine de Tridel, sa cheminée rouge et blanche ; la fumée devient la flèche du logo Tridel
+       (jaune, orange, rouge) = le flux. Fenêtres éclairées : l'énergie produite. À l'ouverture, la flèche sort de la cheminée (une fois).
+       Icônes PNG : python3 outils/logo.py (il se sert de id="tuile" et id="dessin"). -->
   <defs>
-    <linearGradient id="tf-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#128550"/><stop offset="1" stop-color="#0A5631"/></linearGradient>
-    <radialGradient id="tf-hi" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset=".6" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
-    <linearGradient id="tf-fl" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#E11817"/><stop offset=".5" stop-color="#F18413"/><stop offset="1" stop-color="#FBDC17"/></linearGradient>
-    <linearGradient id="tf-in" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFE77A"/><stop offset="1" stop-color="#FFFBEA"/></linearGradient>
+    <radialGradient id="tf-bg" cx=".4" cy=".08" r="1"><stop offset="0" stop-color="#1F9D5C"/><stop offset=".55" stop-color="#0D6B3D"/><stop offset="1" stop-color="#07432A"/></radialGradient>
+    <linearGradient id="tf-fl" gradientUnits="userSpaceOnUse" x1="92" y1="190" x2="440" y2="90"><stop offset="0" stop-color="#FFDB1F"/><stop offset=".45" stop-color="#F7861A"/><stop offset="1" stop-color="#E5201C"/></linearGradient>
+    <linearGradient id="tf-ch" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DDE3DC"/></linearGradient>
+    <linearGradient id="tf-ro" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F0312B"/><stop offset="1" stop-color="#C81418"/></linearGradient>
+    <linearGradient id="tf-ha" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E6EBE4"/></linearGradient>
+    <linearGradient id="tf-fe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD21F"/><stop offset="1" stop-color="#F79A1A"/></linearGradient>
+    <clipPath id="tf-t"><rect id="tuile" width="512" height="512" rx="116"/></clipPath>
+    <mask id="tf-m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><path class="tf-go" d="M130 214V182A70 70 0 0 1 200 112H480" fill="none" stroke="#fff" stroke-width="176" pathLength="100" stroke-dasharray="100 100"/></mask>
+    <style>@media (prefers-reduced-motion:no-preference){.tf-go{animation:tf-go 1.1s .35s cubic-bezier(.3,.7,.2,1) backwards}}@keyframes tf-go{from{stroke-dashoffset:100}}</style>
   </defs>
-  <rect width="512" height="512" rx="116" fill="url(#tf-bg)"/>
-  <rect width="512" height="512" rx="116" fill="url(#tf-hi)"/>
-  <path d="M224.3 111.3 L233.7 85.4 L278.3 85.4 L287.7 111.3 L318.9 121.4 L341.8 106.0 L377.8 132.2 L370.2 158.7 L389.5 185.3 L417.1 186.2 L430.8 228.6 L409.1 245.6 L409.1 278.4 L430.8 295.4 L417.1 337.8 L389.5 338.7 L370.2 365.3 L377.8 391.8 L341.8 418.0 L318.9 402.6 L287.7 412.7 L278.3 438.6 L233.7 438.6 L224.3 412.7 L193.1 402.6 L170.2 418.0 L134.2 391.8 L141.8 365.3 L122.5 338.7 L94.9 337.8 L81.2 295.4 L102.9 278.4 L102.9 245.6 L81.2 228.6 L94.9 186.2 L122.5 185.3 L141.8 158.7 L134.2 132.2 L170.2 106.0 L193.1 121.4ZM125 262a131 131 0 1 0 262 0a131 131 0 1 0 -262 0Z" transform="translate(0 8)" fill="#063D22" fill-opacity=".35" stroke="#063D22" stroke-opacity=".35" stroke-width="14" stroke-linejoin="round" fill-rule="evenodd"/>
-  <path d="M224.3 111.3 L233.7 85.4 L278.3 85.4 L287.7 111.3 L318.9 121.4 L341.8 106.0 L377.8 132.2 L370.2 158.7 L389.5 185.3 L417.1 186.2 L430.8 228.6 L409.1 245.6 L409.1 278.4 L430.8 295.4 L417.1 337.8 L389.5 338.7 L370.2 365.3 L377.8 391.8 L341.8 418.0 L318.9 402.6 L287.7 412.7 L278.3 438.6 L233.7 438.6 L224.3 412.7 L193.1 402.6 L170.2 418.0 L134.2 391.8 L141.8 365.3 L122.5 338.7 L94.9 337.8 L81.2 295.4 L102.9 278.4 L102.9 245.6 L81.2 228.6 L94.9 186.2 L122.5 185.3 L141.8 158.7 L134.2 132.2 L170.2 106.0 L193.1 121.4ZM125 262a131 131 0 1 0 262 0a131 131 0 1 0 -262 0Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="14" stroke-linejoin="round" fill-rule="evenodd"/>
-  <path d="M256 150C300 205 342 240 342 298C342 346 304 374 256 374C208 374 170 346 170 298C170 262 190 238 210 220C210 252 222 272 240 278C232 236 236 190 256 150Z" fill="url(#tf-fl)"/>
-  <path d="M256 246C282 276 302 298 302 324C302 350 282 366 256 366C230 366 210 350 210 326C210 306 222 292 234 284C236 300 244 310 254 312C250 290 248 268 256 246Z" fill="url(#tf-in)"/>
+  <g clip-path="url(#tf-t)">
+    <rect width="512" height="512" fill="url(#tf-bg)"/>
+    <g id="dessin">
+      <g mask="url(#tf-m)" fill="url(#tf-fl)"><path d="M90 196V182A110 110 0 0 1 200 72H332V152H200A30 30 0 0 0 170 182V196Z"/><path d="M322.0 46.0Q322.0 30.0 335.6 38.4L442.4 103.6Q456.0 112.0 442.4 120.4L335.6 185.6Q322.0 194.0 322.0 178.0Z"/></g>
+      <path d="M90 212H170V430H90Z" fill="url(#tf-ch)"/>
+      <path d="M90 212H170V253H90ZM90 295H170V336H90ZM90 377H170V419H90Z" fill="url(#tf-ro)"/>
+      <path d="M184 430V282H372A64 64 0 0 1 436 346V430Z" fill="url(#tf-ha)"/>
+      <path d="M212 330h44v48h-44ZM280 330h44v48h-44ZM348 330h44v48h-44Z" fill="url(#tf-fe)" stroke="url(#tf-fe)" stroke-width="8" stroke-linejoin="round"/>
+      <rect x="-300" y="418" width="1112" height="400" fill="#063B24"/>
+    </g>
+  </g>
 </svg>

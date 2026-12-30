@@ -11,7 +11,7 @@ Le script lance un petit serveur local, ouvre index.html avec une fausse base Su
 fait le tour des pages sur ordinateur et sur téléphone, vérifie quelques parcours
 et s'arrête en erreur à la moindre erreur JavaScript.
 """
-import asyncio, datetime, functools, http.server, json, os, sys, threading, time
+import re, asyncio, datetime, functools, http.server, json, os, sys, threading, time
 T0 = time.time()
 
 RACINE = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -54,6 +54,12 @@ def faux_planning(annee):
             emp.append({'nom': n, 'categorie': g, 'planning': pl, 'commentaires': {}})
     return json.dumps({'annee': annee, 'employes': emp})
 
+async def logo_fixe(route):
+    """Le logo sans son animation d'ouverture : captures toujours identiques."""
+    svg = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'logo.svg'), encoding='utf-8').read()
+    await route.fulfill(content_type='image/svg+xml', body=re.sub(r'<style>.*?</style>', '', svg))
+
+
 async def main():
     from playwright.async_api import async_playwright
     srv = serveur()
@@ -71,6 +77,7 @@ async def main():
         await pg.add_init_script(f"""(() => {{ const R = Date, base = new R('{HEURE_FIXE}').getTime(), t0 = R.now();
           class D extends R {{ constructor(...a) {{ super(...(a.length ? a : [base + Math.floor((R.now() - t0) / 1000)])); }} static now() {{ return base + Math.floor((R.now() - t0) / 1000); }} }}
           window.Date = D; }})()""")
+        await pg.route('**/logo.svg*', logo_fixe)
         await pg.route('**/supabase.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=factice))
         await pg.route('**/planning/planning-*.json', lambda r: r.fulfill(status=200, content_type='application/json', body=faux_planning(int(r.request.url.split('planning-')[1][:4]))))
         # Prévisions météo inventées (16 jours dès le 4.11.2026) : beau lundi et mardi, pluie mercredi, orage jeudi…
